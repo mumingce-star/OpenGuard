@@ -1,0 +1,197 @@
+import { accountRequestOptions, handleAccountResponse } from './auth';
+import { validateDependencyEvidenceScanRef } from './dependencyEvidence';
+import { compatibilityStatuses, ecosystems } from './licenseCompatibility';
+import { ApiError, request } from './scans';
+
+type Decoder<T> = (input: unknown) => T;
+type Decoded<F> = F extends Decoder<infer T> ? T : never;
+function ensure(condition: unknown): asserts condition {
+  if (!condition) throw new Error('组织策略或豁免响应不符合约定，请重新读取。');
+}
+
+function object<S extends Record<string, Decoder<unknown>>>(schema: S) {
+  return (input: unknown): { [K in keyof S]: Decoded<S[K]> } => {
+    ensure(input && typeof input === 'object' && !Array.isArray(input));
+    const keys = Object.keys(schema);
+    ensure(Object.keys(input).length === keys.length && keys.every(key => Object.hasOwn(input, key)));
+    return Object.fromEntries(keys.map(key => [key, schema[key]((input as Record<string, unknown>)[key])])) as
+      { [K in keyof S]: Decoded<S[K]> };
+  };
+}
+function array<T>(decode: Decoder<T>, maximum = Infinity) {
+  return (input: unknown): T[] => {
+    ensure(Array.isArray(input) && input.length <= maximum);
+    return input.map(decode);
+  };
+}
+function nullable<T>(decode: Decoder<T>) {
+  return (input: unknown): T | null => input === null ? null : decode(input);
+}
+function one<const T extends readonly string[]>(values: T) {
+  return (input: unknown): T[number] => {
+    ensure(typeof input === 'string' && values.includes(input));
+    return input;
+  };
+}
+function text(input: unknown): string {
+  ensure(typeof input === 'string' && input.length > 0);
+  return input;
+}
+function matches(pattern: RegExp) {
+  return (input: unknown): string => {
+    const value = text(input);
+    ensure(pattern.test(value));
+    return value;
+  };
+}
+function timestamp(input: unknown): string {
+  const value = text(input);
+  ensure(/(?:Z|\+00:00)$/.test(value) && Number.isFinite(Date.parse(value)));
+  return value;
+}
+function boolean(input: unknown): boolean {
+  ensure(typeof input === 'boolean');
+  return input;
+}
+function count(input: unknown): number {
+  ensure(typeof input === 'number' && Number.isSafeInteger(input) && input >= 0);
+  return input;
+}
+function literal<T extends string | number | boolean>(value: T) {
+  return (input: unknown): T => { ensure(input === value); return value; };
+}
+const hash = matches(/^[0-9a-f]{64}$/);
+const versionId = matches(/^pol_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+const waiverId = matches(/^wav_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+const scanIdValue = matches(/^scn_(?:[0-9a-hjkmnp-tv-z]{26}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/);
+const decision = one(['PASS', 'WAIVED', 'BLOCKED', 'REVIEW_REQUIRED', 'UNKNOWN']);
+const action = one(['allow', 'deny', 'review_required']);
+const usage = object({ commercial: boolean, distributed: boolean, modified: boolean, network_service: boolean });
+const condition = object({ commercial: nullable(boolean), distributed: nullable(boolean), modified: nullable(boolean), network_service: nullable(boolean) });
+const rule = object({ rule_id: text, action, licenses: array(text, 50), when_usage: condition, rationale: text });
+const override = object({ override_id: text, ecosystem: one(ecosystems), name: text, version: text, action, when_usage: condition, rationale: text });
+const policy = object({ schema_version: literal('openguard-policy/1'), policy_id: text, name: text, version: text,
+  description: nullable(text), default_target_license: nullable(text), rules: array(rule, 200), package_overrides: array(override, 200) });
+const policyRef = { policy_id: text, version: text, name: text, policy_sha256: hash };
+function versionRecord(input: unknown) {
+  const row = object({ version_id: versionId, ...policyRef, created_by: text, created_at: timestamp, is_active: boolean, policy })(input);
+  ensure(row.name === row.policy.name && row.policy_id === row.policy.policy_id && row.version === row.policy.version);
+  return row;
+}
+export function decodePolicies(input: unknown) {
+  const result = object({ schema_version: literal('openguard-policy-registry/1'), active_version_id: nullable(versionId),
+    versions: array(versionRecord) })(input);
+  const active = result.versions.filter(row => row.is_active);
+  ensure(new Set(result.versions.map(row => row.version_id)).size === result.versions.length);
+  ensure(active.length <= 1 && (active[0]?.version_id ?? null) === result.active_version_id);
+  return result;
+}
+
+const scope = object({ ecosystem: one(ecosystems), name: text, version: text, declared_license: text, rule_id: text, usage });
+const event = object({ event_id: text, seq: count, action: one(['REQUEST', 'APPROVE', 'REJECT', 'REVOKE']),
+  actor: text, comment: text, occurred_at: timestamp, event_sha256: hash });
+const waiverFields = { waiver_id: waiverId, scan_id: nullable(scanIdValue), scope, requester: text, reason: text, expires_at: timestamp, record_sha256: hash };
+function waiverRecord(input: unknown) {
+  const row = object({ ...waiverFields, approver: nullable(text), created_at: timestamp, updated_at: timestamp,
+    status: one(['PENDING', 'APPROVED', 'REJECTED', 'REVOKED', 'EXPIRED']), events: array(event) })(input);
+  ensure(row.events.length && row.events[0].action === 'REQUEST' && row.events.every((e, i) => e.seq === i + 1));
+  return row;
+}
+export function decodeWaivers(input: unknown) {
+  const result = object({ schema_version: literal('openguard-waiver-registry/1'), items: array(waiverRecord), total: count })(input);
+  ensure(result.total === result.items.length && new Set(result.items.map(row => row.waiver_id)).size === result.total);
+  return result;
+}
+export const decodeWaiverExport = object({ schema_version: literal('openguard-waivers/1'), exported_at: timestamp, bundle_sha256: hash,
+  waivers: array(object({ ...waiverFields, approver: text, approved_at: timestamp }), 1000) });
+
+const componentRef = { resource_id: text, name: text, version: nullable(text), ecosystem: one(ecosystems), evidence_ids: array(text) };
+const applied = object({ waiver_id: waiverId, requester: text, approver: text, reason: text, expires_at: timestamp });
+function componentResult(input: unknown) {
+  const row = object({ ...componentRef, declared_license: nullable(text), baseline_status: one(compatibilityStatuses),
+    baseline_rule_id: text, baseline_rationale: text, pre_waiver_decision: decision, decision,
+    policy_source: one(['package_override', 'license_rule', 'baseline']), policy_rule_id: text, policy_rationale: text,
+    waived: boolean, waiver: nullable(applied) })(input);
+  ensure(row.waived === (row.decision === 'WAIVED') && row.waived === (row.waiver !== null));
+  return row;
+}
+const pair = object({ license_a: text, license_b: text, baseline_status: one(['CONDITIONAL', 'REVIEW_REQUIRED', 'INCOMPATIBLE']),
+  rule_id: text, decision, rationale: text, components_a: array(object(componentRef)), components_b: array(object(componentRef)) });
+export function decodePolicyEvaluation(input: unknown, scanId: string) {
+  return object({
+    schema_version: literal('openguard-policy-evaluation/1'),
+    scan_ref: (value: unknown) => validateDependencyEvidenceScanRef(value, scanId), usage,
+    mode: one(['none', 'policy_only', 'waivers_only', 'policy_and_waivers']),
+    policy_ref: nullable(object({ ...policyRef, version_id: nullable(versionId) })),
+    waivers_ref: nullable(object({ waiver_count: count, active_count: count, bundle_sha256: nullable(hash) })),
+    evaluated_at: nullable(timestamp), overall_decision: decision,
+    counts: object({ PASS: count, WAIVED: count, BLOCKED: count, REVIEW_REQUIRED: count, UNKNOWN: count }),
+    non_waivable_blocks: array(object({ code: text, waivable: literal(false), resource_id: nullable(text),
+      file_path: nullable(text), license_id: nullable(text), rationale: text })),
+    component_decisions: array(componentResult), pairwise_decisions: array(pair),
+    ignored_waivers: array(object({ waiver_id: waiverId, reason_code: one(['expired', 'status_not_approved', 'scope_mismatch', 'non_waivable_rule']), detail: text })),
+    formal_effect: literal('none'), model_calls: literal(0), limitations: array(text),
+  })(input);
+}
+
+export type PolicyEvaluation = ReturnType<typeof decodePolicyEvaluation>;
+export type PolicyRegistry = ReturnType<typeof decodePolicies>;
+export type WaiverRegistry = ReturnType<typeof decodeWaivers>;
+export type ComponentDecision = ReturnType<typeof componentResult>;
+export type WaiverScope = ReturnType<typeof scope>;
+export type WaiverRecord = ReturnType<typeof waiverRecord>;
+export type WaiverChoice = 'APPROVE' | 'REJECT' | 'REVOKE';
+
+export function waiverScopeFor(item: ComponentDecision, observedUsage: WaiverScope['usage']): WaiverScope | null {
+  if (!item.version || !item.declared_license || !['BLOCKED', 'REVIEW_REQUIRED'].includes(item.decision)) return null;
+  return { name: item.name, ecosystem: item.ecosystem, version: item.version, declared_license: item.declared_license,
+    rule_id: item.policy_rule_id, usage: { ...observedUsage } };
+}
+
+type EvaluationState = { evaluation: PolicyEvaluation | null; loading: boolean; error: string | null };
+export function evaluationLoading(_previous: EvaluationState): EvaluationState {
+  return { evaluation: null, loading: true, error: null };
+}
+export function evaluationFailed(_previous: EvaluationState, error: string): EvaluationState {
+  return { evaluation: null, loading: false, error };
+}
+
+export async function readPolicyData(scanId: string, signal: AbortSignal) {
+  const [policies, waivers, evaluation] = await Promise.all([
+    request('/policies', { cache: 'no-store' }, signal).then(decodePolicies),
+    request('/waivers', { cache: 'no-store' }, signal).then(decodeWaivers),
+    request('/scans/' + encodeURIComponent(scanId) + '/policy-evaluation', { cache: 'no-store' }, signal)
+      .then(raw => decodePolicyEvaluation(raw, scanId)),
+  ]);
+  return { policies, waivers, evaluation };
+}
+function post(path: string, body: string, status: number) {
+  return request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, undefined, status);
+}
+export async function createPolicy(document: string, actor: string) {
+  const parsed: unknown = JSON.parse(document);
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('请输入 JSON 策略对象。');
+  // Preserve the user's policy bytes so the server can reject duplicate JSON keys.
+  const body = '{"policy":' + document + ',"created_by":' + JSON.stringify(actor) + ',"activate":false}';
+  return versionRecord(await post('/policies', body, 201));
+}
+export async function activatePolicy(id: string | null, actor: string) {
+  return decodePolicies(await post('/policies/activate', JSON.stringify({ version_id: id, actor }), 200));
+}
+export async function createWaiver(scanId: string, binding: WaiverScope, requester: string, reason: string, expiresAt: string) {
+  return waiverRecord(await post('/waivers', JSON.stringify({ scan_id: scanId, scope: binding, requester, reason, expires_at: expiresAt }), 201));
+}
+export async function decideWaiver(id: string, choice: WaiverChoice, actor: string, comment: string) {
+  return waiverRecord(await post('/waivers/' + encodeURIComponent(id) + '/decisions', JSON.stringify({ decision: choice, actor, comment }), 200));
+}
+
+export async function exportWaivers(signal: AbortSignal) {
+  const base = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
+  const response = await fetch(base + '/waivers/export', accountRequestOptions({ cache: 'no-store',
+    headers: { Accept: 'application/json' }, signal }));
+  handleAccountResponse(response.status);
+  if (response.status !== 200) throw new ApiError(response.status, '导出豁免清单失败（HTTP ' + response.status + '）。');
+  const raw = await response.text();
+  decodeWaiverExport(JSON.parse(raw));
+  return raw;
+}

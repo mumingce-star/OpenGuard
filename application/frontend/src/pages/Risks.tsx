@@ -19,6 +19,7 @@ import {
 } from "../components/ui";
 import { EvidenceReader } from "../components/EvidenceReader";
 import { LicenseCompatibilityPanel } from "../components/LicenseCompatibilityPanel";
+import { PolicyGovernancePanel } from "../components/PolicyGovernancePanel";
 export function Risks({
   scan,
   query,
@@ -52,6 +53,7 @@ export function Risks({
         </details>
       </Panel>}
       <LicenseCompatibilityPanel key={scan.id} scan={scan} />
+      <PolicyGovernancePanel scan={scan} />
       <div className="og-filters">
         <label className="og-field">
           搜索风险

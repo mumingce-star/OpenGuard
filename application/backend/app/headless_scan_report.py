@@ -18,12 +18,14 @@ from app.licenses.compatibility import (
     evaluate_scan_compatibility,
 )
 from app.p1.dependency_evidence import project_dependency_evidence
+from app.policy.engine import evaluate_policy
+from app.policy.models import OrganizationPolicyDocument, WaiverExportBundle
 from app.p2.material_claims import COPYLEFT, WEAK_COPYLEFT, _COPYLEFT_DECLARATION_FAMILIES
 from app.security.archive_path import normalize_member_path
 from app.security.errors import IngestionSecurityError
 from app.security.limits import ZipSafetyLimits
 
-SCHEMA_VERSION = "openguard-cli-scan/2"
+SCHEMA_VERSION = "openguard-cli-scan/3"
 _ECOSYSTEMS = ("npm", "pypi", "golang", "cargo", "maven", "unknown")
 _LIMITS = ZipSafetyLimits()
 _SENSITIVE = re.compile(r"(?i)(?:(?:api[_-]?key|secret|token|password)\s*[=:]|bearer\s+\S+)")
@@ -121,6 +123,8 @@ def build_report(
     fail_on: tuple[str, ...],
     skipped_entries: int = 0,
     target_license: str | None = None,
+    organization_policy: OrganizationPolicyDocument | None = None,
+    waivers: WaiverExportBundle | None = None,
 ) -> dict:
     """Project the saved dependency facts and apply the caller's exit policy."""
     if run.status not in {ScanStatus.COMPLETED, ScanStatus.PARTIAL} or run.project.root_digest is None:
@@ -190,7 +194,19 @@ def build_report(
     incompatible_count = compatibility["summary"]["incompatible_count"]
     review_required_count = compatibility["summary"]["review_required_count"]
     partial = run.status == ScanStatus.PARTIAL or bool(skipped_entries)
+    policy_compatibility = compatibility
+    if target_license is None and organization_policy and organization_policy.default_target_license:
+        policy_compatibility = evaluate_scan_compatibility(
+            run, usage=usage, target_license=organization_policy.default_target_license,
+            root_license_checks=root_checks,
+        )
+    evaluation = evaluate_policy(
+        policy_compatibility, policy=organization_policy, waivers=waivers,
+        root_license_checks=root_checks, diagnostics=diagnostics, skipped_entries=skipped_entries,
+    )
+    policy_counts = evaluation["counts"]
     matches = {
+        "policy": evaluation["overall_decision"] == "BLOCKED",
         "conflict": conflict_count > 0,
         "copyleft": bool(findings),
         "partial": partial,
@@ -207,13 +223,16 @@ def build_report(
                  "component_count": len(components), "root_package_count": len(root_packages),
                  "ecosystem_counts": counts, "conflict_count": conflict_count,
                  "copyleft_count": len(findings), "incompatible_count": incompatible_count,
-                 "review_required_count": review_required_count, "gap_count": len(diagnostics)},
+                 "review_required_count": review_required_count, "gap_count": len(diagnostics),
+                 "policy_blocked_count": policy_counts["BLOCKED"], "policy_review_count": policy_counts["REVIEW_REQUIRED"],
+                 "policy_waived_count": policy_counts["WAIVED"]},
         "root_packages": root_packages,
         "components": components,
         "conflicts": conflicts,
         "root_license_checks": root_checks,
         "copyleft_findings": sorted(findings, key=_json_key),
         "license_compatibility": compatibility,
+        "policy_evaluation": evaluation,
         "diagnostics": sorted(diagnostics, key=_json_key),
         "policy": {"fail_on": sorted(set(fail_on)), "triggered": triggered, "exit_code": int(bool(triggered))},
     }
@@ -234,6 +253,10 @@ def _summary(document: dict) -> list[tuple[str, object]]:
         ("Copyleft findings", scan["copyleft_count"]),
         ("Incompatible license verdicts", scan["incompatible_count"]),
         ("Review-required license verdicts", scan["review_required_count"]),
+        ("Organization policy mode", document["policy_evaluation"]["mode"]),
+        ("Organization policy decision", document["policy_evaluation"]["overall_decision"]),
+        ("Policy blocked / review / waived",
+         f"{scan['policy_blocked_count']} / {scan['policy_review_count']} / {scan['policy_waived_count']}"),
         ("Diagnostics", scan["gap_count"]),
         ("Fail-on policies", ", ".join(policy["fail_on"]) or "none"),
         ("Triggered policies", ", ".join(policy["triggered"]) or "none"),
@@ -243,7 +266,26 @@ def _summary(document: dict) -> list[tuple[str, object]]:
 
 def _sections(document: dict) -> list[tuple[str, tuple[str, ...], list[tuple]]]:
     compat = document["license_compatibility"]
+    evaluation = document["policy_evaluation"]
     return [
+        ("Policy evaluation", ("Dependency", "Version", "Baseline", "Rule", "Before waiver", "Decision", "Evidence"), [
+            (row["name"], row["version"], row["baseline_status"], row["policy_rule_id"], row["pre_waiver_decision"],
+             row["decision"], ", ".join(row["evidence_ids"]))
+            for row in evaluation["component_decisions"]
+        ]),
+        ("Policy pairwise decisions", ("License A", "License B", "Baseline", "Rule", "Decision"), [
+            (row["license_a"], row["license_b"], row["baseline_status"], row["rule_id"], row["decision"])
+            for row in evaluation["pairwise_decisions"]
+        ]),
+        ("Non-waivable blocks", ("Code", "Reason"), [
+            (row["code"], row["rationale"]) for row in evaluation["non_waivable_blocks"]
+        ]),
+        ("Waiver audit", ("Waiver", "Status", "Reason"), [
+            (row["waiver"]["waiver_id"], "WAIVED", row["waiver"]["reason"])
+            for row in evaluation["component_decisions"] if row["waiver"]
+        ] + [
+            (row["waiver_id"], "IGNORED", row["reason_code"]) for row in evaluation["ignored_waivers"]
+        ]),
         ("Root packages", ("Name", "Version", "Ecosystem", "SPDX"), [
             (row["name"], row["version"], row["ecosystem"], row["declared_license"])
             for row in document["root_packages"]

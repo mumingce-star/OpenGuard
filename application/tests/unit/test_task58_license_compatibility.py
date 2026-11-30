@@ -171,7 +171,7 @@ def test_headless_cli_v2_target_override_pairwise_conflict_and_fail_on(tmp_path)
     internal = _run_cli(package, tmp_path, archive, "--format", "json", "--fail-on", "incompatible")
     assert internal.returncode == 0, internal.stderr
     doc_internal = json.loads(internal.stdout)
-    assert doc_internal["schema_version"] == "openguard-cli-scan/2"
+    assert doc_internal["schema_version"] == "openguard-cli-scan/3"
     compat_int = doc_internal["license_compatibility"]
     assert compat_int["schema_version"] == SCHEMA_VERSION
     assert compat_int["rule_version"] == RULE_VERSION

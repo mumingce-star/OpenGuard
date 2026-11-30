@@ -576,13 +576,44 @@ def _reexec_scan_with_runtime(raw_scan_args):
     os.execve(executable, [executable, "-B", str(ROOT / "openguard.py"), "scan", *raw_scan_args], reexec_env)
 
 
+def _read_scan_document(raw_path, limit, loader, error_code):
+    if raw_path is None:
+        return None
+    from app.headless_scan import (
+        HeadlessScanError, _absolute_path, _directory_identity, _is_package_runtime, _open_directory, _open_member,
+    )
+
+    try:
+        path = Path(raw_path)
+        if ".." in path.parts:
+            raise ValueError
+        absolute = _absolute_path(path)
+        if not absolute.name or _scan_runtime_path(absolute):
+            raise ValueError
+        package = _directory_identity(ROOT.stat())
+        with _open_directory(absolute.parent, protected_package=package) as directory:
+            if _is_package_runtime(directory, absolute.name, package):
+                raise ValueError
+            info = os.stat(absolute.name, dir_fd=directory, follow_symlinks=False)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not 0 < info.st_size <= limit:
+                raise ValueError
+            with _open_member(directory, absolute.name, info, is_directory=False) as fd:
+                with os.fdopen(fd, "rb", closefd=False) as source:
+                    raw = source.read(limit + 1)
+                if len(raw) != info.st_size:
+                    raise ValueError
+        return loader(raw)
+    except (ValueError, OSError, RecursionError, HeadlessScanError):
+        raise HeadlessScanError(error_code) from None
+
+
 def _run_headless_scan(args, raw_scan_args):
     try:
         uses = ("commercial", "distributed", "modified", "network_service")
         selected = _scan_selection(args.usage, set(uses))
         usage = dict.fromkeys(uses, False)
         usage.update(dict.fromkeys(selected, True))
-        fail_on = _scan_selection(args.fail_on, {"conflict", "copyleft", "partial", "incompatible"})
+        fail_on = _scan_selection(args.fail_on, {"conflict", "copyleft", "partial", "incompatible", "policy"})
         require_platform()
     except (ValueError, RuntimeError):
         print("ERROR: invalid_scan_arguments_or_platform. Use CPython 3.12 on macOS or Linux.", file=sys.stderr)
@@ -605,6 +636,7 @@ def _run_headless_scan(args, raw_scan_args):
         from app.headless_scan import HeadlessScanError, scan_target
         from app.headless_scan_report import build_report, render_report
         from app.licenses.compatibility import normalize_target_license
+        from app.policy.models import MAX_POLICY_FILE_BYTES, MAX_WAIVER_FILE_BYTES, load_policy_document, load_waiver_bundle
     except (ImportError, RuntimeError, ValueError, OSError):
         print("ERROR: headless_scan_backend_unavailable", file=sys.stderr)
         return 2
@@ -613,11 +645,14 @@ def _run_headless_scan(args, raw_scan_args):
             normalized_target = normalize_target_license(args.target_license)
         except ValueError as error:
             raise HeadlessScanError("invalid_target_license") from error
+        policy_document = _read_scan_document(args.policy, MAX_POLICY_FILE_BYTES, load_policy_document, "invalid_policy")
+        waiver_bundle = _read_scan_document(args.waivers, MAX_WAIVER_FILE_BYTES, load_waiver_bundle, "invalid_waivers")
         case = scan_target(Path(args.target), usage=usage, package_root=ROOT)
         document = build_report(
             case.run, input_kind=case.kind, input_name=case.name, input_sha256=case.sha256,
             excluded_dirs=case.excluded_dirs, usage=usage, license_files=case.license_files,
             fail_on=fail_on, skipped_entries=case.skipped_entries, target_license=normalized_target,
+            organization_policy=policy_document, waivers=waiver_bundle,
         )
         text = render_report(document, args.format)
         if args.output is None:
@@ -662,6 +697,8 @@ def main(argv=None):
     scan.add_argument('--usage', default='')
     scan.add_argument('--fail-on', default='')
     scan.add_argument('--target-license', default=None)
+    scan.add_argument('--policy', metavar='JSON', help='本地组织策略文件')
+    scan.add_argument('--waivers', metavar='JSON', help='工作台导出的本地豁免清单')
     args=parser.parse_args(arguments)
     if args.command == 'scan':
         return _run_headless_scan(args, arguments[1:])

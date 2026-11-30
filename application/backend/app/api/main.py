@@ -48,7 +48,7 @@ from app.licenses.compatibility_models import LicenseCompatibilityResponse
 from app.api.git_scan import GitScanRuntime
 from app.api.zip_scan import MULTIPART_REQUEST_MAX_BYTES, RequestBodyTooLarge, ZipScanRuntime
 from app.domain.models import Ecosystem, Evidence, FindingOutcome, ReportFormat, ReportLink, Severity, VerificationStatus
-from app.local_accounts import ACCOUNT_ID
+from app.local_accounts import ACCOUNT_ID, is_policy_write_path
 from app.persistence import SQLiteScanRunRegistry, ZipDispatchStore
 from app.pipeline.zip_dispatcher import ZipDispatcher
 from app.reporting import PipelineReportPublisher, ReportArtifactStore
@@ -523,6 +523,7 @@ def create_app(
     progress_event_store=None,
     assistant_service=None,
     root_license_reader=None,
+    policy_service=None,
 ) -> FastAPI:
     if zip_dispatcher is not None:
         # Durable lifecycle ownership is deliberately all-or-nothing.  An
@@ -578,6 +579,7 @@ def create_app(
             run = registry.get(scan_id).run
             return view.model_copy(update={'source': run.project.source, 'project_name': run.project.name})
 
+    app.state.policy_service = policy_service
     app.state.zip_scan_runtime = zip_runtime
     app.state.git_scan_runtime = git_runtime
     app.state.zip_dispatcher = zip_dispatcher
@@ -616,14 +618,15 @@ def create_app(
                     request.method == 'POST' and len(segments) == 9 and segments[:3] == ['api', 'v1', 'scans']
                     and segments[4] == 'assessments' and segments[6:8] == ['p2', 'official-sources']
                     and segments[8] in {'adopt', 'fetch', 'analyze'})
-        if task_write or report_write or existing_write or profile_write or notice_write or p2_write:
+        policy_write = policy_service is not None and request.method == "POST" and is_policy_write_path(path)
+        if task_write or report_write or existing_write or profile_write or notice_write or p2_write or policy_write:
             from urllib.parse import urlsplit
             configured = os.environ.get("OPENGUARD_WEB_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080")
             allowed = configured.split(",")
             origin = request.headers.get("origin")
             if any(urlsplit(x).hostname not in {"127.0.0.1", "localhost", "::1"} or urlsplit(x).scheme != "http" for x in allowed):
                 return _error_response(request, ApiError(status_code=503,code="origin_configuration_invalid",message="本地来源配置不可用。",reason="origin_configuration_invalid"))
-            if (origin is not None and origin not in allowed) or request.headers.get("sec-fetch-site") == "cross-site":
+            if (policy_write and origin is None) or (origin is not None and origin not in allowed) or request.headers.get("sec-fetch-site") == "cross-site":
                 return _error_response(request, ApiError(status_code=403,code="origin_rejected",message="仅允许本地产品页面提交此操作。",reason="origin_rejected"))
             if request.method in {"POST", "PATCH"}:
                 if request.headers.get("content-type", "").split(";")[0] != "application/json":
@@ -631,13 +634,22 @@ def create_app(
                         return _error_response(request, ApiError(status_code=400,code="invalid_argument",message="请求必须为JSON。",reason="request_invalid"))
                     return _error_response(request, ApiError(status_code=422,code="request_invalid",message="请求必须为JSON。",reason="request_invalid"))
                 chunks=[]; size=0
+                limit = 98304 if p2_write and segments[7] == 'materials' else 16384
+                if policy_write and path == "/api/v1/policies":
+                    limit = 262144
                 async for chunk in request.stream():
                     size += len(chunk)
-                    limit = 98304 if p2_write and segments[7] == 'materials' else 16384
                     if size > limit:
                         return _error_response(request, ApiError(status_code=413,code="request_too_large",message="问题内容超过请求容量。",reason="request_too_large"))
                     chunks.append(chunk)
                 request._body = b"".join(chunks)
+                if policy_write:
+                    from app.api.policy import validate_write
+                    try:
+                        validate_write(path, request._body, limit)
+                    except (ValueError, TypeError):
+                        return _error_response(request, ApiError(status_code=422, code="policy_request_invalid",
+                                               message="Invalid governance request.", reason="policy_request_invalid"))
                 if p2_write:
                     from app.p2.contract import strict_json, P2Error
                     from app.api.p2 import error_response
@@ -722,6 +734,9 @@ def create_app(
         request.state.request_id = f"req_{uuid4()}"
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
+        if (request.url.path.startswith(("/api/v1/policies", "/api/v1/waivers"))
+                or request.url.path.endswith("/policy-evaluation")):
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.exception_handler(ApiError)
@@ -806,6 +821,15 @@ def create_app(
             ),
         )
 
+    if policy_service is not None:
+        from app.api.policy import router as policy_router, storage_error
+        from app.policy.store import PolicyStoreError
+
+        @app.exception_handler(PolicyStoreError)
+        async def handle_policy_error(request, error):
+            return _error_response(request, storage_error(error))
+
+        app.include_router(policy_router(policy_service))
     app.include_router(_router())
     from app.api.p2 import router as p2_router
     app.include_router(p2_router())
@@ -865,6 +889,9 @@ def create_default_app(
     configured = str(data_dir) if data_dir is not None else os.environ.get("OPENGUARD_DATA_DIR", "data")
     if not configured or "\x00" in configured:
         raise RuntimeError("invalid OPENGUARD_DATA_DIR")
+    policy_db_path = Path(configured).absolute() / "policy.db"
+    if any(parent.is_symlink() for parent in policy_db_path.parents):
+        raise RuntimeError("OpenGuard policy store requires an unlinked directory")
     data_dir = Path(configured).resolve()
     try:
         data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -1082,8 +1109,13 @@ def create_default_app(
         )
     from app.assistant.service import configured_service as configure_assistant
     assistant_service = configure_assistant(data_dir, p2_service)
+    from app.policy.store import PolicyStore
+    from app.policy.service import PolicyService
+    policy_store = PolicyStore(policy_db_path)
+    policy_store.initialize()
     return create_app(
         registry,
+        policy_service=PolicyService(policy_store, root_license_reader=root_license_reader),
         zip_runtime=runtime,
         git_runtime=git_runtime,
         report_store=report_store,

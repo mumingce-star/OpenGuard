@@ -41,6 +41,12 @@ ANONYMOUS_SECONDS = 30 * 60
 AUTH_BODY_MAX_BYTES = 4096
 
 
+def is_policy_write_path(path: str) -> bool:
+    return path in {"/api/v1/policies", "/api/v1/policies/activate", "/api/v1/waivers"} or bool(
+        re.fullmatch(r"/api/v1/waivers/wav_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/decisions", path)
+    )
+
+
 class AuthError(Exception):
     def __init__(self, status: int, code: str, message: str):
         super().__init__(code)
@@ -405,7 +411,7 @@ class LocalAccountGateway:
                     raise AuthError(401, "auth_login_required", "请先登录，再进入个人工作台。")
                 if method == "POST":
                     self._csrf(headers, session)
-                    permitted = (path == "/api/v1/assistant/conversations"
+                    permitted = (is_policy_write_path(path) or path == "/api/v1/assistant/conversations"
                                  or re.fullmatch(r"/api/v1/assistant/conversations/chat_[0-9a-f]{32}/messages", path)
                                  or re.fullmatch(r"/api/v1/assistant/conversations/chat_[0-9a-f]{32}/messages/[A-Za-z0-9_-]{8,100}/stop", path)
                                  or path == "/api/v1/scans" or re.fullmatch(r"/api/v1/scans/scn_[^/]+/assessments", path)
