@@ -1,12 +1,12 @@
 {
-  "version": "2.6.1",
+  "version": "2.7.0",
   "release_channel": "local-verified-milestone",
   "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
   "release_tag": null,
   "release_url": null,
   "runtime_scope": "TEST_ONLY",
-  "source_branch": "feat/v2.6.1-compatibility-audit",
-  "source_parent_commit": "b304f4338422a5472b281f6a09c1e5b8895ff642",
+  "source_branch": "feat/v2.7-policy-waiver-governance",
+  "source_parent_commit": "0ee11d415e1a2cdf70db255756298ee830fac3ad",
   "source_commit_chain": [
     {
       "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
@@ -143,14 +143,30 @@
     {
       "commit": "b304f4338422a5472b281f6a09c1e5b8895ff642",
       "scope": "TASK60A v2.6.1 audit remediation for six compatibility findings"
+    },
+    {
+      "commit": "af98fb83eb3a67c3885b34adb739b1b9475ba71e",
+      "scope": "v2.6.1 milestone metadata"
+    },
+    {
+      "commit": "541b122078e0ed174793ba2758b5890b32db7f86",
+      "scope": "TASK61 account-local organization policies, auditable waivers, CLI v3 and workbench"
+    },
+    {
+      "commit": "acb1d6c8818a272fb064adfaa2ad4d44dbc0eaba",
+      "scope": "TASK61B target precedence, internal AND conflicts, macOS temporary paths and multiline input"
+    },
+    {
+      "commit": "0ee11d415e1a2cdf70db255756298ee830fac3ad",
+      "scope": "TASK61C single-line human-readable waiver audit and target-independent internal AND governance"
     }
   ],
   "code_tree_sha1": {
-    "application": "c5d9d653969118d927e86368c26ae90cfb70f69a",
-    "application/backend": "d89a77519c677293334eae573740199de95af242",
-    "application/frontend": "e94100268ebf0c0bbca36da0259a8b7e44a74305",
-    "web": "4da6143a804846bf924dc19a821c16fa828ea9cc",
-    "deployment": "e3c8eb3e07c99ede377134f5ad4ddcb74b621035",
+    "application": "af51b71f57a80a4d1314a2ea0e3ca0fd9c4d3f17",
+    "application/backend": "14d6b2959931108cdabb60b7ca9276a63d7cbc8c",
+    "application/frontend": "01d47a2591f8dd5cd9f585d62b84901c38196218",
+    "web": "f82a10df9246f46c9d83fefa59f3c3ef63887fa9",
+    "deployment": "90656dc5885fdc29533109d32ae27774a4a90859",
     "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
   },
   "model": {
@@ -160,7 +176,7 @@
     "name": "qwen3:4b-instruct-2507-q4_K_M",
     "manifest_sha256": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
     "weights_included": false,
-    "model_calls_during_task60": 0
+    "model_calls_during_task63": 0
   },
   "lockfile_sha256": {
     "deployment/requirements.lock": "15aa7739d2d387e9763975a87e6e20e7b224a242be0a0aeff257c081f8e23ab0",
@@ -168,13 +184,13 @@
   },
   "source_manifest": "FILE_HASHES.json",
   "validation_reference": "VALIDATION.md",
-  "zip_and_freeze_commit_binding": "The external TASK60 receipt at output/releases/v2.6.1/TASK60_RECEIPT.md binds the exact ZIP bytes to the local milestone commit and the packaged file manifest.",
+  "zip_and_freeze_commit_binding": "The external TASK63 receipt at output/releases/v2.7.0/TASK63_RECEIPT.md binds the local freeze commit, the packaged file manifest and the deterministic ZIP bytes.",
   "official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
-    "run_id": 45558670936,
-    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/45558670936",
-    "head_sha": "b304f4338422a5472b281f6a09c1e5b8895ff642",
+    "run_id": 46421896787,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/46421896787",
+    "head_sha": "0ee11d415e1a2cdf70db255756298ee830fac3ad",
     "conclusion": "SUCCESS",
     "jobs_passed": 4,
     "jobs_total": 4

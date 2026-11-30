@@ -1,14 +1,14 @@
 {
   "algorithm": "sha256",
-  "scope": "OpenGuard v2.6.1 milestone payload. Covers every tracked file in OpenGuard/ except FILE_HASHES.json itself.",
+  "scope": "OpenGuard v2.7.0 milestone payload. Covers every tracked file in OpenGuard/ except FILE_HASHES.json itself.",
   "files": {
     ".dockerignore": {
       "bytes": 1206,
       "sha256": "0c84a4cca7d8a78d228b10086b13f56493bcea748102df4f1850684c6abcac1a"
     },
     ".github/workflows/openguard-ci.yml": {
-      "bytes": 7498,
-      "sha256": "29fa9fe908307e8db1612d93ef78220245ed5c75d4757c5ca55c99636c5528c4"
+      "bytes": 7710,
+      "sha256": "a014fb138164f50d08b4ba6716d5b0c4d4e9428ce17a3804b9b2c84e4ad02fc6"
     },
     ".gitignore": {
       "bytes": 99,
@@ -27,12 +27,12 @@
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
     },
     "README.md": {
-      "bytes": 11807,
-      "sha256": "a3ba9a20ebc4cf414d8ec154c0ef3b609fa16f65829e629256cb7e8791c2bebc"
+      "bytes": 13662,
+      "sha256": "e5b6dcfe90b769bea1e56283a04d3d1790b1c973385b0d29b2704075fa5bb926"
     },
     "RESOURCE_USAGE.md": {
-      "bytes": 8554,
-      "sha256": "d8532e0114ec605ddc378028301831a1b54fd5286910146f1cfb08404c667320"
+      "bytes": 8815,
+      "sha256": "01707e38d6356c6f2dea1117b30bf1a41b7e097f1fba32998b05b9b5cb8692f5"
     },
     "THIRD_PARTY_LICENSES/react-19.2.8-LICENSE": {
       "bytes": 1088,
@@ -59,12 +59,12 @@
       "sha256": "387dd7baa307083401a27c58c362c30832f5ba1dba84f10cc22c33401523f45c"
     },
     "VALIDATION.md": {
-      "bytes": 26572,
-      "sha256": "08dd758b9faf5fc5a4ba342dd0a7cba06120a662b0d819f5e59edb85d8c6ea18"
+      "bytes": 32472,
+      "sha256": "03796de5a5464d19ba89a6a8f6b36fd937635c342d2cf459cf076bf7a38b6aba"
     },
     "VERSION.json": {
-      "bytes": 6720,
-      "sha256": "434dca6541bb91c93f85cafc03eff7729636c9ec957e8ac89184d661586f8bb4"
+      "bytes": 7384,
+      "sha256": "b4b3501ee2c8f97f6c859ae1834e970a20b6df57c736bd0b3ad5e5ea581a4e0a"
     },
     "application/CONTRIBUTING.md": {
       "bytes": 2912,
@@ -135,8 +135,8 @@
       "sha256": "8d8214453353e81fd9cf6eb511dfd37a5a71b6b0f492b540aad59b444bf926ca"
     },
     "application/backend/app/api/main.py": {
-      "bytes": 55854,
-      "sha256": "8ab26ac9a478bb4340f2a1d14a8aaf479789696576d6a8194e300e98009479ce"
+      "bytes": 57724,
+      "sha256": "a1d6d50610359125323802d28290aebbed2f16b39c3e0b8fd41e837e13b0bc4f"
     },
     "application/backend/app/api/models.py": {
       "bytes": 3712,
@@ -153,6 +153,10 @@
     "application/backend/app/api/p2.py": {
       "bytes": 9896,
       "sha256": "ed9b96d7deadc6ae870caf570b7da20d770f55134d72d7394abdd14dc233fc71"
+    },
+    "application/backend/app/api/policy.py": {
+      "bytes": 4929,
+      "sha256": "7bc025690cd30b58eab6bb043a42d1c16709b4cdcb71b569c3dbc73886ff4b54"
     },
     "application/backend/app/api/profile.py": {
       "bytes": 1720,
@@ -283,8 +287,8 @@
       "sha256": "b22af58cc2ef12e6483f238cd18d1873790a5c47580ed2d982bef4afe4c5b729"
     },
     "application/backend/app/headless_scan_report.py": {
-      "bytes": 14407,
-      "sha256": "42548cc1ef87edf43ed4bb1f72a6f40ea7ed5ed1355030aa61268f33f281adfb"
+      "bytes": 16861,
+      "sha256": "8c1c89ec4b828eb6363b6bc7bcc22baf31e407d429acf324e7b54871ac285095"
     },
     "application/backend/app/ingestion/__init__.py": {
       "bytes": 446,
@@ -371,8 +375,8 @@
       "sha256": "32c177120e9e0bdde7768d02e4e238560fcbbe0a1fc23dea3ce52d3c42415a9c"
     },
     "application/backend/app/local_accounts.py": {
-      "bytes": 22781,
-      "sha256": "16f13fdf0ba910d5d66d883b52d5f4b9fb915c8e31515b39b7c94d28d05480a6"
+      "bytes": 23090,
+      "sha256": "3615df3ccfe160954e24631f3fe8fd62f0c9c7570ab08064c117a3ff4040bbe8"
     },
     "application/backend/app/notice_source/__init__.py": {
       "bytes": 770,
@@ -689,6 +693,26 @@
     "application/backend/app/pipeline/zip_dispatcher.py": {
       "bytes": 36212,
       "sha256": "022e58847d9b1211a2956b069a9adc2fde6b6cf752f426ffc088659cf4c1879a"
+    },
+    "application/backend/app/policy/__init__.py": {
+      "bytes": 65,
+      "sha256": "af1846027c22b39a4f4e525db797d989b0c51d2e67a5c6141c81b386deb24585"
+    },
+    "application/backend/app/policy/engine.py": {
+      "bytes": 11331,
+      "sha256": "ffa1dc30d0dec789e9f4944a9b8cfdac08e53c10d32c4cf6e9bb497bf0ddfd4e"
+    },
+    "application/backend/app/policy/models.py": {
+      "bytes": 32468,
+      "sha256": "6963588d4fdae77f47ef5d201687b309f3fa638c776e7cf2ec33974a8c44f915"
+    },
+    "application/backend/app/policy/service.py": {
+      "bytes": 2709,
+      "sha256": "948feadc92e09ec7b356f6197442b799970a769e2f21e455258bf9f4495522ea"
+    },
+    "application/backend/app/policy/store.py": {
+      "bytes": 16864,
+      "sha256": "a7b3fd4b825a2a5d08c1b490d6889d7e74a89962a27708d8104747693642ff3b"
     },
     "application/backend/app/profile_synthetic.py": {
       "bytes": 2195,
@@ -1146,6 +1170,14 @@
       "bytes": 6150,
       "sha256": "eb77f28a7aa704af81d2eb1cdf2ecf771f5cb36f02e032874e89c9652d39b922"
     },
+    "application/frontend/src/components/PolicyGovernancePanel.css": {
+      "bytes": 2647,
+      "sha256": "bca30fe2fdcfdf95522eabed8fb6280e9223819455c96f8daabd81100cf72964"
+    },
+    "application/frontend/src/components/PolicyGovernancePanel.tsx": {
+      "bytes": 16515,
+      "sha256": "f90f39ef84b4bb2e6b3ca0326f3806d893a950c798105a9fdbeabbb744ab0367"
+    },
     "application/frontend/src/components/ProjectAssessmentDraft.css": {
       "bytes": 3153,
       "sha256": "741dadd56ac8f04de5dd487d29881e7f666a7c955187ad03e3b11d6f0c1adb29"
@@ -1291,8 +1323,8 @@
       "sha256": "50ef2d6939630269ca9ce55983cf0fe3575a06c8a5eb8bce5d3036e54ea331e3"
     },
     "application/frontend/src/pages/Risks.tsx": {
-      "bytes": 12719,
-      "sha256": "5e5272bcca88a85d97e9b1f6acd064f1b8d7367e9d2f826852ad9c1d45064b3f"
+      "bytes": 12840,
+      "sha256": "50e8d6de80145f59e391cbf8a8a5e09c88c92a6b948b92c7bafe676202be7e5f"
     },
     "application/frontend/src/pages/ScanDiff.tsx": {
       "bytes": 12959,
@@ -1405,6 +1437,10 @@
     "application/frontend/src/services/p2AiV4.ts": {
       "bytes": 24521,
       "sha256": "a64ad5e9c5bb27d81e3c923a627c9ed96f31738c85ff1751a6243017f3d3aa9e"
+    },
+    "application/frontend/src/services/policyGovernance.ts": {
+      "bytes": 11995,
+      "sha256": "015252e58af8f3826dc7da0cb38a40ef2df070c209ec89f65b401f36c27878e6"
     },
     "application/frontend/src/services/preliminaryAdvice.ts": {
       "bytes": 5539,
@@ -2109,6 +2145,10 @@
     "application/frontend/tests/task58-license-compatibility.test.mjs": {
       "bytes": 10017,
       "sha256": "5f6549b509f736aa9163d50884feca08d998fd3465af814cb1139107d0bb95ce"
+    },
+    "application/frontend/tests/task61-policy-waiver.test.mjs": {
+      "bytes": 9589,
+      "sha256": "2071991d0abe55a0f8f79257e21ebf50300a90d2f7eef24dd9e6175dccc827f9"
     },
     "application/frontend/tests/team-integration.test.mjs": {
       "bytes": 7394,
@@ -3535,12 +3575,16 @@
       "sha256": "c2f834e2ffee6475fad4b0dd4c65182b108c600dc698f271dcfdb14e7c07a33c"
     },
     "application/tests/unit/test_task56_headless_cli.py": {
-      "bytes": 30464,
-      "sha256": "fd20693ed6b4bf85ff1285a5fc922ee33bf1ea5c8dbbf22aeaf7229a4b5636f9"
+      "bytes": 30485,
+      "sha256": "7a9618ba018890d4d0f96470f956240d30b6070f984327d76ffd8e1a37c24d4c"
     },
     "application/tests/unit/test_task58_license_compatibility.py": {
       "bytes": 22801,
-      "sha256": "7af7d23a16bd933e02734ab5ff75cf8c097fa15ad21a7f68b255e885c61aae17"
+      "sha256": "b247d3b09667d1f1b2447382e443063573482f8aa891258a467390f2a920ec00"
+    },
+    "application/tests/unit/test_task61_policy_waiver.py": {
+      "bytes": 40381,
+      "sha256": "da27bf366f94792f050465f6f56a0b7740ef209d520bb6753aefe30af94a688a"
     },
     "application/tests/unit/test_v4_assessment_api.py": {
       "bytes": 11295,
@@ -3571,8 +3615,8 @@
       "sha256": "6489e1755cefe4dae193989bb70c584d59e1ea092984af69294610ec97d391ab"
     },
     "deployment/launcher.py": {
-      "bytes": 35660,
-      "sha256": "3fd75f8946793c7a3a020a6e4d2c59e204b0abb10e13352144bcaa00e2abfa62"
+      "bytes": 37683,
+      "sha256": "edda832a0dbf0241a38ef2901f4efc71af7bb72a4fd3d0c22f433e3a86c5c817"
     },
     "deployment/requirements.lock": {
       "bytes": 720,
@@ -3616,23 +3660,23 @@
     },
     "web/about.html": {
       "bytes": 898,
-      "sha256": "5d49fe169da46c4d3a4523a001ad7d23de8730f6b115af3af622add175b657ca"
+      "sha256": "6fd2d490b55ef152167c73a2d8927a9dbd3336c6666778f3e927ea28ddc386fb"
     },
-    "web/assets/main-D1Dke-iz.css": {
-      "bytes": 436821,
-      "sha256": "b6f8b808ea339d08ece33de900565e6249cce9779d22ca0f7b838eae1e81eb53"
+    "web/assets/main-CJ9N-73f.js": {
+      "bytes": 322732,
+      "sha256": "bafb9e9ca9e7114c15b391b0b968cec0d196a1aa084819a52d7846c3df50a5c6"
     },
-    "web/assets/main-DTjwc3MZ.js": {
-      "bytes": 340236,
-      "sha256": "76b9fa576bb6868c1969e0a32d900334e7cc2cebc60a6f52089ab4b651ade80a"
+    "web/assets/main-hG4qpVEW.css": {
+      "bytes": 439158,
+      "sha256": "f1b3dd20e9ac0073819aca42607d87a96d4858f2b6adb829ee3decfdcdb9d2e3"
     },
     "web/assets/p2-workbench-BpK-WfaC.css": {
       "bytes": 50269,
       "sha256": "52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2"
     },
-    "web/assets/p2-workbench-CXBmWfYD.js": {
-      "bytes": 237076,
-      "sha256": "1ee5d5951d63e6c3c93eee8d127e723ed6f6715f95784b835d40bc421e94d606"
+    "web/assets/p2-workbench-CTx-e-Sd.js": {
+      "bytes": 287395,
+      "sha256": "038f6ad9e77a5343c6216feb363b25157a2f4710a79c829ca5a5edb5a3a875c6"
     },
     "web/assets/react-runtime-YahHAMAi.js": {
       "bytes": 189620,
@@ -3640,7 +3684,7 @@
     },
     "web/index.html": {
       "bytes": 898,
-      "sha256": "5d49fe169da46c4d3a4523a001ad7d23de8730f6b115af3af622add175b657ca"
+      "sha256": "6fd2d490b55ef152167c73a2d8927a9dbd3336c6666778f3e927ea28ddc386fb"
     },
     "web/third-party-licenses.txt": {
       "bytes": 5794,

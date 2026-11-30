@@ -1,4 +1,4 @@
-# OpenGuard v2.6.1
+# OpenGuard v2.7.0
 
 OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作台。它从项目输入中发现资源和依赖，关联许可证、声明用途和原文证据，并将研判及报告固定为可复核的版本。
 
@@ -6,9 +6,13 @@ OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作�
 
 ## 核心能力
 
+- **组织策略编排与可审计豁免治理。** 在风险中心创建或切换 `openguard-policy/1` 策略版本，查看每个依赖的原始许可证判断、命中的组织规则和 Evidence ID。`openguard-policy-evaluation/1` 单独记录组织的治理结论。策略可按许可证与用途配置，也可精确覆盖某一生态、包名和版本。
+- **限时豁免。** 工作台从选中的发现回填六项条件：生态、包名、精确版本、规范化声明许可证、规则 ID 和四项用途的快照。可申请、批准、拒绝或撤回豁免，最长有效期为 365 天。各账户的私有 `policy.db` 追加保存策略版本、激活和审批事件。根包声明与许可证正文冲突、不安全归档均不可豁免。
+- **离线复用审批结果。** 导出 `openguard-waivers/1` 后，CLI 核对记录和整份文件的 SHA-256，再按适用范围与到期时间匹配。导出文件记录导出时的批准状态。工作台撤回后须重新导出并分发给离线使用者。摘要用于校验完整性，接收方仍需核实清单来源。
+
 - **项目级许可证兼容矩阵引擎（`openguard-license-compatibility/1`）。** 支持 22 种 SPDX 规范标识与 `PROPRIETARY`（支持最长 1000 字符的规范复合表达式），基于确定的规则表给出五态结论（`COMPATIBLE`、`CONDITIONAL`、`REVIEW_REQUIRED`、`INCOMPATIBLE`、`UNKNOWN`）与用途感知规则（`commercial`、`distributed`、`modified`、`network_service`）。采用保守目标解析（`explicit` > 唯一清晰的 `root_package` > 冲突/歧义/未声明保留 `UNKNOWN`）；v2.6.1 加固 Web API 与 CLI 共用根目录许可文件（`LICENSE`/`LICENSE.txt`/`LICENSE.md`/`COPYING`/`COPYING.txt`）只读冲突校验、无目标许可证时对目标无关违规（如商业用途下的 `CC-BY-NC-4.0` 与单组件 `AND` 内部矛盾）输出 `INCOMPATIBLE`、成对 `SPDX AND/OR` 表达式对称规约，以及工作台 `LicenseCompatibilityPanel` 切换试算目标或请求失败时即时清空旧结果。提供只读端点 `GET /api/v1/scans/{scan_id}/license-compatibility`（支持 `?target_license=` 覆盖试算）。
 - **无头离线扫描 CLI（`openguard.py scan`）。** 复用生产五生态 ZIP 流水线、B58 依赖证据和 SBOM 解析。根目录的 `LICENSE`、`LICENSE.txt`、`LICENSE.md`、`COPYING` 与 `COPYING.txt` 复用 `material-claims/4` 原文解析器和同族 Copyleft 冲突规则，保守报告 `UNKNOWN`，产生 0 条 `SUPPORT`。支持本地项目目录与 ZIP。目录遍历自动排除 `.git`、`node_modules`、`__pycache__`、`.venv`、`venv`、`target`、`dist`、`build` 和 `.pytest_cache`，遇到符号链接或其他非普通条目时跳过并标记 `partial`。ZIP 走生产归档安全检查。
-- **报告与 CI 门禁。** 无头扫描支持 `--format text|json|markdown`，JSON 默认单独写到标准输出并使用 `openguard-cli-scan/2`（附带 `license_compatibility` 字段与冲突/待复核计数），报告不含宿主机绝对路径。`--output <file>` 独占新建，拒绝覆盖现有文件。支持 `--target-license <SPDX|PROPRIETARY>` 指定目标许可证、`--usage commercial,distributed,modified,network_service` 记录用途、`--fail-on conflict,copyleft,partial,incompatible` 选择门禁。退出码 `0` 表示通过选定门禁，`1` 表示命中选定门禁，`2` 表示参数、输入或运行环境错误。
+- **报告与 CI 门禁。** 无头扫描默认输出 Text。指定 `--format json` 或 `--format markdown` 可切换格式，JSON 使用 `openguard-cli-scan/3`，同时给出 `license_compatibility`、`policy_evaluation` 和各自的计数，报告不含宿主机绝对路径。`--output <file>` 独占新建，拒绝覆盖现有文件。支持 `--target-license <SPDX|PROPRIETARY>` 指定目标许可证、`--usage commercial,distributed,modified,network_service` 记录用途、`--fail-on conflict,copyleft,partial,incompatible,policy` 选择门禁。`--fail-on policy` 在整体治理结论为 `BLOCKED` 时触发。退出码 `0` 表示通过选定门禁，`1` 表示命中选定门禁，`2` 表示参数、输入或运行环境错误。
 
 - **五生态离线扫描。** 支持 npm、Python、Go、Rust 和 Java。Go 读取 `go.mod` 与 `go.sum`，Rust 读取 `Cargo.toml` 与 `Cargo.lock` v3/v4，Java 读取 `pom.xml` 与 `gradle.lockfile`。CycloneDX 1.5（JSON/XML）及 SPDX 2.3（JSON/tag-value）按组件声明的身份与版本核对 PURL。动态版本、无法解析的依赖与不能唯一确定的冲突保留为待核查证据。
 - **npm 与 Python 根包。** ZIP 扫描读取根目录的 `package.json` 或 `pyproject.toml`。Python 优先采用 PEP 621 的 `[project]`，仅在该表缺失时读取 Poetry 的 `[tool.poetry]`。根包版本缺失、声明为动态或无效时跳过 Python 根包，独立保留已有依赖观察。根包进入同一扫描、正式 Assessment 和 v4 研判。
@@ -32,7 +36,7 @@ python3.12 openguard.py self-test
 python3.12 openguard.py start
 ```
 
-`verify_package.py` 核对清单中 912 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
+`verify_package.py` 核对清单中 923 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
 
 `self-test` 启动临时回环服务，使用隔离的 `TEST_ONLY` 账户与数据验证 `material-claims/4`、补材引起的 r1→r2 变化、历史 Result 的原字节和评估包下载。TASK54 产品基线的 37 项自检已实测通过。自检证据保存在该包的 `runtime/self-tests/`，服务在命令退出前停止。
 
@@ -66,6 +70,15 @@ python3.12 -B openguard.py scan ./my-project --format markdown \
   --fail-on conflict,copyleft,partial,incompatible
 ```
 
+若要在命令行应用组织策略，用 `--policy` 指定策略 JSON，用 `--waivers` 指定从工作台导出的豁免原件。例如：
+
+```sh
+python3.12 -B openguard.py scan ./my-project --usage commercial,distributed \
+  --policy ./policy.json --waivers ./waivers.json --fail-on policy --format json
+```
+
+JSON、Text、Markdown 使用同一份治理判定。JSON 保留豁免理由中的原始换行及绑定摘要；Markdown 表格和 Text 审计行会把每个 CR、LF 各显示为一个空格。使用者可同时查看原始许可证规则、实际命中的治理规则和证据 ID。
+
 镜像已构建时，可在无网络容器中扫描内置 ZIP。将 `openguard:local` 替换为本地镜像名。
 
 ```sh
@@ -93,6 +106,6 @@ docker run --rm --network none --security-opt no-new-privileges openguard:local 
 
 依赖发现、材料完整性、文本支持、条款适用和实际履约分别呈现。`UNKNOWN` 表示当前证据或规则不足，带条件的 `SUPPORT` 仍需按实际分发范围核对。历史归档用于复核当时证据，更新用途或材料后应审查新版结果。
 
-- **v2.7 及后续版本**计划扩展团队协作、企业策略编排与审批流。
+- **v2.7.0** 已交付账户内的组织策略编排与可审计豁免审批流。Report V2 `1.2` 和更高阶团队协作能力留待后续版本规划。
 
 OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。第三方组件按各自许可归属，见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。
