@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 
 from app.licenses.compatibility import (
-    canonicalize_compatibility_expression, evaluate_scan_compatibility, evaluate_target_expression,
+    _evaluate_internal_and_contradiction, canonicalize_compatibility_expression,
+    evaluate_scan_compatibility, evaluate_target_expression,
 )
 from app.licenses.spdx import parse_license_expression
 from app.policy.models import (
@@ -93,6 +94,10 @@ def _component_choice(item, target, usage, rules, overrides):
             terms.append(_baseline(evaluate_target_expression(target, term, usage)))
     if "OR" in parsed.operators:
         return min(terms, key=_rank)
+    if "AND" in parsed.operators:
+        internal = _evaluate_internal_and_contradiction(parsed.normalized_ids, usage)
+        if internal is not None:
+            terms.append(_baseline(internal))
     if partial or base.rule_id == "COMPAT-SELF-INCOMPATIBLE-AND":
         terms.append(base)
     return max(terms, key=_rank)

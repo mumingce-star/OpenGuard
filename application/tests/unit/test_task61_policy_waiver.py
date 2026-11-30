@@ -604,3 +604,113 @@ def test_task61b_text_ids_and_json_keys_remain_single_line(field):
     payload = {field: "one" if "\n" in field else "one\ntwo"}
     with pytest.raises(ValueError):
         strict_json_object(json.dumps(payload).encode(), max_bytes=8192)
+
+
+@pytest.mark.parametrize("expression", [
+    "Apache-2.0 AND GPL-2.0-only AND CC-BY-NC-4.0",
+    "CC-BY-NC-4.0 AND MIT",
+])
+def test_task61c_internal_and_without_target_preserves_rule_and_evidence(expression):
+    from app.licenses.compatibility import evaluate_target_expression
+
+    usage = {**USAGE, "commercial": True}
+    baseline = _baseline(expr=expression)
+    baseline["usage"] = usage
+    baseline["target"]["license"] = None
+    finding, = baseline["target_assessments"]
+    finding.update(evaluate_target_expression(None, expression, usage))
+    assert finding["rule_id"] == "COMPAT-CC-BY-NC-COMMERCIAL"
+    raw = deepcopy(baseline)
+    rules = [_rule(term, "allow") for term in expression.split(" AND ")]
+    policy = _policy(rules)
+    internal_rule = "COMPAT-SELF-INCOMPATIBLE-AND"
+
+    blocked = evaluate_policy(baseline, policy=policy)
+    row, = blocked["component_decisions"]
+    assert blocked["overall_decision"] == row["decision"] == "BLOCKED"
+    assert (row["policy_source"], row["policy_rule_id"]) == ("baseline", internal_rule)
+
+    override = {"ecosystem": "npm", "name": "widget", "version": "1.2.0", "action": "allow",
+                "override_id": "exact-package-review", "rationale": "Approved this package version"}
+    allowed = evaluate_policy(baseline, policy=_policy(rules, [override]))
+    allowed_row, = allowed["component_decisions"]
+    assert allowed["overall_decision"] == allowed_row["decision"] == "PASS"
+    assert (allowed_row["policy_source"], allowed_row["policy_rule_id"]) == ("package_override", override["override_id"])
+
+    entry = _entry(internal_rule, declared_license=expression, usage=usage)
+    bundle = make_waiver_bundle([entry], format_utc_iso(NOW))
+    waived = evaluate_policy(baseline, policy=policy, waivers=bundle, now=NOW)
+    waived_row, = waived["component_decisions"]
+    assert waived["overall_decision"] == waived_row["decision"] == "WAIVED"
+    assert (waived_row["policy_rule_id"], waived_row["pre_waiver_decision"]) == (internal_rule, "BLOCKED")
+    assert waived_row["waiver"]["waiver_id"] == entry["waiver_id"]
+
+    for decision in (row, allowed_row, waived_row):
+        assert decision["baseline_status"] == "INCOMPATIBLE"
+        assert decision["baseline_rule_id"] == finding["rule_id"]
+        assert decision["evidence_ids"] == finding["evidence_ids"]
+    assert baseline == raw
+
+
+@pytest.fixture(scope="module")
+def multiline_waiver_cli_reports(tmp_path_factory):
+    from test_task58_license_compatibility import _run_cli, _write_spdx_archive
+
+    directory = tmp_path_factory.mktemp("multiline-waiver")
+    archive = directory / "sample.zip"
+    policy = directory / "policy.json"
+    waiver = directory / "waivers.json"
+    _write_spdx_archive(archive, "MIT", ["GPL-3.0-only"])
+    rule = _rule("GPL-3.0-only", "deny")
+    policy.write_text(json.dumps(_document([rule])), encoding="utf-8")
+    entry = _entry(rule["rule_id"], name="dep-0", version="1.0.0")
+    now = datetime.now(timezone.utc)
+    entry.update(reason="法务 / 合规确认\n# 附注：按用途复核后批准",
+                 approved_at=format_utc_iso(now), expires_at=format_utc_iso(now + timedelta(days=1)))
+    bundle = make_waiver_bundle([entry], format_utc_iso(now))
+    wire = waiver_bundle_bytes(bundle)
+    waiver.write_bytes(wire)
+    reports = {}
+    for output_format in ("json", "markdown", "text"):
+        result = _run_cli(ROOT, directory, archive, "--usage", "distributed", "--policy", policy,
+                          "--waivers", waiver, "--fail-on", "policy", "--format", output_format)
+        assert result.returncode == 0 and result.stderr == "", result.stderr
+        reports[output_format] = result.stdout
+    assert waiver.read_bytes() == wire
+    return reports, bundle
+
+
+def test_task61c_cli_json_preserves_multiline_waiver(multiline_waiver_cli_reports):
+    reports, bundle = multiline_waiver_cli_reports
+    evaluation = json.loads(reports["json"])["policy_evaluation"]
+    entry, = bundle.waivers
+    decision, = evaluation["component_decisions"]
+    assert evaluation["overall_decision"] == decision["decision"] == "WAIVED"
+    assert decision["waiver"]["waiver_id"] == entry.waiver_id
+    assert decision["waiver"]["reason"] == entry.reason == "法务 / 合规确认\n# 附注：按用途复核后批准"
+    assert evaluation["waivers_ref"]["bundle_sha256"] == bundle.bundle_sha256
+
+
+def test_task61c_cli_markdown_preserves_physical_table_row(multiline_waiver_cli_reports):
+    reports, bundle = multiline_waiver_cli_reports
+    waiver_id = bundle.waivers[0].waiver_id.replace("_", "&#95;")
+    table = reports["markdown"].split("## Waiver audit\n\n", 1)[1].split("\n\n", 1)[0]
+    assert table.splitlines() == [
+        "| Waiver | Status | Reason |",
+        "| --- | --- | --- |",
+        f"| {waiver_id} | WAIVED | 法务 / 合规确认 # 附注：按用途复核后批准 |",
+    ]
+
+
+def test_task61c_cli_text_preserves_single_indented_entry(multiline_waiver_cli_reports):
+    reports, bundle = multiline_waiver_cli_reports
+    waiver_id = bundle.waivers[0].waiver_id
+    section = reports["text"].split("\nWaiver audit\n", 1)[1].split("\n\n", 1)[0]
+    assert section == f"  Waiver: {waiver_id} | Status: WAIVED | Reason: 法务 / 合规确认 # 附注：按用途复核后批准"
+
+
+def test_task61c_display_replaces_each_line_break_and_keeps_other_spacing():
+    from app.headless_scan_report import _display
+
+    assert _display("A\rB\nC\r\nD") == "A B C  D"
+    assert _display("  法务 / 合规确认 #  附注  ") == "  法务 / 合规确认 #  附注  "

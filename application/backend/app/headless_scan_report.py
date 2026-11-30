@@ -313,7 +313,7 @@ def _sections(document: dict) -> list[tuple[str, tuple[str, ...], list[tuple]]]:
 
 
 def _display(value) -> str:
-    return "—" if value is None else str(value)
+    return "—" if value is None else str(value).replace("\r", " ").replace("\n", " ")
 
 
 _MD_PUNCTUATION = str.maketrans({value: f"&#{ord(value)};" for value in "\\|`[]*_~!@"})
@@ -338,7 +338,7 @@ def render_report(document: dict, format: str) -> str:
         for title, headings, rows in sections:
             lines.extend(("", f"## {title}", "", *(_table(headings, rows) if rows else ["None observed."])))
     elif format == "text":
-        lines = ["OpenGuard scan", *(f"{label}: {value}" for label, value in summary)]
+        lines = ["OpenGuard scan", *(_display(f"{label}: {value}") for label, value in summary)]
         for title, headings, rows in sections:
             lines.extend(("", title))
             lines.extend("  " + " | ".join(f"{label}: {_display(value)}" for label, value in zip(headings, row))
