@@ -15,10 +15,10 @@ from app.licenses.compatibility import (
     ROOT_LICENSE_LIMIT,
     ROOT_LICENSE_NAMES,
     build_root_license_checks,
-    evaluate_scan_compatibility,
+    normalize_target_license,
 )
 from app.p1.dependency_evidence import project_dependency_evidence
-from app.policy.engine import evaluate_policy
+from app.policy.engine import evaluate_policy, scan_compatibility_baselines
 from app.policy.models import OrganizationPolicyDocument, WaiverExportBundle
 from app.p2.material_claims import COPYLEFT, WEAK_COPYLEFT, _COPYLEFT_DECLARATION_FAMILIES
 from app.security.archive_path import normalize_member_path
@@ -179,8 +179,9 @@ def build_report(
     conflicts = [projected_conflicts[key] for key in sorted(projected_conflicts)]
     root_checks, root_findings = _root_license_observations(license_files, roots, licenses)
     findings.extend(root_findings)
-    compatibility = evaluate_scan_compatibility(
-        run, usage=usage, target_license=target_license, root_license_checks=root_checks,
+    compatibility, policy_compatibility = scan_compatibility_baselines(
+        run, usage=usage, normalized_target=normalize_target_license(target_license),
+        root_license_checks=root_checks, policy=organization_policy,
     )
     diagnostics = [
         {"code": _safe_text(error.code, "scan_diagnostic"), "stage": error.stage.value,
@@ -194,12 +195,6 @@ def build_report(
     incompatible_count = compatibility["summary"]["incompatible_count"]
     review_required_count = compatibility["summary"]["review_required_count"]
     partial = run.status == ScanStatus.PARTIAL or bool(skipped_entries)
-    policy_compatibility = compatibility
-    if target_license is None and organization_policy and organization_policy.default_target_license:
-        policy_compatibility = evaluate_scan_compatibility(
-            run, usage=usage, target_license=organization_policy.default_target_license,
-            root_license_checks=root_checks,
-        )
     evaluation = evaluate_policy(
         policy_compatibility, policy=organization_policy, waivers=waivers,
         root_license_checks=root_checks, diagnostics=diagnostics, skipped_entries=skipped_entries,

@@ -45,6 +45,8 @@ NON_WAIVABLE_RULES = frozenset({
 })
 
 _SUPPORTED_SPDX_SET = frozenset(SUPPORTED_SPDX)
+_MULTILINE_FIELDS = frozenset({"description", "rationale", "reason", "comment"})
+_PROSE_SLASH = re.compile(r"(?<=\S) +/ +(?=\S)")
 _SENSITIVE = re.compile(r"(?i)(?:(?:api[_-]?key|secret|token|password)\s*[=:]|bearer\s+\S+)")
 _RULE_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 _POLICY_VERSION_ID_RE = re.compile(r"^pol_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -68,11 +70,14 @@ def validate_safe_text(value: str, *, max_length: int, field_name: str, allow_bl
         raise ValueError(f"{field_name}_blank")
     if len(value) > max_length:
         raise ValueError(f"{field_name}_too_long")
-    if (not value.isprintable() or "\\" in value or "://" in value or "//" in value
-            or value.startswith("~") or _contains_absolute_path_fragment(value)
-            or not unquote(value).isprintable() or _contains_absolute_path_fragment(unquote(value))
-            or _SENSITIVE.search(value)):
-        raise ValueError(f"{field_name}_unsafe")
+    # Permit literal line breaks only in prose. Keep the original value for storage and hashing.
+    checked = value.replace("\n", " ") if field_name in _MULTILINE_FIELDS else value
+    for spelling in (checked, unquote(checked)):
+        # A standalone slash between words is punctuation; real path tokens remain intact.
+        if (not spelling.isprintable() or "\\" in spelling or "//" in spelling
+                or spelling.startswith("~") or _SENSITIVE.search(spelling)
+                or _contains_absolute_path_fragment(_PROSE_SLASH.sub(" ", spelling))):
+            raise ValueError(f"{field_name}_unsafe")
     return value
 
 
@@ -691,16 +696,17 @@ def strict_json_object(raw: bytes, *, max_bytes: int) -> dict:
     if not isinstance(parsed, dict):
         raise ValueError("invalid_governance_json_object")
     # A field normalizer must not remove control or private text before checks.
-    pending = [parsed]
+    pending = [("json_text", parsed)]
     while pending:
-        value = pending.pop()
+        field_name, value = pending.pop()
         if isinstance(value, str):
-            validate_safe_text(value, max_length=max_bytes, field_name="json_text", allow_blank=True)
+            validate_safe_text(value, max_length=max_bytes, field_name=field_name, allow_blank=True)
         elif isinstance(value, dict):
-            pending.extend(value.keys())
-            pending.extend(value.values())
+            for key, child in value.items():
+                validate_safe_text(key, max_length=max_bytes, field_name="json_key", allow_blank=True)
+                pending.append((key if key in _MULTILINE_FIELDS else "json_text", child))
         elif isinstance(value, list):
-            pending.extend(value)
+            pending.extend(("json_text", child) for child in value)
     return parsed
 
 

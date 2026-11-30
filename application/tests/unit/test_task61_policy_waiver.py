@@ -264,12 +264,13 @@ def test_policy_gateway_tenant_csrf_history_parity_and_export(tmp_path, monkeypa
         evaluated = get_eval()
         assert evaluated["overall_decision"] == "BLOCKED" and evaluated["scan_ref"]["scan_id"] == stored.run.id
         item, = evaluated["component_decisions"]
-        assert item["baseline_rule_id"] == "COMPAT-GPL-EXACT-MATCH"
+        assert item["baseline_rule_id"] != "COMPAT-GPL-EXACT-MATCH"
         explicit = _checked(client.get(scan_path + "/policy-evaluation", params={"target_license": "MIT"}), 200).json()
         explicit_item, = explicit["component_decisions"]
-        assert explicit_item["baseline_rule_id"] != item["baseline_rule_id"]
+        assert explicit_item["baseline_rule_id"] == item["baseline_rule_id"]
         unmodified = _checked(client.get(scan_path + "/license-compatibility"), 200).json()
         assert unmodified["target"]["license"] == "MIT"
+        assert unmodified["target_assessments"][0]["rule_id"] == item["baseline_rule_id"]
         scope = {key: item[key] for key in ("ecosystem", "name", "version", "declared_license")}
         scope.update(rule_id=item["policy_rule_id"], usage=evaluated["usage"])
         end = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat().replace("+00:00", "Z")
@@ -382,24 +383,104 @@ def test_policy_store_expiry_race_and_constraints(tmp_path, monkeypatch):
 
 
 def test_cli_default_target_changes_only_governance_and_preserves_ecosystem_counts(tmp_path):
-    from test_task58_license_compatibility import _package_copy, _run_cli, _write_spdx_archive
+    from test_task58_license_compatibility import _run_cli, _write_spdx_archive
 
-    pkg = _package_copy(tmp_path)
     archive = tmp_path / "root.zip"
     _write_spdx_archive(archive, "MIT", ["GPL-3.0-only"])
     policy = tmp_path / "policy.json"
     policy.write_text(json.dumps({**_document(), "default_target_license": "GPL-3.0-only"}))
     args = (archive, "--usage", "distributed", "--format", "json", "--policy", policy)
-    result = _run_cli(pkg, tmp_path, *args)
+    result = _run_cli(ROOT, tmp_path, *args)
     assert result.returncode == 0, result.stderr
     doc = json.loads(result.stdout)
     assert doc["scan"]["ecosystem_counts"]["npm"] == doc["scan"]["component_count"] == 2
     assert doc["license_compatibility"]["target"]["license"] == "MIT"
     assert doc["license_compatibility"]["summary"]["overall_status"] == "INCOMPATIBLE"
-    assert doc["policy_evaluation"]["overall_decision"] == "PASS"
-    explicit = _run_cli(pkg, tmp_path, *args, "--target-license", "MIT", "--fail-on", "policy")
+    assert doc["policy_evaluation"]["overall_decision"] == "BLOCKED"
+    explicit = _run_cli(ROOT, tmp_path, *args, "--target-license", "MIT", "--fail-on", "policy")
     assert explicit.returncode == 1
     assert json.loads(explicit.stdout)["policy_evaluation"]["overall_decision"] == "BLOCKED"
+
+
+@pytest.mark.parametrize("root_license,root_conflict,target,target_source,decision", [
+    ("MIT", False, None, "root_package", "BLOCKED"),
+    ("MIT", False, "", "root_package", "BLOCKED"),
+    ("MIT", False, "GPL-3.0-only", "explicit", "PASS"),
+    (None, False, None, "undeclared", "PASS"),
+    (None, False, "", "undeclared", "PASS"),
+    ("MIT", True, None, "root_conflict", "BLOCKED"),
+], ids=["resolved-root", "empty-target", "explicit-target", "undeclared-root", "empty-and-undeclared", "conflicted-root"])
+def test_policy_default_target_cli_web_parity(tmp_path, monkeypatch, root_license, root_conflict,
+                                            target, target_source, decision):
+    from zipfile import ZipFile
+    from test_task45_dependency_evidence_real_zip import ORIGIN, ZIP_ROUTE, _checked, _open_zip_gateway
+    from test_task58_license_compatibility import _run_cli, _write_spdx_archive
+
+    archive = tmp_path / "root.zip"
+    _write_spdx_archive(archive, root_license, ["GPL-3.0-only"])
+    if root_conflict:
+        fixture = ROOT / "application/tests/fixtures/task49-copyleft-licenses.json"
+        with ZipFile(archive, "a") as zf:
+            zf.writestr("LICENSE", json.loads(fixture.read_bytes())["licenses"]["GPL-3.0"]["text"])
+    policy = {**_document(), "default_target_license": "GPL-3.0-only"}
+    policy_path = tmp_path / "policy.json"
+    policy_path.write_text(json.dumps(policy))
+    args = [] if target is None else ["--target-license", target]
+    result = _run_cli(ROOT, tmp_path, archive, "--usage", "distributed", "--format", "json",
+                      "--fail-on", "policy", "--policy", policy_path, *args)
+    cli = json.loads(result.stdout)
+    for gateway in _open_zip_gateway(tmp_path, monkeypatch, assessment_and_p2=True):
+        session = gateway.register("target-parity")
+        headers = {"Origin": ORIGIN, "X-CSRF-Token": session["csrf_token"]}
+        _checked(gateway.client.post("/api/v1/policies", headers=headers,
+                                     json={"policy": policy, "created_by": "reviewer", "activate": True}), 201)
+        accepted = _checked(gateway.client.post(
+            ZIP_ROUTE, headers=headers, data={"source_type": "zip", "usage": json.dumps(USAGE)},
+            files={"file": ("root.zip", archive.read_bytes(), "application/zip")},
+        ), 202).json()
+        scan = accepted["status_url"].removesuffix("/status")
+        params = {} if target is None else {"target_license": target}
+        api = _checked(gateway.client.get(scan + "/policy-evaluation", params=params), 200).json()
+        raw = _checked(gateway.client.get(scan + "/license-compatibility", params=params), 200).json()
+
+    assert result.returncode == int(decision == "BLOCKED"), result.stderr
+    for overlay, compatibility in ((cli["policy_evaluation"], cli["license_compatibility"]), (api, raw)):
+        assert overlay["overall_decision"] == decision
+        assert compatibility["target"]["source"] == target_source
+        row, = overlay["component_decisions"]
+        if target_source == "undeclared":
+            assert compatibility["target"]["license"] is None
+            assert (row["baseline_status"], row["baseline_rule_id"]) == ("COMPATIBLE", "COMPAT-GPL-EXACT-MATCH")
+        else:
+            original, = compatibility["target_assessments"]
+            assert (row["baseline_status"], row["baseline_rule_id"]) == (original["status"], original["rule_id"])
+        if root_conflict:
+            assert "SPDX_TEXT_CONFLICT" in {block["code"] for block in overlay["non_waivable_blocks"]}
+
+
+def test_policy_internal_and_conflict_requires_exact_override_or_waiver():
+    from app.licenses.compatibility import evaluate_target_expression
+
+    expression = "Apache-2.0 AND GPL-2.0-only"
+    baseline = _baseline(expr=expression)
+    assessment = evaluate_target_expression("MIT", expression, USAGE)
+    baseline["target_assessments"][0].update(assessment)
+    rule_id = assessment["rule_id"]
+    assert rule_id == "COMPAT-SELF-INCOMPATIBLE-AND"
+    rules = [_rule("Apache-2.0", "allow"), _rule("GPL-2.0-only", "allow")]
+    granted = {"override_id": "package-exception", "action": "allow", "ecosystem": "npm",
+               "name": "widget", "version": "1.2.0", "rationale": "Reviewed the exact component"}
+    allowed = evaluate_policy(baseline, policy=_policy(rules, [granted]))
+    assert allowed["overall_decision"] == "PASS"
+    for overrides in ([], [{**granted, "version": "2.0.0"}]):
+        blocked = evaluate_policy(baseline, policy=_policy(rules, overrides))
+        assert blocked["overall_decision"] == "BLOCKED"
+        assert blocked["component_decisions"][0]["policy_rule_id"] == rule_id
+    approval = make_waiver_bundle([_entry(rule_id, declared_license=expression)], format_utc_iso(NOW))
+    waived = evaluate_policy(baseline, policy=_policy(rules), waivers=approval, now=NOW)
+    assert waived["overall_decision"] == "WAIVED"
+    row, = waived["component_decisions"]
+    assert (row["baseline_rule_id"], row["pre_waiver_decision"], row["evidence_ids"]) == (rule_id, "BLOCKED", ["ev-1"])
 
 
 def test_cli_policy_inputs_reject_runtime_and_oversize_before_scanning(tmp_path):
@@ -421,3 +502,105 @@ def test_cli_policy_inputs_reject_runtime_and_oversize_before_scanning(tmp_path)
         assert result.returncode == 2 and result.stdout == ""
         assert result.stderr.strip() == "ERROR: " + code
     assert list(runtime.iterdir()) == [forbidden]
+
+
+@pytest.mark.parametrize("temp_parent", ["/tmp", None], ids=["explicit-tmp", "tempfile-default"])
+def test_task61b_alias_private_tenant_initialization(temp_parent):
+    import stat
+    import tempfile
+
+    from app.api.main import create_default_app
+    from app.policy.store import PolicyStore
+
+    # Pass the original spelling, including the stock /var alias in the macOS user temp path.
+    with tempfile.TemporaryDirectory(prefix="og-policy61b-", dir=temp_parent) as directory:
+        tenant = Path(directory) / "tenant"
+        app = create_default_app(data_dir=tenant)
+        database = tenant / "policy.db"
+        assert stat.S_IMODE(tenant.stat().st_mode) == 0o700
+        assert stat.S_IMODE(database.stat().st_mode) == 0o600
+        assert database.stat().st_nlink == 1
+        assert app.state.policy_service.store.path.samefile(database)
+        assert PolicyStore(database).list_waivers().total == 0
+
+
+def test_task61b_alias_preserves_user_link_and_sidecar_guards():
+    import tempfile
+
+    from app.api.main import create_default_app
+    from app.policy.store import PolicyStore, PolicyStoreError
+
+    with tempfile.TemporaryDirectory(prefix="og-policy61b-", dir="/tmp") as directory:
+        root = Path(directory)
+        target = root / "real"
+        target.mkdir(mode=0o700)
+        link = root / "user-link"
+        link.symlink_to(target, target_is_directory=True)
+        with pytest.raises(RuntimeError, match="unlinked directory"):
+            create_default_app(data_dir=link / "tenant")
+        with pytest.raises(PolicyStoreError):
+            PolicyStore(link / "policy.db").initialize()
+        with pytest.raises(RuntimeError, match="unlinked directory"):
+            create_default_app(data_dir=link / ".." / "sibling")
+        with pytest.raises(PolicyStoreError):
+            PolicyStore(link / ".." / "sibling" / "policy.db").initialize()
+        assert not (root / "sibling").exists()
+        assert list(target.iterdir()) == []
+        db = PolicyStore(target / "policy.db")
+        db.initialize()
+        sidecar_target = root / "unrelated"
+        (target / "policy.db-shm").symlink_to(sidecar_target)
+        with pytest.raises(PolicyStoreError):
+            db.list_waivers()
+        assert not sidecar_target.exists()
+
+
+def test_task61b_text_multiline_policy_import_preserves_explanation_bytes():
+    note = "法务 / 合规确认\n依照 MIT / Apache-2.0 复核"
+    rule = {**_rule("MIT", "review_required"), "rationale": note}
+    override = {"override_id": "approved", "name": "tool", "version": "1.2.0", "ecosystem": "npm",
+                "action": "review_required", "rationale": note}
+    payload = {**_document([rule], [override]), "description": note}
+    doc = load_policy_document(json.dumps(payload, ensure_ascii=False).encode())
+    assert (doc.description, doc.rules[0].rationale, doc.package_overrides[0].rationale) == (note,) * 3
+
+
+def test_task61b_text_waiver_request_decision_and_export_preserve_multiline_reason():
+    from app.policy.models import WaiverDecisionRequest, strict_json_object
+
+    note = "复核 / 审批\n第二行记录"
+    entry = {**_entry(), "reason": note}
+    request = {key: entry[key] for key in ("scope", "requester", "reason", "expires_at")}
+    parsed = strict_json_object(json.dumps(request).encode(), max_bytes=8192)
+    assert WaiverCreateRequest.model_validate(parsed).reason == note
+    decision = {"actor": "reviewer", "decision": "APPROVE", "comment": note}
+    parsed = strict_json_object(json.dumps(decision).encode(), max_bytes=8192)
+    assert WaiverDecisionRequest.model_validate(parsed).comment == note
+    wire = waiver_bundle_bytes(make_waiver_bundle([entry], format_utc_iso(NOW)))
+    assert load_waiver_bundle(wire).waivers[0].reason == note
+    with pytest.raises(ValueError):
+        load_waiver_bundle(wire.replace("第二行".encode(), "第三行".encode()))
+
+
+@pytest.mark.parametrize("value", [
+    "/etc/passwd", "foo /etc/passwd", "正文\n/tmp/private", "/Users/a", r"C:\dir", "~/x",
+    "file://local", "review %2Fetc", "text\rnext", "text\x00next", "text\tnext", "text\x1bnext",
+    "password=secret", "password%3Dsecret",
+])
+def test_task61b_text_unsafe_content_still_rejected(value):
+    from app.policy.models import WaiverDecisionRequest, strict_json_object
+
+    payload = {"actor": "reviewer", "decision": "APPROVE", "comment": value}
+    with pytest.raises(ValueError):
+        strict_json_object(json.dumps(payload).encode(), max_bytes=8192)
+    with pytest.raises(ValueError):
+        WaiverDecisionRequest.model_validate(payload)
+
+
+@pytest.mark.parametrize("field", ["name", "version", "policy_id", "rule_id", "actor", "requester", "new\nkey"])
+def test_task61b_text_ids_and_json_keys_remain_single_line(field):
+    from app.policy.models import strict_json_object
+
+    payload = {field: "one" if "\n" in field else "one\ntwo"}
+    with pytest.raises(ValueError):
+        strict_json_object(json.dumps(payload).encode(), max_bytes=8192)

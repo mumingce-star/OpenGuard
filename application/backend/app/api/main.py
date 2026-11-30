@@ -889,10 +889,11 @@ def create_default_app(
     configured = str(data_dir) if data_dir is not None else os.environ.get("OPENGUARD_DATA_DIR", "data")
     if not configured or "\x00" in configured:
         raise RuntimeError("invalid OPENGUARD_DATA_DIR")
-    policy_db_path = Path(configured).absolute() / "policy.db"
-    if any(parent.is_symlink() for parent in policy_db_path.parents):
+    from app.policy.store import PolicyStore
+    policy_store = PolicyStore(Path(configured) / "policy.db")
+    if any(parent.is_symlink() for parent in policy_store.path.parents):
         raise RuntimeError("OpenGuard policy store requires an unlinked directory")
-    data_dir = Path(configured).resolve()
+    data_dir = policy_store.path.parent.resolve()
     try:
         data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         info = data_dir.lstat()
@@ -1109,9 +1110,7 @@ def create_default_app(
         )
     from app.assistant.service import configured_service as configure_assistant
     assistant_service = configure_assistant(data_dir, p2_service)
-    from app.policy.store import PolicyStore
     from app.policy.service import PolicyService
-    policy_store = PolicyStore(policy_db_path)
     policy_store.initialize()
     return create_app(
         registry,

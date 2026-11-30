@@ -5,7 +5,9 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from typing import NamedTuple
 
-from app.licenses.compatibility import canonicalize_compatibility_expression, evaluate_target_expression
+from app.licenses.compatibility import (
+    canonicalize_compatibility_expression, evaluate_scan_compatibility, evaluate_target_expression,
+)
 from app.licenses.spdx import parse_license_expression
 from app.policy.models import (
     OrganizationPolicyDocument, PolicyEvaluationSummary, WaiverExportBundle,
@@ -56,6 +58,21 @@ def _baseline(verdict):
     return _Choice(_BASE[verdict["status"]], "baseline", verdict["rule_id"], verdict["rationale"])
 
 
+def scan_compatibility_baselines(run, *, usage, normalized_target, root_license_checks, policy):
+    """Return the original scan verdicts and the baseline used by organization rules."""
+    original = evaluate_scan_compatibility(
+        run, usage=usage, target_license=normalized_target, root_license_checks=root_license_checks,
+    )
+    target = original["target"]
+    if (normalized_target is None and target["license"] is None and target["source"] != "root_conflict"
+            and policy is not None and policy.default_target_license is not None):
+        fallback = evaluate_scan_compatibility(
+            run, usage=usage, target_license=policy.default_target_license, root_license_checks=root_license_checks,
+        )
+        return original, fallback
+    return original, original
+
+
 def _component_choice(item, target, usage, rules, overrides):
     base = _baseline(item)
     expression = item["declared_license"]
@@ -76,7 +93,7 @@ def _component_choice(item, target, usage, rules, overrides):
             terms.append(_baseline(evaluate_target_expression(target, term, usage)))
     if "OR" in parsed.operators:
         return min(terms, key=_rank)
-    if partial:
+    if partial or base.rule_id == "COMPAT-SELF-INCOMPATIBLE-AND":
         terms.append(base)
     return max(terms, key=_rank)
 

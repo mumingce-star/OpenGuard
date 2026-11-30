@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 import stat
+import sys
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -60,10 +61,24 @@ def _checked_payload(raw, digest):
         raise PolicyStoreError("policy_storage_unavailable") from exc
 
 
+def _policy_path(path) -> Path:
+    absolute = Path(path).absolute()
+    if sys.platform == "darwin" and len(absolute.parts) > 2 and absolute.parts[1] in {"tmp", "var"}:
+        alias = absolute.parts[1]
+        try:
+            target = os.readlink(f"/{alias}")
+        except OSError:
+            return absolute
+        if target in {f"private/{alias}", f"/private/{alias}"}:
+            # Preserve the rest verbatim so ancestor checks also see links before "..".
+            return Path("/private").joinpath(*absolute.parts[1:])
+    return absolute
+
+
 class PolicyStore:
     def __init__(self, path, *, clock=None, max_database_bytes=32 * 1024 * 1024,
                  min_free_bytes=16 * 1024 * 1024, max_versions=64, max_waivers=1000):
-        self.path = Path(path).absolute()
+        self.path = _policy_path(path)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.max_database_bytes = max_database_bytes
         self.min_free_bytes = min_free_bytes
