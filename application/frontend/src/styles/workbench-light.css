@@ -401,6 +401,9 @@
   .og-app.og-ui-refined.og-workspace-light .og-archive-page :is(.og-archive-help > summary,.og-archive-advanced summary,.og-archive-save > summary,.og-archive-guide strong,.og-archive-context a) { color: var(--og-accent); }
   .og-app.og-ui-refined.og-workspace-light .og-archive-page .og-archive-list li.selected { background: var(--og-green-soft); border-color: #9ebbab; }
   .og-app.og-ui-refined.og-workspace-light .og-archive-page .og-archive-preview { border-color: #cbd8d0; }
+  .og-app.og-ui-refined.og-workspace-light .og-archive-page .og-archive-governance { background: var(--og-green-soft); border-color: var(--og-accent); }
+  .og-app.og-ui-refined.og-workspace-light .og-archive-page .og-archive-governance :is(h3, p, strong, dd) { color: var(--og-text); }
+  .og-app.og-ui-refined.og-workspace-light .og-archive-page .og-archive-governance dt { color: var(--og-accent); }
   .og-app.og-ui-refined.og-workspace-light .og-report-version-boundary { background: #eef5f1; color: #486454; border-color: #c4d5c9; }
   .og-app.og-ui-refined.og-workspace-light .og-report-version-boundary :is(strong,a) { color: var(--og-accent); }
   .og-app.og-ui-refined.og-workspace-light .og-v2-notice-create > div { color: var(--og-text); }

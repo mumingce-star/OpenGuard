@@ -165,3 +165,60 @@ test('workbench summary renders archived target, counts, policy identity and gov
   const html=renderToStaticMarkup(m.exports.ReportGovernanceSummary({governance:gov}));
   for (const expected of ['归档治理摘要','data-policy-decision="UNKNOWN"','目标许可证','MIT','不兼容','策略阻断','待复核','已豁免','冻结策略版本 ID']) assert.ok(html.includes(expected),expected);
 });
+
+const cssText = name => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
+
+function ruleBody(sheet, selector) {
+  const marker = selector + ' {';
+  const start = sheet.indexOf(marker);
+  assert.notEqual(start, -1, 'missing CSS rule ' + selector);
+  return sheet.slice(start + marker.length, sheet.indexOf('}', start));
+}
+
+function property(block, key) {
+  const value = block.match(new RegExp('(?:^|;)\\s*' + key + '\\s*:\\s*([^;]+)'));
+  assert.ok(value, 'missing ' + key);
+  return value[1].trim();
+}
+
+function contrast(first, second) {
+  function luminance(color) {
+    assert.match(color, /^#[\da-f]{6}$/i);
+    const linear = color.slice(1).match(/../g).map(hex => {
+      const v = parseInt(hex, 16) / 255;
+      return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+    });
+    return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
+  }
+  const a = luminance(first), b = luminance(second);
+  return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+}
+
+const summary = '.og-archive-page .og-archive-governance';
+test('default governance strip gives its heading, decision, values and labels 4.5:1 contrast', () => {
+  const sheet = cssText('pages/reportArchive.css');
+  const bg = property(ruleBody(sheet, '.og-archive-governance'), 'background');
+  for (const fields of [':is(h3, p, strong, dd)', 'dt']) {
+    assert.ok(contrast(property(ruleBody(sheet, summary + ' ' + fields), 'color'), bg) >= 4.5, fields);
+  }
+});
+
+test('light governance strip uses workspace tokens and readable colors in both workspace palettes', () => {
+  const sheet = cssText('styles/workbench-light.css');
+  const shell = '.og-app.og-ui-refined.og-workspace-light';
+  const selector = shell + ' ' + summary;
+  const label = property(ruleBody(sheet, selector + ' dt'), 'color');
+  const text = property(ruleBody(sheet, selector + ' :is(h3, p, strong, dd)'), 'color');
+  const strip = ruleBody(sheet, selector), bg = property(strip, 'background');
+  assert.equal(property(strip, 'border-color'), 'var(--og-accent)');
+  assert.equal(bg, 'var(--og-green-soft)');
+  assert.equal(text, 'var(--og-text)');
+  assert.equal(label, 'var(--og-accent)');
+  for (const palette of [ruleBody(sheet, shell), ruleBody(cssText('styles/workspace-v3.css'), shell)]) {
+    function resolve(value) {
+      const token = /^var\((--[\w-]+)\)$/.exec(value);
+      return token ? resolve(property(palette, token[1])) : value;
+    }
+    for (const ink of [text, label]) assert.ok(contrast(resolve(ink), resolve(bg)) >= 4.5);
+  }
+});

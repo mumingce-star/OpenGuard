@@ -62,5 +62,6 @@
 .og-archive-governance { padding: 16px 18px; margin-bottom: 18px; border-left: 3px solid #88d3c5; background: #152633; }
 .og-archive-governance h3, .og-archive-governance dl, .og-archive-governance dd { margin: 0; }
 .og-archive-governance dl { display: flex; flex-wrap: wrap; gap: 10px 24px; }
-.og-archive-governance dt { color: #b4c4cf; font-size: 13px; }
+.og-archive-page .og-archive-governance :is(h3, p, strong, dd) { color: #e5f0f5; }
+.og-archive-page .og-archive-governance dt { color: #b4c4cf; font-size: 13px; }
 .og-archive-governance dd { overflow-wrap: anywhere; }
