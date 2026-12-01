@@ -389,9 +389,11 @@ class P1ReportArtifact(P1Model):
     href: Annotated[str, Field(pattern=r'^/api/v1/')]
 
 
-ReportV2SchemaVersion = Literal['1.0', '1.1']
+ReportV2SchemaVersion = Literal['1.0', '1.1', '1.2']
 REPORT_DEPENDENCY_EVIDENCE_SCHEMA = 'openguard-report-v2-dependency-evidence/1'
 REPORT_DEPENDENCY_EVIDENCE_TITLE = '依赖证据'
+REPORT_GOVERNANCE_SNAPSHOT_SCHEMA = 'openguard-report-v2-governance-snapshot/1'
+REPORT_GOVERNANCE_SNAPSHOT_TITLE = '兼容矩阵与组织策略审计'
 
 
 class P1ReportDependencyEvidenceSection(P1SnapshotSection):
@@ -399,6 +401,13 @@ class P1ReportDependencyEvidenceSection(P1SnapshotSection):
     schema_version: Literal['openguard-report-v2-dependency-evidence/1']
     source_ids: Annotated[list[Text], Field(min_length=1, max_length=1)]
     title: Literal['依赖证据']
+
+
+class P1ReportGovernanceSection(P1SnapshotSection):
+    authority: Literal['observation']
+    schema_version: Literal['openguard-report-v2-governance-snapshot/1']
+    source_ids: Annotated[list[Text], Field(min_length=1, max_length=1)]
+    title: Literal['兼容矩阵与组织策略审计']
 
 
 class _P1ReportV2SnapshotBase(P1Model):
@@ -449,8 +458,24 @@ class P1ReportV2SnapshotV11(_P1ReportV2SnapshotBase):
         return self
 
 
+class P1ReportV2SnapshotV12(_P1ReportV2SnapshotBase):
+    schema_version: Literal['1.2']
+    sections: list[P1ReportDependencyEvidenceSection | P1ReportGovernanceSection | P1SnapshotSection]
+
+    @model_validator(mode='after')
+    def validate_scoped_observations(self):
+        for schema, model in ((REPORT_DEPENDENCY_EVIDENCE_SCHEMA, P1ReportDependencyEvidenceSection),
+                              (REPORT_GOVERNANCE_SNAPSHOT_SCHEMA, P1ReportGovernanceSection)):
+            matches = [row for row in self.sections if row.schema_version == schema]
+            if len(matches) != 1 or not isinstance(matches[0], model):
+                raise ValueError('report_observation_descriptor')
+            if matches[0].source_ids != [self.binding.scan_ref.scan_id]:
+                raise ValueError('report_observation_scan_binding')
+        return self
+
+
 P1VersionedReportV2Snapshot = Annotated[
-    P1ReportV2Snapshot | P1ReportV2SnapshotV11,
+    P1ReportV2Snapshot | P1ReportV2SnapshotV11 | P1ReportV2SnapshotV12,
     Field(discriminator='schema_version'),
 ]
 report_v2_snapshot_adapter = TypeAdapter(P1VersionedReportV2Snapshot)

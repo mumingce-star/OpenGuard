@@ -46,6 +46,8 @@ class ReportTaskRef(P1TaskRef):
 class ReportV2CreateRequest(P1Model):
     schema_version: ReportV2SchemaVersion = "1.0"
     idempotency_key: Annotated[str, Field(strict=True, min_length=1, max_length=200)]
+    target_license: Annotated[str, Field(strict=True, max_length=100)] | None = None
+    policy_version_id: Annotated[str, Field(strict=True, max_length=40)] | None = None
     task_refs: list[ReportTaskRef] = Field(default_factory=list)
     notice_refs: list[P1NoticeRef] = Field(default_factory=list)
     algorithm_refs: list[P1AlgorithmRef] = Field(default_factory=list)
@@ -107,6 +109,8 @@ def router() -> APIRouter:
                 assessment_id,
                 idempotency_key=payload.idempotency_key,
                 schema_version=payload.schema_version,
+                target_license=payload.target_license,
+                policy_version_id=payload.policy_version_id,
                 task_refs=payload.task_refs,
                 notice_refs=payload.notice_refs,
                 algorithm_refs=payload.algorithm_refs,

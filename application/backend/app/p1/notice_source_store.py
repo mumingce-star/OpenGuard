@@ -528,24 +528,34 @@ class StagedRootLicenseReader:
         *,
         expected_input_digest: str,
         expected_inventory_digest: str | None,
+        require_stage: bool = False,
     ) -> dict[str, bytes]:
         if not _text(scan_id):
             raise NoticeSourceStoreError('invalid_argument')
         try:
             db = self.source_store._connect()
             if db is None:
+                if require_stage:
+                    raise NoticeSourceStoreError('storage_unavailable')
                 return {}
             with closing(db):
                 saved = self.source_store._load_stage(db, scan_id)
             if saved is None:
+                if require_stage:
+                    raise NoticeSourceStoreError('storage_unavailable')
                 return {}
             meta, package_bytes = saved
             if (
                 meta.get('observed_input_digest') != expected_input_digest
                 or meta.get('observed_inventory_digest') != expected_inventory_digest
             ):
+                if require_stage:
+                    raise NoticeSourceStoreError('storage_unavailable')
                 return {}
             package = json.loads(package_bytes.decode('utf-8'))
+            if require_stage and ('notice_selector_truncated' in meta['gap_codes']
+                                  or type(package) is not dict or type(package.get('observations')) is not list):
+                raise NoticeSourceStoreError('storage_unavailable')
         except (OSError, sqlite3.Error) as error:
             raise self.source_store._error(error) from error
         except (UnicodeDecodeError, json.JSONDecodeError, AttributeError, TypeError) as error:
@@ -553,7 +563,9 @@ class StagedRootLicenseReader:
 
         files: dict[str, bytes] = {}
         for observation in package.get('observations', ()):
-            if type(observation) is not dict:
+            if type(observation) is not dict or type(observation.get('locator')) is not str:
+                if require_stage:
+                    raise NoticeSourceStoreError('storage_unavailable')
                 continue
             locator = observation.get('locator')
             content = observation.get('content')
@@ -561,17 +573,13 @@ class StagedRootLicenseReader:
                 type(locator) is not str
                 or '/' in locator
                 or locator.casefold() not in _ROOT_LICENSE_BASENAMES
-                or type(content) is not dict
-                or content.get('state') != 'full'
             ):
                 continue
-            text = content.get('text')
-            if type(text) is not str:
-                continue
-            raw = text.encode('utf-8')
-            if not 0 < len(raw) <= _ROOT_LICENSE_LIMIT:
-                continue
-            if _sha(raw) != content.get('whole_bytes_sha256'):
+            text = content.get('text') if isinstance(content, dict) and content.get('state') == 'full' else None
+            raw = text.encode('utf-8') if type(text) is str else b''
+            if not 0 < len(raw) <= _ROOT_LICENSE_LIMIT or _sha(raw) != content.get('whole_bytes_sha256'):
+                if require_stage:
+                    raise NoticeSourceStoreError('storage_unavailable')
                 continue
             files[locator] = raw
         return files

@@ -288,7 +288,7 @@ def configure_runtime(model_origin):
         'OPENGUARD_ENABLE_PROFILE_METADATA':'0','OPENGUARD_ENABLE_EXTERNAL_SCANNERS':'0',
         'OPENGUARD_ENABLE_DURABLE_ZIP':'0','OPENGUARD_ENABLE_PROGRESS_EVENTS':'1',
         'OPENGUARD_ENABLE_ASSESSMENTS':'1','OPENGUARD_ENABLE_PUBLIC_GIT':'1',
-        'OPENGUARD_ENABLE_REPORT_V2_1_1_WRITES':'1',
+        'OPENGUARD_ENABLE_REPORT_V2_1_1_WRITES':'1','OPENGUARD_ENABLE_REPORT_V2_1_2_WRITES':'1',
         'OPENGUARD_ENABLE_P2':'1','OPENGUARD_P2_READONLY':'0','OPENGUARD_P2_DATA_SCOPE':'TEST_ONLY',
         'OPENGUARD_ENABLE_ASSISTANT':'1','OPENGUARD_ASSISTANT_ORIGIN':model_origin,
         'OPENGUARD_ASSISTANT_LOCK_PATH':str(RUNTIME/'assistant-model.lock'),
@@ -692,7 +692,7 @@ def main(argv=None):
     sub.add_parser('self-test',help='新建隔离TEST_ONLY数据，实际验证扫描、用途、材料和导出；不调用模型')
     scan = sub.add_parser('scan', help='离线扫描本地项目目录或 ZIP')
     scan.add_argument('target')
-    scan.add_argument('--format', choices=('text', 'json', 'markdown'), default='text')
+    scan.add_argument('--format', choices=('text', 'json', 'markdown', 'sarif'), default='text')
     scan.add_argument('--output')
     scan.add_argument('--usage', default='')
     scan.add_argument('--fail-on', default='')

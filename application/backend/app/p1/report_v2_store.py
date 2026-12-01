@@ -474,7 +474,7 @@ class ReportV2Store:
             ) from error
 
         snapshot_limit = self.max_snapshot_bytes
-        if snapshot['schema_version'] == '1.1':
+        if snapshot['schema_version'] in ('1.1', '1.2'):
             snapshot_limit = min(snapshot_limit, MAX_REPORT_SNAPSHOT_BYTES)
         if len(payload) > snapshot_limit:
             raise ReportV2StoreError(
@@ -488,8 +488,8 @@ class ReportV2Store:
         snapshot: dict,
         artifacts: dict[str, bytes],
         *, stored: bool = False,
-    ) -> dict[str, bytes]:
-        """Verify artifact bytes against immutable snapshot metadata."""
+    ) -> tuple[dict[str, bytes], dict]:
+        """Validate the stored bytes and recover their explicit request selectors."""
 
         if (
             not isinstance(artifacts, dict)
@@ -510,8 +510,8 @@ class ReportV2Store:
             )
 
         artifact_limit = self.max_artifact_bytes
-        is_v11 = snapshot['schema_version'] == '1.1'
-        if is_v11:
+        versioned = snapshot['schema_version'] in ('1.1', '1.2')
+        if versioned:
             artifact_limit = MAX_REPORT_ARTIFACT_BYTES if stored else min(artifact_limit, MAX_REPORT_ARTIFACT_BYTES)
         elif stored:
             artifact_limit = max(artifact_limit, MAX_REPORT_ARTIFACT_BYTES)
@@ -533,7 +533,7 @@ class ReportV2Store:
                 )
 
             if (len(payload) > artifact_limit
-                    or (is_v11 and format_name == 'json' and len(payload) > MAX_REPORT_DOCUMENT_BYTES)):
+                    or (versioned and format_name == 'json' and len(payload) > MAX_REPORT_DOCUMENT_BYTES)):
                 raise ReportV2StoreError(
                     "storage_capacity_exceeded"
                 )
@@ -556,12 +556,12 @@ class ReportV2Store:
             result[format_name] = payload
 
         try:
-            validate_document(snapshot, result['json'])
-            if is_v11:
-                validate_html_appendix(result['html'], result['json'])
+            parameters = validate_document(snapshot, result['json'])
+            if versioned:
+                validate_html_appendix(result['html'], result['json'], exact_bytes=snapshot['schema_version'] == '1.2')
         except (ValueError, KeyError, TypeError, RecursionError) as error:
             raise ReportV2StoreError('invalid_argument') from error
-        return result
+        return result, parameters
 
     def _capacity(
         self,
@@ -607,7 +607,7 @@ class ReportV2Store:
                 raise ValueError('snapshot_integrity')
             snapshot = strict_json(payload)
             self._validate_snapshot(snapshot, scan_id, assessment_id)
-            if snapshot['schema_version'] == '1.1' and len(payload) > MAX_REPORT_SNAPSHOT_BYTES:
+            if snapshot['schema_version'] in ('1.1','1.2') and len(payload) > MAX_REPORT_SNAPSHOT_BYTES:
                 raise ValueError('snapshot_integrity')
             if snapshot['snapshot_id']!=snapshot_id or snapshot['created_at']!=created_at:
                 raise ValueError('snapshot_identity')
@@ -617,8 +617,8 @@ class ReportV2Store:
             for fmt, raw, sha, size in rows:
                 if fmt in artifacts or type(size) is not int or len(raw)!=size or _digest(raw)!=sha:raise ValueError('artifact_integrity')
                 artifacts[fmt]=bytes(raw)
-            self._artifact_payloads(snapshot, artifacts, stored=True)
-            return snapshot, artifacts
+            artifacts, parameters = self._artifact_payloads(snapshot, artifacts, stored=True)
+            return snapshot, artifacts, parameters
         except (ValueError,KeyError,TypeError,ReportV2StoreError,RecursionError) as error:
             raise ReportV2StoreError('storage_unavailable') from error
 
@@ -627,13 +627,14 @@ class ReportV2Store:
         if row is None:return None
         loaded=self._load(db,scan_id,assessment_id,row[1])
         if loaded is None:raise ReportV2StoreError('storage_unavailable')
-        snapshot = loaded[0]
+        snapshot, _, parameters = loaded
         # Reconstruct from the stored version and source references, never current facts.
         version = snapshot['schema_version']
-        fingerprint = bound_fingerprint(snapshot['binding'], version)
+        fingerprint = (snapshot['provenance']['parameters_hash'] if version == '1.2'
+                       else bound_fingerprint(snapshot['binding'], version))
         if row[0] != fingerprint or (version == '1.1' and snapshot['provenance']['parameters_hash'] != fingerprint):
             raise ReportV2StoreError('storage_unavailable')
-        if binding_identity(snapshot['binding'], schema_version=version) != identity:
+        if binding_identity(snapshot['binding'], schema_version=version, **parameters) != identity:
             raise ReportV2StoreError('idempotency_conflict')
         return snapshot
 
@@ -695,7 +696,7 @@ class ReportV2Store:
 
                 else:
                     # The historical low-level Store API accepts a supplied fingerprint for 1.0.
-                    if isinstance(snapshot, dict) and snapshot.get('schema_version') == '1.1':
+                    if isinstance(snapshot, dict) and snapshot.get('schema_version') in ('1.1', '1.2'):
                         raise ReportV2StoreError('invalid_argument')
                     request = db.execute(
                         """
@@ -722,19 +723,17 @@ class ReportV2Store:
                     )
                 )
 
-                if snapshot['schema_version'] == '1.1':
-                    expected_fingerprint = bound_fingerprint(snapshot['binding'], '1.1')
+                artifact_payloads, parameters = self._artifact_payloads(snapshot, artifacts)
+                version = snapshot['schema_version']
+                if version in ('1.1', '1.2'):
+                    # For 1.2, artifact validation has already bound the immutable governance
+                    # section's digest and its request selectors to parameters_hash.
+                    expected_fingerprint = (snapshot['provenance']['parameters_hash'] if version == '1.2'
+                                            else bound_fingerprint(snapshot['binding'], version))
                     if (fingerprint != expected_fingerprint
                             or snapshot['provenance']['parameters_hash'] != fingerprint
-                            or request_identity != binding_identity(snapshot['binding'], schema_version='1.1')):
+                            or request_identity != binding_identity(snapshot['binding'], schema_version=version, **parameters)):
                         raise ReportV2StoreError('invalid_argument')
-
-                artifact_payloads = (
-                    self._artifact_payloads(
-                        snapshot,
-                        artifacts,
-                    )
-                )
 
                 existing = db.execute(
                     """

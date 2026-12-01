@@ -16,11 +16,13 @@ from datetime import datetime, timezone
 import hashlib
 import html
 import json
+import re
 from uuid import uuid4
 
 from app.assessment.engine import facts_digest
 from app.assessment.store import AssessmentStore, AssessmentStoreError
-from app.domain.models import ScanStatus
+from app.domain.models import ComponentType, ScanStatus
+from app.licenses.compatibility import normalize_target_license
 from app.persistence import (
     SQLiteScanRunRegistry,
     ScanRegistryError,
@@ -45,12 +47,15 @@ from .models import (
     P1Producer,
     P1ReportArtifact,
     P1ReportDependencyEvidenceSection,
+    P1ReportGovernanceSection,
     P1ScanRef,
     P1SnapshotSection,
     P1TaskRef,
     P1VersionedReportV2Snapshot,
     REPORT_DEPENDENCY_EVIDENCE_SCHEMA,
     REPORT_DEPENDENCY_EVIDENCE_TITLE,
+    REPORT_GOVERNANCE_SNAPSHOT_SCHEMA,
+    REPORT_GOVERNANCE_SNAPSHOT_TITLE,
     ReportV2SchemaVersion,
     report_v2_snapshot_adapter,
 )
@@ -148,6 +153,9 @@ class ReportV2Service:
         max_included_items: int = MAX_REPORT_ITEMS,
         max_document_bytes: int = MAX_REPORT_DOCUMENT_BYTES,
         enable_v11_writes: bool = False,
+        enable_v12_writes: bool = False,
+        policy_store=None,
+        root_license_reader=None,
     ):
         self.registry = registry
         self.assessment_store = assessment_store
@@ -155,9 +163,12 @@ class ReportV2Service:
         self.report_store = report_store
         self.graph_reader = graph_reader
         self.notice_reader = notice_reader
-        if type(enable_v11_writes) is not bool:
+        if type(enable_v11_writes) is not bool or type(enable_v12_writes) is not bool:
             raise ValueError("invalid Report V2 write switch")
         self.enable_v11_writes = enable_v11_writes
+        self.enable_v12_writes = enable_v12_writes
+        self.policy_store = policy_store
+        self.root_license_reader = root_license_reader
         if any(type(v) is not int or v<1 for v in (max_included_items,max_document_bytes)):
             raise ValueError('invalid report generation budget')
         self.max_included_items=max_included_items
@@ -470,6 +481,12 @@ class ReportV2Service:
                 snapshot_ref=snapshot_ref,
                 title=REPORT_DEPENDENCY_EVIDENCE_TITLE,
             )
+        if schema_version == REPORT_GOVERNANCE_SNAPSHOT_SCHEMA:
+            return P1ReportGovernanceSection(
+                authority="observation", schema_version=REPORT_GOVERNANCE_SNAPSHOT_SCHEMA,
+                source_ids=source_ids, content_hash=_digest_value(content), snapshot_ref=snapshot_ref,
+                title=REPORT_GOVERNANCE_SNAPSHOT_TITLE,
+            )
         return P1SnapshotSection(
             authority=authority,
             schema_version=schema_version,
@@ -485,6 +502,8 @@ class ReportV2Service:
         *,
         idempotency_key: str,
         schema_version: ReportV2SchemaVersion = "1.0",
+        target_license: str | None = None,
+        policy_version_id: str | None = None,
         task_refs: list[P1TaskRef] | None = None,
         notice_refs: list[P1NoticeRef] | None = None,
         algorithm_refs: list[P1AlgorithmRef] | None = None,
@@ -499,8 +518,23 @@ class ReportV2Service:
                 reason="idempotency_key_invalid",
             )
 
-        if schema_version not in ("1.0", "1.1"):
+        if schema_version not in ("1.0", "1.1", "1.2"):
             raise ReportV2ServiceError("invalid_argument", reason="report_schema_version_invalid")
+        if schema_version != "1.2" and (target_license is not None or policy_version_id is not None):
+            raise ReportV2ServiceError("invalid_argument", reason="report_governance_parameters_not_supported")
+        if target_license is not None:
+            if type(target_license) is not str or len(target_license) > 100:
+                raise ReportV2ServiceError("invalid_argument", reason="invalid_target_license")
+            try:
+                target_license = normalize_target_license(target_license)
+            except ValueError as error:
+                raise ReportV2ServiceError("invalid_argument", reason="invalid_target_license") from error
+        if policy_version_id is not None and (
+            type(policy_version_id) is not str or not re.fullmatch(
+                r"pol_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", policy_version_id
+            )
+        ):
+            raise ReportV2ServiceError("invalid_argument", reason="invalid_policy_version_id")
         task_refs = task_refs or []
         notice_refs = notice_refs or []
         algorithm_refs = algorithm_refs or []
@@ -512,7 +546,8 @@ class ReportV2Service:
             if len({getattr(ref,key) for ref in values})!=len(values):
                 raise ReportV2ServiceError('invalid_argument',reason='duplicate_'+{'task_id':'task_ref','draft_id':'notice_ref','kind':'algorithm_ref'}[key])
             normalized.append([ref.model_dump(mode='json') for ref in values])
-        identity = explicit_identity(scan_id, assessment_id, *normalized, schema_version=schema_version)
+        identity = explicit_identity(scan_id, assessment_id, *normalized, schema_version=schema_version,
+                                     target_license=target_license, policy_version_id=policy_version_id)
         try:
             existing=self.report_store.replay(scan_id,assessment_id,idempotency_key,identity)
         except ReportV2StoreError as error:
@@ -521,6 +556,9 @@ class ReportV2Service:
             return report_v2_snapshot_adapter.validate_python(existing)
         if schema_version == "1.1" and not self.enable_v11_writes:
             raise ReportV2ServiceError("not_ready", reason="report_v2_1_1_write_disabled")
+
+        if schema_version == "1.2" and not self.enable_v12_writes:
+            raise ReportV2ServiceError("not_ready", reason="report_v2_1_2_write_disabled")
 
         # Do not trust client-supplied immutable Notice or observation hashes
         # until those source stores/readers are actually available.
@@ -586,11 +624,13 @@ class ReportV2Service:
                 fixed_notice_refs,
                 fixed_algorithm_refs,
             )
-        else:
+        elif schema_version == "1.1":
             fingerprint = bound_fingerprint(binding_value, schema_version)
 
         snapshot_id = f"rptv2_{uuid4()}"
-        created_at = _utc_now()
+        governance = None
+        if schema_version != "1.2":
+            created_at = _utc_now()
 
         base_href = (
             f"/api/v1/scans/{scan_id}"
@@ -660,20 +700,41 @@ class ReportV2Service:
             ))
         for draft in notice_snapshots:
             raw_sections.append(('observation', draft['schema_version'], [draft['draft_id']], draft))
-        if schema_version == "1.1":
+        if schema_version in ("1.1", "1.2"):
             archive_items = base_archive_items(
                 scan_content, assessment_content, binding_value, task_snapshots,
                 notice_snapshots, [graph_content] if graph_content is not None else [],
             )
+            remaining = min(self.max_included_items, MAX_REPORT_ITEMS) - archive_items
             try:
-                dependency = dependency_observation(
-                    run, scan_ref, remaining=min(self.max_included_items, MAX_REPORT_ITEMS) - archive_items,
-                )
+                if schema_version == "1.2":
+                    from .report_v2_governance import GovernanceSourceError, capture_governance, governance_item_count
+                    try:
+                        governance = capture_governance(
+                            run, scan_ref, assessment_ref, policy_store=self.policy_store,
+                            root_license_reader=self.root_license_reader, target_license=target_license,
+                            policy_version_id=policy_version_id, remaining=remaining,
+                        )
+                    except GovernanceSourceError as error:
+                        code = "not_found" if error.reason == "policy_version_not_found" else "upstream_unavailable"
+                        raise ReportV2ServiceError(code, reason=error.reason) from error
+                    remaining -= governance_item_count(governance)
+                    if remaining < sum(c.component_type is not ComponentType.APPLICATION for c in run.components):
+                        raise ReportItemCapacityError("report_generation_capacity_exceeded")
+                dependency = dependency_observation(run, scan_ref, remaining=remaining)
             except ReportItemCapacityError as error:
                 raise ReportV2ServiceError(
                     "upstream_unavailable", reason="report_generation_capacity_exceeded",
                 ) from error
             raw_sections.append(("observation", REPORT_DEPENDENCY_EVIDENCE_SCHEMA, [scan_id], dependency))
+
+        if governance is not None:
+            raw_sections.append(("observation", REPORT_GOVERNANCE_SNAPSHOT_SCHEMA, [scan_id], governance))
+            created_at = governance["captured_at"]
+            fingerprint = bound_fingerprint(
+                binding_value, schema_version, target_license=target_license, policy_version_id=policy_version_id,
+                governance_sha256=_digest_value(governance),
+            )
 
         sections: list[P1SnapshotSection] = []
         document_sections: list[dict] = []
@@ -734,7 +795,7 @@ class ReportV2Service:
         }
 
         document_limit = self.max_document_bytes
-        if schema_version == "1.1":
+        if schema_version in ("1.1", "1.2"):
             document_limit = min(document_limit, MAX_REPORT_DOCUMENT_BYTES)
         encoded_size=0
         encoder=json.JSONEncoder(sort_keys=True,separators=(',',':'),ensure_ascii=False,allow_nan=False)
@@ -746,7 +807,12 @@ class ReportV2Service:
         except (ValueError,RecursionError,TypeError) as error:
             raise ReportV2ServiceError('upstream_unavailable',reason='report_source_integrity') from error
         json_artifact = _render_json(document)
-        html_artifact = _render_html(document)
+        try:
+            html_artifact = _render_html(document)
+        except ReportV2ServiceError as error:
+            if schema_version == "1.2" and error.reason == "storage_capacity_exceeded":
+                raise ReportV2ServiceError("upstream_unavailable", reason="report_generation_capacity_exceeded") from error
+            raise
 
         artifacts = [
             P1ReportArtifact(
@@ -834,6 +900,9 @@ class ReportV2Service:
                     "conflict",
                     reason=error.code,
                 ) from error
+
+            if schema_version == "1.2" and error.code == "storage_capacity_exceeded":
+                raise ReportV2ServiceError("upstream_unavailable", reason="report_generation_capacity_exceeded") from error
 
             if error.code == "invalid_argument":
                 raise ReportV2ServiceError(

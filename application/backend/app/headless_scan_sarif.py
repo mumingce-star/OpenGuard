@@ -1,0 +1,269 @@
+"""SARIF 2.1.0 projection of a completed CLI report. No policy is re-evaluated here."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import stat
+from urllib.parse import quote, unquote
+
+from app.headless_scan_report import _safe_path, _safe_text
+
+_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
+_TOOL_URI = "https://github.com/mumingce-star/OpenGuard"
+_RULES = {
+    "OG-POLICY-BLOCKED": ("PolicyBlocked", "组织策略阻断", "error", "governance"),
+    "OG-POLICY-REVIEW": ("PolicyReview", "组织策略要求人工复核", "warning", "governance"),
+    "OG-POLICY-WAIVED": ("PolicyWaived", "组织策略命中有效限时豁免", "note", "governance"),
+    "OG-POLICY-NON-WAIVABLE": ("NonWaivable", "不可豁免的证据或输入问题", "error", "governance"),
+    "OG-POLICY-PAIRWISE": ("PolicyPair", "组织策略中的成对许可证发现", "warning", "governance"),
+    "OG-COMPAT-INCOMPATIBLE": ("LicenseIncompatible", "许可证与目标不兼容", "error", "license"),
+    "OG-COMPAT-REVIEW": ("LicenseReview", "许可证兼容性需要复核", "warning", "license"),
+    "OG-COMPAT-PAIRWISE-CONFLICT": ("LicensePair", "成对许可证兼容性发现", "warning", "license"),
+    "OG-ROOT-SPDX-CONFLICT": ("RootLicenseConflict", "根许可证声明与正文冲突", "error", "license"),
+    "OG-COPYLEFT-STRONG": ("StrongCopyleft", "发现强 Copyleft 许可证", "error", "license"),
+    "OG-COPYLEFT-WEAK": ("WeakCopyleft", "发现弱 Copyleft 许可证", "warning", "license"),
+    "OG-VERSION-CONFLICT": ("VersionConflict", "声明与锁文件的依赖版本有冲突或待核对", "warning", "dependency"),
+    "OG-SCAN-DIAGNOSTIC": ("ScanDiagnostic", "扫描诊断", "warning", "scan"),
+}
+# SemVer numeric identifiers may not have leading zeroes, except in build metadata.
+_NUMBER = r"(?:0|[1-9][0-9]*)"
+_PRERELEASE = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][A-Za-z0-9-]*)"
+_VERSION = re.compile(rf"{_NUMBER}\.{_NUMBER}\.{_NUMBER}(?:-{_PRERELEASE}(?:\.{_PRERELEASE})*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
+_DIGEST = re.compile(r"[0-9a-f]{64}")
+_TOKENS = re.compile(r"\b(?:gh[pousr]_[a-zA-Z0-9_]{20,}|github_pat_[a-zA-Z0-9_]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16})\b")
+_SEPARATED_SLASH = re.compile(r"(?<=\S) +/ +(?=\S)")
+
+
+def _package_version(root: Path) -> str:
+    try:
+        fd = os.open(root / "VERSION.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as source:
+            info = os.fstat(source.fileno())
+            if stat.S_ISREG(info.st_mode) and 0 < info.st_size <= 65536:
+                raw = source.read(65537)
+                if len(raw) == info.st_size:
+                    version = json.loads(raw)["version"]
+                    if isinstance(version, str) and _VERSION.fullmatch(version):
+                        return version
+    except (OSError, KeyError, TypeError, ValueError, RecursionError):
+        pass
+    return "0.0.0"
+
+
+def _text(value, fallback=None):
+    if not isinstance(value, str) or not value:
+        return fallback
+    line = re.sub(r"\r\n?|\n", " ", value)
+    candidate = line
+    for _ in range(5):
+        probe = _SEPARATED_SLASH.sub(" ", candidate)
+        if _safe_text(probe) is None or _TOKENS.search(probe) or re.search(r"(?:^|[ /])\.\.(?:[/ ]|$)", probe):
+            return fallback
+        decoded = unquote(candidate)
+        if decoded == candidate:
+            return line
+        candidate = decoded
+    return fallback
+
+
+def _uri(path):
+    if not isinstance(path, str) or _safe_path(path) is None or _text(path) is None:
+        return None
+    # Treat artifact names as paths, never as URI schemes, authorities or query strings.
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", path) or any(
+        part in ("", ".", "..") for part in unquote(path).split("/")
+    ):
+        return None
+    return quote(path, safe="/-._~")
+
+
+def _key(obj):
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _clean(value):
+    if isinstance(value, str):
+        return _text(value, "[redacted]")
+    if isinstance(value, list):
+        return [_clean(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _clean(item) for key, item in value.items() if item is not None}
+    return value
+
+
+def _artifact_location(uri):
+    return {"uri": uri, "uriBaseId": "%SRCROOT%"}
+
+
+def render_sarif(document: dict) -> str:
+    evidence_paths = defaultdict(set)
+    file_hashes = defaultdict(set)
+    components = {row["id"]: row for row in document["components"]}
+
+    def record_file(path, digest, evidence_id=None):
+        uri = _uri(path)
+        if uri:
+            hashes = file_hashes[uri]
+            if isinstance(digest, str) and _DIGEST.fullmatch(digest):
+                hashes.add(digest)
+            if evidence_id:
+                evidence_paths[evidence_id].add(uri)
+        return uri
+
+    for component in components.values():
+        for item in component["evidence"]:
+            record_file(item["file_path"], item["source_sha256"], item["evidence_id"])
+    for check in document["root_license_checks"]:
+        record_file(check["file_path"], check["sha256"])
+
+    results = {}
+
+    def add(rule, message, *, properties, ids=(), paths=(), level=None, suppression=None):
+        props = _clean(properties)
+        evidence = sorted({value for identifier in ids if (value := _text(identifier))})
+        uris = {uri for path in paths if (uri := _uri(path))}
+        for identifier in evidence:
+            uris.update(evidence_paths.get(identifier, ()))
+
+        # A message or expiry change does not change the identity of this finding.
+        scope = {key: value for key, value in props.items() if key != "decision"}
+        fingerprint = sha256(_key([rule, scope, sorted(uris)]).encode("utf-8")).hexdigest()
+        result_key = (rule, fingerprint)
+        existing = results.get(result_key)
+        if existing:
+            evidence = sorted(set(evidence).union(existing["properties"].get("evidence_ids", ())))
+        if evidence:
+            props["evidence_ids"] = evidence
+        item = {
+            "ruleId": rule,
+            "level": level or _RULES[rule][2],
+            "message": {"text": _text(message, _RULES[rule][1])},
+            "partialFingerprints": {"openguardFindingHash/v1": fingerprint},
+            "properties": props,
+        }
+        if uris:
+            item["locations"] = [
+                {"physicalLocation": {"artifactLocation": _artifact_location(uri)}} for uri in sorted(uris)
+            ]
+        if suppression:
+            item["suppressions"] = [suppression]
+        results[result_key] = item
+
+    def coordinates(row):
+        return {"component": row.get("name"), "version": row.get("version"),
+                "ecosystem": row.get("ecosystem"), "declared_license": row.get("declared_license")}
+
+    def refs(component):
+        return [entry["evidence_id"] for entry in component.get("evidence", ())]
+
+    evaluation = document["policy_evaluation"]
+    policy_rules = {
+        "BLOCKED": "OG-POLICY-BLOCKED",
+        "REVIEW_REQUIRED": "OG-POLICY-REVIEW",
+        "WAIVED": "OG-POLICY-WAIVED",
+    }
+    if evaluation["mode"] != "none":
+        for row in evaluation["component_decisions"]:
+            decision = row["decision"]
+            if decision not in policy_rules:
+                continue
+            waiver = row["waiver"]
+            suppression = None
+            if decision == "WAIVED" and waiver is not None:
+                suppression = {
+                    "kind": "external",
+                    "status": "accepted",
+                    "justification": _text(waiver["reason"], "豁免理由已脱敏"),
+                    "properties": _clean({"waiver_id": waiver["waiver_id"], "policy_rule_id": row["policy_rule_id"],
+                                          "expires_at": waiver["expires_at"]}),
+                }
+            add(policy_rules[decision], row["policy_rationale"], ids=row["evidence_ids"], suppression=suppression,
+                properties={**coordinates(row), "decision": decision, "policy_rule_id": row["policy_rule_id"],
+                            "baseline_rule_id": row["baseline_rule_id"]})
+    for block in evaluation["non_waivable_blocks"]:
+        component = components.get(block.get("resource_id"), {})
+        add("OG-POLICY-NON-WAIVABLE", block["rationale"], ids=refs(component), paths=[block.get("file_path")],
+            properties={**coordinates(component), "reason_code": block["code"]})
+
+    compat = document["license_compatibility"]
+    for row in compat["target_assessments"]:
+        rule = {"INCOMPATIBLE": "OG-COMPAT-INCOMPATIBLE", "REVIEW_REQUIRED": "OG-COMPAT-REVIEW"}.get(row["status"])
+        if rule:
+            add(rule, row["rationale"], ids=row["evidence_ids"], properties={
+                **coordinates(row), "compatibility_rule": row["rule_id"], "target_license": compat["target"]["license"],
+            })
+    pairs = [("OG-COMPAT-PAIRWISE-CONFLICT", compat["pairwise_conflicts"], "status")]
+    if evaluation["mode"] != "none":
+        pairs.append(("OG-POLICY-PAIRWISE", evaluation["pairwise_decisions"], "baseline_status"))
+    for rule, rows, field in pairs:
+        for row in rows:
+            status = row[field]
+            if status in ("INCOMPATIBLE", "REVIEW_REQUIRED"):
+                ids = [eid for component in row["components_a"] + row["components_b"] for eid in component["evidence_ids"]]
+                add(rule, row["rationale"], ids=ids, level="error" if status == "INCOMPATIBLE" else "warning",
+                    properties={"licenses": sorted((row["license_a"], row["license_b"])),
+                                "reason_code": row["rule_id"], "status": status})
+
+    for check in document["root_license_checks"]:
+        if check["spdx_text_conflict"]:
+            component = components.get(check["root_package_id"], {})
+            add("OG-ROOT-SPDX-CONFLICT", "根许可证声明与文件正文不一致", paths=[check["file_path"]], ids=refs(component),
+                properties={**coordinates(component), "text_license": check["text_license"]})
+    for row in document["copyleft_findings"]:
+        component = components.get(row.get("resource_id"), {})
+        rule = "OG-COPYLEFT-STRONG" if row["severity"] == "strong" else "OG-COPYLEFT-WEAK"
+        add(rule, f"{row['license_id']}：{_RULES[rule][1]}", paths=[row.get("file_path")], ids=refs(component),
+            properties={**coordinates(component), "license": row["license_id"], "source": row["source"]})
+    for conflict in document["conflicts"]:
+        declared, locked = conflict.get("declaration") or {}, conflict.get("lock") or {}
+        entries = [entry for side in (declared, locked) for entry in side.get("evidence", ())]
+        add("OG-VERSION-CONFLICT", "请核对清单声明与锁文件中的依赖版本",
+            ids=[entry["evidence_id"] for entry in entries], paths=[entry.get("file_path") for entry in entries],
+            level="error" if conflict["status"] == "confirmed" else "warning",
+            properties={"component": conflict["name"], "ecosystem": conflict["ecosystem"], "status": conflict["status"],
+                        "declaration_version": declared.get("version"), "lock_version": locked.get("version")})
+    for diagnostic in document["diagnostics"]:
+        add("OG-SCAN-DIAGNOSTIC", diagnostic["message"], ids=diagnostic["evidence_ids"],
+            properties={"code": diagnostic["code"], "stage": diagnostic["stage"]},
+            level="warning" if document["scan"]["status"] == "partial" else "note")
+    if document["scan"]["status"] == "partial" and not document["diagnostics"]:
+        add("OG-SCAN-DIAGNOSTIC", "扫描未完整覆盖输入", properties={"code": "partial_scan"}, level="warning")
+
+    rules = []
+    for rule in sorted({rule for rule, _ in results}):
+        name, description, level, category = _RULES[rule]
+        rules.append({"id": rule, "name": name, "shortDescription": {"text": description},
+                      "defaultConfiguration": {"level": level}, "properties": {"category": category}})
+    artifacts = []
+    for uri, hashes in sorted(file_hashes.items()):
+        artifact = {"location": _artifact_location(uri)}
+        if len(hashes) == 1:
+            artifact["hashes"] = {"sha-256": next(iter(hashes))}
+        artifacts.append(artifact)
+    properties = {
+        "cli_schema_version": document["schema_version"],
+        "input_sha256": document["input"]["sha256"],
+        "root_digest": document["input"]["root_digest"],
+        "scan_status": document["scan"]["status"],
+        "usage": document["scan"]["usage"],
+        "target_license": compat["target"]["license"],
+        "policy_mode": evaluation["mode"],
+        "overall_decision": evaluation["overall_decision"],
+        "fail_on": document["policy"]["fail_on"],
+        "triggered": document["policy"]["triggered"],
+        "root_packages": [{key: c[key] for key in ("name", "version", "ecosystem")} for c in document["root_packages"]],
+        "component_count": document["scan"]["component_count"],
+    }
+    driver = {"name": "OpenGuard", "informationUri": _TOOL_URI,
+              "semanticVersion": _package_version(Path(__file__).resolve().parents[3]), "rules": rules}
+    invocation = {"executionSuccessful": True, "exitCode": document["policy"]["exit_code"],
+                  "properties": {key: _clean(value) for key, value in properties.items()}}
+    run = {"tool": {"driver": driver}, "artifacts": artifacts, "results": [results[key] for key in sorted(results)],
+           "invocations": [invocation]}
+    return json.dumps({"$schema": _SCHEMA, "version": "2.1.0", "runs": [run]},
+                      ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n"

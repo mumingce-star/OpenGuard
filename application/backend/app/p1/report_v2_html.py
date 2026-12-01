@@ -14,7 +14,7 @@ import json
 
 from app.assessment.review_groups import review_view
 
-from .models import REPORT_DEPENDENCY_EVIDENCE_SCHEMA
+from .models import REPORT_DEPENDENCY_EVIDENCE_SCHEMA, REPORT_GOVERNANCE_SNAPSHOT_SCHEMA
 from .report_v2_store import MAX_REPORT_ARTIFACT_BYTES
 
 HTML_RENDERER_VERSION = "report-v2-html/1.2"
@@ -239,7 +239,7 @@ DEPENDENCY_SOURCES = {"manifest": "Manifest", "lock": "Lock", "sbom": "SBOM", "u
 
 def _dependency_fields(fields: Iterable[tuple[str, object]]) -> str:
     return "<dl>" + "".join(
-        f"<dt>{label}</dt><dd><code>{_esc(value if value is not None else '未记录')}</code></dd>"
+        f"<dt>{_esc(label)}</dt><dd><code>{_esc(value if value is not None else '未记录')}</code></dd>"
         for label, value in fields
     ) + "</dl>"
 
@@ -313,6 +313,85 @@ def _dependency_evidence_parts(document: dict) -> Iterator[str]:
     yield "</section>"
 
 
+def _governance_parts(document: dict) -> Iterator[str]:
+    records = [s["content"] for s in document["sections"]
+               if s["authority"] == "observation" and s["schema_version"] == REPORT_GOVERNANCE_SNAPSHOT_SCHEMA]
+    if len(records) != 1:
+        raise ValueError("report_html_governance_invalid")
+    observation = records[0]
+    compatibility = observation["license_compatibility"]
+    evaluation = observation["policy_evaluation"]
+    provenance = observation["governance_provenance"]
+    yield '<section class="panel" id="report-governance-audit"><h2>项目级许可证兼容矩阵与组织策略审计（归档时点快照）</h2>'
+    yield f'<p>{_esc(provenance["immutability_note"])}</p>'
+    yield _dependency_fields((
+        ("归档时间（UTC）", observation["captured_at"]), ("目标许可证", compatibility["target"]["license"]),
+        ("目标来源", compatibility["target"]["source"]), ("策略来源", provenance["policy_source"]),
+        ("策略名称", provenance["policy_title"]), ("策略版本 ID", provenance["policy_version_id"]),
+        ("策略 SHA-256", provenance["policy_sha256"]), ("总体治理结论", evaluation["overall_decision"]),
+    ))
+    labels = (("商业使用", "commercial"), ("对外分发", "distributed"), ("已修改", "modified"),
+              ("网络服务", "network_service"))
+    yield _dependency_fields((label, "是" if observation["usage"][key] else "否") for label, key in labels)
+    yield "<h3>原始兼容状态统计</h3>"
+    yield _dependency_fields((name, compatibility["summary"][name.lower()+"_count"])
+                             for name in ("COMPATIBLE", "CONDITIONAL", "REVIEW_REQUIRED", "INCOMPATIBLE", "UNKNOWN"))
+    matrix = compatibility["matrix"]
+    if matrix["licenses"]:
+        yield "<details><summary>查看许可证兼容矩阵</summary><table><thead><tr><th>许可证</th>"
+        for license_id in matrix["licenses"]:
+            yield f"<th>{_esc(license_id)}</th>"
+        yield "</tr></thead><tbody>"
+        width = len(matrix["licenses"])
+        for index, license_id in enumerate(matrix["licenses"]):
+            yield f"<tr><th>{_esc(license_id)}</th>"
+            for cell in matrix["cells"][index * width:(index + 1) * width]:
+                yield f'<td title="{_esc(cell["rule_id"])}">{_esc(cell["status"])}</td>'
+            yield "</tr>"
+        yield "</tbody></table></details>"
+    yield "<h3>两两许可证冲突</h3>"
+    if not compatibility["pairwise_conflicts"]:
+        yield "<p>未记录两两冲突。</p>"
+    for pair in compatibility["pairwise_conflicts"]:
+        yield f'<details><summary>{_esc(pair["license_a"])} / {_esc(pair["license_b"])} · {_esc(pair["status"])}</summary>'
+        yield _dependency_fields((("规则", pair["rule_id"]), ("原因", pair["rationale"])))
+        for side in ("components_a", "components_b"):
+            for component in pair[side]:
+                yield _dependency_fields((("关联组件", component["name"]), ("版本", component["version"]),
+                                          ("资源 ID", component["resource_id"]), ("Evidence ID", "、".join(component["evidence_ids"]))))
+        yield "</details>"
+    yield "<h3>根目录许可证核验</h3>"
+    if not observation["root_license_checks"]:
+        yield "<p>未记录根目录许可证正文。</p>"
+    for check in observation["root_license_checks"]:
+        yield _dependency_fields((("原始文件", check["file_path"]), ("文件 SHA-256", check["sha256"]),
+                                  ("声明许可证", check["declared_license"]), ("识别原文", check["text_license"]),
+                                  ("一致性", "SPDX_TEXT_CONFLICT" if check["spdx_text_conflict"] else "未发现正文冲突")))
+    yield "<h3>策略治理判定</h3>"
+    yield _dependency_fields(evaluation["counts"].items())
+    for block in evaluation["non_waivable_blocks"]:
+        yield _dependency_fields((("不可豁免阻断", block["code"]), ("文件", block["file_path"]), ("原因", block["rationale"])))
+    for row in evaluation["component_decisions"]:
+        yield f'<details><summary>{_esc(row["name"])} · {_esc(row["decision"])}</summary>'
+        yield _dependency_fields((("版本", row["version"]), ("声明许可证", row["declared_license"]), ("资源 ID", row["resource_id"]),
+                                  ("原始结论", row["baseline_status"]), ("原始规则", row["baseline_rule_id"]),
+                                  ("策略规则", row["policy_rule_id"]), ("判定原因", row["policy_rationale"]),
+                                  ("豁免前结论", row["pre_waiver_decision"]), ("Evidence ID", "、".join(row["evidence_ids"]))))
+        yield "</details>"
+    yield "<h3>豁免审计</h3>"
+    if provenance["waiver_audit"]:
+        yield "<table><thead><tr><th>豁免 ID</th><th>归档时状态</th><th>到期时间</th><th>批准人</th><th>理由</th><th>忽略原因</th></tr></thead><tbody>"
+        for row in provenance["waiver_audit"]:
+            yield "<tr>"
+            for field in ("waiver_id", "status", "expires_at", "approver", "reason", "reason_code"):
+                yield f"<td>{_esc(row[field] if row[field] is not None else '—')}</td>"
+            yield "</tr>"
+        yield "</tbody></table>"
+    else:
+        yield "<p>本次评估未记录生效或忽略的豁免。</p>"
+    yield "</section>"
+
+
 def _bounded_html(parts: Iterable[str]) -> bytes:
     output = bytearray()
     for part in parts:
@@ -331,7 +410,7 @@ def render_report_html(document: dict) -> bytes:
     ai = _one_content(document, "ai_explanation")
     if assessment.get("formal") is not True:
         raise ValueError("report_html_assessment_not_formal")
-    versioned = document.get("schema_version") == "1.1"
+    versioned = document.get("schema_version") in {"1.1", "1.2"}
     # Keep the original 1.0 rendering path. New reports bound the escaped appendix as it is emitted.
     raw = None if versioned else json.dumps(document, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False)
     view = review_view(assessment)
@@ -399,10 +478,15 @@ def render_report_html(document: dict) -> bytes:
     appendix_end = ('</pre></details></section><footer>这是一份历史固定版本报告，不是实时页面。'
                     '后续任务或评估变化不会修改本报告；需要新内容时请显式生成新报告。</footer></body></html>')
     if versioned:
-        encoder = json.JSONEncoder(ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False)
+        if document["schema_version"] == "1.2":
+            encoder = json.JSONEncoder(ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        else:
+            encoder = json.JSONEncoder(ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False)
         appendix = (_esc(part) for part in encoder.iterencode(document))
         return _bounded_html(chain(
-            parts, _dependency_evidence_parts(document), (appendix_start,), appendix, (appendix_end,),
+            parts, _dependency_evidence_parts(document),
+            _governance_parts(document) if document["schema_version"] == "1.2" else (),
+            (appendix_start,), appendix, (appendix_end,),
         ))
     parts.extend((appendix_start, _esc(raw), appendix_end))
     return "".join(parts).encode("utf-8")

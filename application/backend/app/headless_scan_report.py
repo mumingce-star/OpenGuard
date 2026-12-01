@@ -331,6 +331,9 @@ def _table(headings, rows) -> list[str]:
 def render_report(document: dict, format: str) -> str:
     if format == "json":
         return json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+    if format == "sarif":
+        from app.headless_scan_sarif import render_sarif
+        return render_sarif(document)
     summary = _summary(document)
     sections = _sections(document)
     if format == "markdown":

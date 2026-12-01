@@ -7,6 +7,9 @@ import {
   type ReportDependencyEvidence,
 } from './dependencyEvidence';
 
+import { REPORT_GOVERNANCE_SNAPSHOT_SCHEMA, REPORT_GOVERNANCE_TITLE, validateReportGovernance, type ReportGovernance } from './reportV2Governance';
+export { REPORT_GOVERNANCE_SNAPSHOT_SCHEMA };
+
 type Row = Record<string, unknown>;
 const row = (value: unknown): value is Row => !!value && typeof value === 'object' && !Array.isArray(value);
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
@@ -14,8 +17,8 @@ const rows = (value: unknown): value is Row[] => Array.isArray(value) && value.e
 const hash = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const sectionAuthorities = ['scan_facts', 'formal_assessment', 'workflow', 'observation', 'ai_explanation'] as const;
 const dependencyTitle = '依赖证据';
-export type ReportV2Version = '1.0' | '1.1';
-const reportVersion = (value: unknown): value is ReportV2Version => value === '1.0' || value === '1.1';
+export type ReportV2Version = '1.0' | '1.1' | '1.2';
+const reportVersion = (value: unknown): value is ReportV2Version => value === '1.0' || value === '1.1' || value === '1.2';
 
 export async function loadReportAssessmentChoices(scanId: string, requestedId: string, signal?: AbortSignal) {
   const listed = await listAssessments(scanId, signal);
@@ -96,16 +99,21 @@ export type ReportObservationGroups = {
   graph: ReportSection[];
   notice: ReportSection[];
   dependency: (ReportSection & { content: ReportDependencyEvidence }) | null;
+  governance: (ReportSection & { content: ReportGovernance }) | null;
 };
 
 export function classifyReportObservations(document: ReportDocument): ReportObservationGroups {
   const graphRefs = (document.binding.algorithm_refs ?? []).filter(ref => ref.kind === 'graph');
   const noticeRefs = new Map(document.binding.notice_refs.map(ref => [ref.draft_id, ref.content_hash]));
-  const groups: ReportObservationGroups = { graph: [], notice: [], dependency: null };
+  const groups: ReportObservationGroups = { graph: [], notice: [], dependency: null, governance: null };
   for (const section of document.sections) {
     if (section.authority !== 'observation' || !row(section.content)) continue;
-    if (section.schema_version === REPORT_DEPENDENCY_EVIDENCE_SCHEMA && document.schema_version === '1.1') {
+    if (section.schema_version === REPORT_DEPENDENCY_EVIDENCE_SCHEMA && document.schema_version !== '1.0') {
       groups.dependency = section as ReportObservationGroups['dependency'];
+      continue;
+    }
+    if (section.schema_version === REPORT_GOVERNANCE_SNAPSHOT_SCHEMA && document.schema_version === '1.2') {
+      groups.governance = section as ReportObservationGroups['governance'];
       continue;
     }
     const content = section.content;
@@ -121,6 +129,10 @@ export function classifyReportObservations(document: ReportDocument): ReportObse
     }
   }
   return groups;
+}
+
+export function reportCreateKeyScope(version: ReportV2Version, targetLicense = '', policyVersionId = '') {
+  return version === '1.2' ? JSON.stringify([version, targetLicense.trim(), policyVersionId]) : version;
 }
 
 export function reportCreateControl(input: {
@@ -154,30 +166,58 @@ function reportSnapshotPath(scanId: string, assessmentId: string, snapshotId: st
   return `/scans/${encodeURIComponent(scanId)}/assessments/${encodeURIComponent(assessmentId)}/report-v2/${encodeURIComponent(snapshotId)}`;
 }
 
-function dependencySection(sections: unknown, version: ReportV2Version, scanId: string, path: string, document: boolean) {
-  const isDependency = (section: Row) => section.schema_version === REPORT_DEPENDENCY_EVIDENCE_SCHEMA ||
-    section.title === dependencyTitle || (row(section.content) && section.content.schema_version === REPORT_DEPENDENCY_EVIDENCE_SCHEMA);
+function archivedSections(sections: unknown, version: ReportV2Version, scanId: string, path: string, document: boolean) {
+  const matches = (s: Row, schema: string, title: string) => s.schema_version === schema || s.title === title ||
+    (row(s.content) && s.content.schema_version === schema);
+  const isDep = (s: Row) => matches(s, REPORT_DEPENDENCY_EVIDENCE_SCHEMA, dependencyTitle);
+  const isGov = (s: Row) => matches(s, REPORT_GOVERNANCE_SNAPSHOT_SCHEMA, REPORT_GOVERNANCE_TITLE);
   if (version === '1.0') {
-    if (rows(sections) && sections.some(isDependency)) throw new Error('report_unexpected_dependency_section');
-    return;
+    if (rows(sections) && sections.some(s => isDep(s) || isGov(s))) throw new Error('report_unexpected_versioned_section');
+    return {};
   }
   if (!rows(sections) || !sections.every((section, index) =>
     sectionAuthorities.some(authority => authority === section.authority) &&
     nonempty(section.schema_version) && Array.isArray(section.source_ids) && section.source_ids.every(nonempty) &&
     hash(section.content_hash) && section.snapshot_ref === `${path}?format=json#/sections/${index}/content` &&
-    Object.keys(section).length === 5 + Number(document) + Number(isDependency(section)) &&
+    Object.keys(section).length === 5 + Number(document) + Number(isDep(section) || isGov(section)) &&
     ('content' in section) === document)) throw new Error('report_section_descriptor_invalid');
   for (const authority of sectionAuthorities) {
     if (authority !== 'observation' && sections.filter(section => section.authority === authority).length !== 1)
       throw new Error('report_section_descriptor_invalid');
   }
-  const matches = sections.filter(isDependency);
-  const section = matches[0];
-  if (matches.length !== 1 || section.authority !== 'observation' ||
-    section.schema_version !== REPORT_DEPENDENCY_EVIDENCE_SCHEMA || section.title !== dependencyTitle ||
-    !Array.isArray(section.source_ids) || section.source_ids.length !== 1 || section.source_ids[0] !== scanId)
-    throw new Error('report_dependency_section_invalid');
-  return section;
+  const single = (filter: (s: Row) => boolean, schema: string, title: string) => {
+    const list = sections.filter(filter);
+    const s = list[0];
+    if (list.length !== 1 || s.authority !== 'observation' || s.schema_version !== schema || s.title !== title ||
+      !Array.isArray(s.source_ids) || s.source_ids.length !== 1 || s.source_ids[0] !== scanId)
+      throw new Error('report_versioned_section_invalid');
+    return s;
+  };
+  const dependency = single(isDep, REPORT_DEPENDENCY_EVIDENCE_SCHEMA, dependencyTitle);
+  if (version === '1.2') return { dependency, governance: single(isGov, REPORT_GOVERNANCE_SNAPSHOT_SCHEMA, REPORT_GOVERNANCE_TITLE) };
+  if (sections.some(isGov)) throw new Error('report_unexpected_governance_section');
+  return { dependency };
+}
+
+function checkV12Fields(value: Row, snapshot: boolean) {
+  const required = ['schema_version', 'snapshot_id', 'binding', 'created_at', 'generator_version', 'sections', 'provenance'];
+  if (snapshot) required.push('content_hash', 'artifacts');
+  if (Object.keys(value).length !== required.length || !required.every(k => Object.hasOwn(value, k)))
+    throw new Error('report_v12_envelope_invalid');
+  if (snapshot && (!rows(value.artifacts) || !value.artifacts.every(a => Object.keys(a).length === 4)))
+    throw new Error('report_v12_artifact_invalid');
+  const binding = value.binding;
+  const assessmentKeys = ['assessment_id', 'version', 'scan_id', 'facts_hash', 'usage_hash', 'rule_version', 'formal'];
+  if (!row(binding) || !row(binding.assessment_ref) ||
+    Object.keys(binding.assessment_ref).length !== assessmentKeys.length ||
+    !assessmentKeys.every(k => Object.hasOwn(binding.assessment_ref as Row, k)))
+    throw new Error('report_v12_assessment_ref_invalid');
+  const keys = ['scan_ref', 'assessment_ref', 'task_refs', 'notice_refs', 'algorithm_refs'];
+  if (!row(binding) || Object.keys(binding).length !== keys.length || !keys.every(k => Object.hasOwn(binding, k)) ||
+    !rows(binding.task_refs) || !binding.task_refs.every(ref => Object.keys(ref).length === 2 && nonempty(ref.task_id) && Number.isInteger(ref.version) && Number(ref.version) >= 1) ||
+    !rows(binding.notice_refs) || !binding.notice_refs.every(ref => Object.keys(ref).length === 2 && nonempty(ref.draft_id) && hash(ref.content_hash)) ||
+    !rows(binding.algorithm_refs) || !binding.algorithm_refs.every(ref => Object.keys(ref).length === 3 && (ref.kind === 'graph' || ref.kind === 'profile') && nonempty(ref.version) && hash(ref.content_hash)))
+    throw new Error('report_v12_binding_invalid');
 }
 
 function validateReportBindingV11(scan: unknown, assessment: Row, scanId: string) {
@@ -207,8 +247,9 @@ export function validateReportSnapshot(value: unknown, scanId: string, assessmen
         item.href.startsWith(`/api/v1/scans/${encodeURIComponent(scanId)}/assessments/${encodeURIComponent(assessmentId)}/report-v2/`))) return invalid();
   const path = '/api/v1' + reportSnapshotPath(scanId, assessmentId, value.snapshot_id);
   try {
-    dependencySection(value.sections, value.schema_version, scanId, path, false);
-    if (value.schema_version === '1.1') {
+    archivedSections(value.sections, value.schema_version, scanId, path, false);
+    if (value.schema_version === '1.2') checkV12Fields(value, true);
+    if (value.schema_version !== '1.0') {
       validateReportBindingV11(value.binding.scan_ref, value.binding.assessment_ref, scanId);
       if (!nonempty(value.created_at) || !Number.isFinite(Date.parse(value.created_at)) ||
         !nonempty(value.generator_version) || !row(value.provenance) ||
@@ -226,8 +267,13 @@ export async function createReportV2(
   taskRefs: { task_id: string; version: number }[],
   noticeRefs: NoticeRef[] = [],
   version?: ReportV2Version,
+  targetLicense?: string,
+  policyVersionId?: string,
 ): Promise<ReportSnapshot> {
   if ((version !== undefined && !reportVersion(version)) ||
+      (version !== '1.2' && (targetLicense !== undefined || policyVersionId !== undefined)) ||
+      (targetLicense !== undefined && (typeof targetLicense !== 'string' || targetLicense.length > 100)) ||
+      (policyVersionId !== undefined && !/^pol_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(policyVersionId)) ||
       !idempotencyKey.trim() || new Set(taskRefs.map(ref => ref.task_id)).size !== taskRefs.length ||
       taskRefs.some(ref => !ref.task_id || !Number.isInteger(ref.version) || ref.version < 1) ||
       new Set(noticeRefs.map(ref => ref.draft_id)).size !== noticeRefs.length ||
@@ -240,7 +286,9 @@ export async function createReportV2(
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idempotency_key: idempotencyKey, task_refs: taskRefs, notice_refs: noticeRefs, algorithm_refs: [],
-          ...(version === undefined ? {} : { schema_version: version }) }),
+          ...(version === undefined ? {} : { schema_version: version }),
+          ...(targetLicense?.trim() ? { target_license: targetLicense.trim() } : {}),
+          ...(policyVersionId ? { policy_version_id: policyVersionId } : {}) }),
       },
     );
     const snapshot = validateReportSnapshot(raw, scanId, assessmentId);
@@ -251,6 +299,16 @@ export async function createReportV2(
       throw new ApiError(error.status, '引用的 NOTICE 草稿不存在；请核对固定的 draft_id 与当前扫描、评估，不会自动生成替代草稿。', error.code, error.reason);
     if (error instanceof ApiError && error.status === 409 && error.reason === 'report_v2_1_1_write_disabled')
       throw new ApiError(error.status, '当前服务暂未开放新建含依赖证据的报告。已有归档仍可读取。', error.code, error.reason);
+    if (error instanceof ApiError && version === '1.2') {
+      if (error.status === 503 && error.reason === 'report_governance_source_unavailable')
+        throw new ApiError(503, '无法归档治理证据。ZIP 根目录的许可证原件可能未暂存或无法核验，组织策略来源也可能暂时不可用。可以改选标准归档（1.0）或依赖证据归档（1.1）。', error.code, error.reason);
+      if (error.status === 409 && error.reason === 'report_v2_1_2_write_disabled')
+        throw new ApiError(409, '当前服务暂未开放新建治理归档。已有归档仍可读取。', error.code, error.reason);
+      if (error.status === 400 && error.reason === 'invalid_target_license')
+        throw new ApiError(400, '目标许可证无效，请输入受支持的 SPDX 标识或 PROPRIETARY。', error.code, error.reason);
+      if (error.status === 404 && error.reason === 'policy_version_not_found')
+        throw new ApiError(404, '找不到所选组织策略版本，请核对版本 ID。', error.code, error.reason);
+    }
     throw error;
   }
 }
@@ -283,7 +341,8 @@ export function validateReportDocument(value: unknown, scanId: string, assessmen
   const formal = sections.find(section => section.authority === 'formal_assessment')?.content;
   if (!row(formal) || formal.formal !== true || formal.id !== assessmentId || formal.scan_id !== scanId) return invalid();
   try {
-    const dependency = dependencySection(sections, value.schema_version, scanId,
+    if (value.schema_version === '1.2') checkV12Fields(value, false);
+    const { dependency, governance } = archivedSections(sections, value.schema_version, scanId,
       '/api/v1' + reportSnapshotPath(scanId, assessmentId, snapshotId), true);
     if (dependency) {
       const bound = validateReportBindingV11(value.binding.scan_ref, value.binding.assessment_ref, scanId);
@@ -291,6 +350,7 @@ export function validateReportDocument(value: unknown, scanId: string, assessmen
       if (formal.facts_hash !== bound.facts_hash || formal.version !== value.binding.assessment_ref.version ||
         !row(facts) || facts.id !== scanId || facts.status !== bound.status) return invalid();
       validateReportDependencyEvidence(dependency.content, bound);
+      if (governance) validateReportGovernance(governance.content, bound, value.binding.assessment_ref, value.created_at);
     }
   } catch { return invalid(); }
   return value as ReportDocument;

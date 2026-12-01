@@ -57,6 +57,7 @@ from app.reporting import PipelineReportPublisher, ReportArtifactStore
 _P1_GRAPH_MAX_NODES = 20_000
 _P1_GRAPH_MAX_EDGES = 60_000
 _REPORT_V2_V11_WRITES_ENV = "OPENGUARD_ENABLE_REPORT_V2_1_1_WRITES"
+_REPORT_V2_V12_WRITES_ENV = "OPENGUARD_ENABLE_REPORT_V2_1_2_WRITES"
 
 _ERROR_RESPONSES = {
     404: {"model": ErrorEnvelope},
@@ -859,11 +860,19 @@ def report_v2_v11_writes_from_environment() -> bool:
     return setting == "1"
 
 
+def report_v2_v12_writes_from_environment() -> bool:
+    setting = os.environ.get(_REPORT_V2_V12_WRITES_ENV, "0")
+    if setting not in {"0", "1"}:
+        raise RuntimeError("invalid OPENGUARD_ENABLE_REPORT_V2_1_2_WRITES")
+    return setting == "1"
+
+
 def create_default_app(
     *,
     git_ingestion_factory=None,
     data_dir: Path | None = None,
     report_v2_v11_writes: bool | None = None,
+    report_v2_v12_writes: bool | None = None,
 ) -> FastAPI:
     # Internal composition only; HTTP requests cannot supply a snapshot or factory.
     if git_ingestion_factory is not None and not callable(git_ingestion_factory):
@@ -871,6 +880,10 @@ def create_default_app(
     if report_v2_v11_writes is None:
         report_v2_v11_writes = report_v2_v11_writes_from_environment()
     elif type(report_v2_v11_writes) is not bool:
+        raise ValueError("invalid Report V2 write configuration")
+    if report_v2_v12_writes is None:
+        report_v2_v12_writes = report_v2_v12_writes_from_environment()
+    elif type(report_v2_v12_writes) is not bool:
         raise ValueError("invalid Report V2 write configuration")
     v4_ai_plan = os.environ.get("OPENGUARD_P2_AI_V4_PLAN", "0")
     if v4_ai_plan not in {"0", "1"}:
@@ -948,6 +961,7 @@ def create_default_app(
         raise RuntimeError("invalid OPENGUARD_ENABLE_ASSESSMENTS")
     assessment_service = None
     remediation_service = None
+    policy_store.initialize()
     report_v2_service = None
     notice_draft_service = None
     notice_lifecycle = None
@@ -978,11 +992,17 @@ def create_default_app(
         notice_source_store = NoticeSourceStore(data_dir / "notice_source.db")
         notice_source_store.initialize()
         staged_root_reader = StagedRootLicenseReader(notice_source_store)
-        root_license_reader = lambda run, _reader=staged_root_reader: _reader.read_root_license_files(
-            run.id,
-            expected_input_digest=run.provenance.input_digest.value,
-            expected_inventory_digest=run.provenance.inventory_digest.value if run.provenance.inventory_digest else None,
-        )
+        def root_license_reader(run, *, require_stage=False):
+            return staged_root_reader.read_root_license_files(
+                run.id,
+                expected_input_digest=run.provenance.input_digest.value,
+                expected_inventory_digest=run.provenance.inventory_digest.value if run.provenance.inventory_digest else None,
+                require_stage=require_stage,
+            )
+
+        def report_root_license_reader(run):
+            return root_license_reader(run, require_stage=run.project.source_type.value == "zip")
+
         notice_draft_store = NoticeDraftStore(data_dir / "notice_draft.db")
         notice_draft_store.initialize()
         notice_lifecycle = NoticeSourceLifecycle(registry, assessment_store, notice_source_store)
@@ -997,6 +1017,9 @@ def create_default_app(
             notice_reader=ReportNoticeReader(notice_draft_store),
             graph_reader=ReportGraphReader(max_nodes=_P1_GRAPH_MAX_NODES, max_edges=_P1_GRAPH_MAX_EDGES),
             enable_v11_writes=report_v2_v11_writes,
+            enable_v12_writes=report_v2_v12_writes,
+            root_license_reader=report_root_license_reader,
+            policy_store=policy_store,
         )
         # Startup/GET do not collect, stage or bind. Only future actual work does.
         registry.assessment_observer = assessment_service.on_terminal
@@ -1111,7 +1134,6 @@ def create_default_app(
     from app.assistant.service import configured_service as configure_assistant
     assistant_service = configure_assistant(data_dir, p2_service)
     from app.policy.service import PolicyService
-    policy_store.initialize()
     return create_app(
         registry,
         policy_service=PolicyService(policy_store, root_license_reader=root_license_reader),
@@ -1133,4 +1155,4 @@ def create_default_app(
     )
 
 
-__all__ = ["create_app", "create_default_app", "report_v2_v11_writes_from_environment"]
+__all__ = ["create_app", "create_default_app", "report_v2_v11_writes_from_environment", "report_v2_v12_writes_from_environment"]

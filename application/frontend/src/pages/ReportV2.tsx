@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReportGovernance } from '../services/reportV2Governance';
 import type { Scan } from '../types/domain';
 import { reportDownloadUrl } from '../services/scans';
 import { type Assessment } from '../services/assessments';
 import { listAllTasks, type RemediationTask } from '../services/remediationTasks';
-import { classifyReportObservations, createReportV2, downloadReportV2, loadReportV2, loadReportAssessmentChoices, reportCreateControl, reportP2ContextUrl, readReportReferences, rememberReportReference, type ReportReference, type ReportDocument, type ReportSection, type ReportV2Version } from '../services/reportV2';
+import { classifyReportObservations, createReportV2, downloadReportV2, loadReportV2, loadReportAssessmentChoices, reportCreateControl, reportCreateKeyScope, reportP2ContextUrl, readReportReferences, rememberReportReference, type ReportReference, type ReportDocument, type ReportSection, type ReportV2Version } from '../services/reportV2';
 import { createNoticeDraft, type NoticeDraft } from '../services/noticeDrafts';
 import { ActionButton, DownloadControl, DownloadGlyph, Header, HelpTip, LoadingDots, Panel, useNotice } from '../components/ui';
 
@@ -14,11 +15,31 @@ const names: Record<string, string> = {
   ai_explanation: 'AI 建议 · 非正式结论',
 };
 
-function sectionName(section: ReportSection, graph: Set<ReportSection>, notice: Set<ReportSection>, dependency: ReportSection | null) {
+function sectionName(section: ReportSection, graph: Set<ReportSection>, notice: Set<ReportSection>, dependency: ReportSection | null, governance: ReportSection | null) {
   if (section === dependency) return '依赖证据';
+  if (section === governance) return '兼容矩阵与组织策略审计';
   if (graph.has(section)) return '图谱观察摘要';
   if (notice.has(section)) return 'NOTICE 草稿观察';
   return names[section.authority] ?? section.authority;
+}
+
+const governanceLabels = { PASS: '通过', BLOCKED: '阻断', REVIEW_REQUIRED: '待复核', WAIVED: '已豁免', UNKNOWN: '未知' };
+
+export function ReportGovernanceSummary({ governance }: { governance: ReportGovernance }) {
+  const report = governance.policy_evaluation;
+  return <section className="og-archive-governance" aria-label="归档治理摘要" data-report-governance=""
+    data-policy-decision={report.overall_decision}>
+    <h3>归档治理摘要</h3>
+    <p>归档时的治理结论 <strong>{governanceLabels[report.overall_decision]}（{report.overall_decision}）</strong></p>
+    <dl>
+      <div><dt>目标许可证</dt><dd>{governance.license_compatibility.target.license ?? '未确定'}</dd></div>
+      <div><dt>不兼容</dt><dd>{governance.license_compatibility.summary.incompatible_count}</dd></div>
+      <div><dt>策略阻断</dt><dd>{report.counts.BLOCKED}</dd></div>
+      <div><dt>待复核</dt><dd>{report.counts.REVIEW_REQUIRED}</dd></div>
+      <div><dt>已豁免</dt><dd>{report.counts.WAIVED}</dd></div>
+      <div><dt>冻结策略版本 ID</dt><dd>{governance.governance_provenance.policy_version_id ?? '无'}</dd></div>
+    </dl>
+  </section>;
 }
 
 export function ReportV2({ scan, query, open }: {
@@ -37,6 +58,7 @@ export function ReportV2({ scan, query, open }: {
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [createAssessmentId, setCreateAssessmentId] = useState('');
   const [reportVersion, setReportVersion] = useState<ReportV2Version>('1.0');
+  const [targetLicense, setTargetLicense] = useState('');
   const [reportTasks, setReportTasks] = useState<RemediationTask[]>([]);
   const [assessmentLoading, setAssessmentLoading] = useState(scan.mode === 'api');
   const [taskLoading, setTaskLoading] = useState(false);
@@ -49,7 +71,7 @@ export function ReportV2({ scan, query, open }: {
   const createLoading = assessmentLoading || taskLoading;
   const loadError = assessmentError || taskError;
   const [createError, setCreateError] = useState('');
-  const createKeys = useRef<Partial<Record<ReportV2Version, string>>>({});
+  const createKeys = useRef<Record<string, string>>({});
   const noticeKey = useRef(crypto.randomUUID());
   const [reload, setReload] = useState(0);
   const [recent, setRecent] = useState<ReportReference[]>([]);
@@ -122,8 +144,9 @@ export function ReportV2({ scan, query, open }: {
   async function create() {
     if (!createAssessmentId || createLoading || creating || loadError) return;
     setCreating(true); setCreateError('');
-    const key = createKeys.current[reportVersion] ?? crypto.randomUUID();
-    createKeys.current[reportVersion] = key;
+    const scope = reportCreateKeyScope(reportVersion, targetLicense);
+    const key = createKeys.current[scope] ?? crypto.randomUUID();
+    createKeys.current[scope] = key;
     try {
       const snapshot = await createReportV2(
         scan.id,
@@ -131,7 +154,8 @@ export function ReportV2({ scan, query, open }: {
         key,
         reportTasks.map(task => ({ task_id: task.task_id, version: task.version })),
         noticeDraft ? [{ draft_id: noticeDraft.draft_id, content_hash: noticeDraft.content_hash }] : [],
-        reportVersion === '1.1' ? reportVersion : undefined,
+        reportVersion === '1.0' ? undefined : reportVersion,
+        reportVersion === '1.2' && targetLicense.trim() ? targetLicense.trim() : undefined,
       );
       open(createAssessmentId, snapshot.snapshot_id);
     } catch (error) {
@@ -153,8 +177,9 @@ export function ReportV2({ scan, query, open }: {
     state.document.binding.assessment_ref.assessment_id === assessmentId ? state.document : undefined;
   const sections = document?.sections ?? [];
   const has = (authority: string) => sections.some(section => section.authority === authority);
-  const observations = document ? classifyReportObservations(document) : { graph: [], notice: [], dependency: null };
+  const observations = document ? classifyReportObservations(document) : { graph: [], notice: [], dependency: null, governance: null };
   const dependency = observations.dependency?.content;
+  const governance = observations.governance?.content;
   const graphSections = new Set(observations.graph);
   const noticeSections = new Set(observations.notice);
   const createControl = reportCreateControl({ assessmentId: createAssessmentId, createLoading, creating, loadError, createError });
@@ -190,6 +215,7 @@ export function ReportV2({ scan, query, open }: {
     {state.kind === 'error' && <Panel title="这份归档暂时无法读取"><p role="alert">{state.message}</p><button onClick={() => setReload(value => value + 1)}>重试读取</button><p>请确认当前服务和报告链接；不会用其他版本代替。</p></Panel>}
     {state.kind === 'ready' && document && state.html && <Panel title={`已保存报告 · Assessment 评估第 ${document.binding.assessment_ref.version} 版`} caption={`报告格式 ${document.schema_version} · 保存于 ${new Date(document.created_at).toLocaleString('zh-CN')}。下方是后端保存的原始报告，后续补充信息不会改变这份内容。`}>
       {dependency && <p>依赖证据 · 已归档 {dependency.returned} 项。{dependency.incomplete ? '归档证据存在缺口，详见报告。' : '依赖覆盖范围未确认。'}</p>}
+      {governance && <ReportGovernanceSummary governance={governance} />}
       <div className="og-archive-downloads"><DownloadControl key={`${previewKey}:html`} disabled={!!downloading} onDownload={() => save('html')}>下载 HTML 报告</DownloadControl><button className="og-download-button" disabled={loadedPreview !== previewKey} onClick={printPreview}><DownloadGlyph /><span>打印 / 保存 PDF</span></button><DownloadControl key={`${previewKey}:json`} disabled={!!downloading} onDownload={() => save('json')}>下载 JSON 数据</DownloadControl></div>
       <iframe className="og-archive-preview" ref={frame} title="Report V2 后端原始 HTML 正文" srcDoc={state.html} sandbox="allow-same-origin allow-modals" onLoad={() => setLoadedPreview(previewKey)} />
       <details className="og-archive-advanced"><summary>高级信息：来源、版本与报告内容范围</summary><p>固定来源 <HelpTip label="来源 Hash 说明">Hash 来自后端固定快照；前端不会猜测或重新生成正式来源 Hash。</HelpTip></p>
@@ -197,7 +223,7 @@ export function ReportV2({ scan, query, open }: {
         <p>{has('formal_assessment') ? '正式评估来自归档绑定的同一对象与版本。' : '正式评估章节缺失。'} {has('ai_explanation') ? 'AI 章节仅保留历史状态与说明，不改变正式结论。' : '此归档没有 AI 说明。'}</p>
         <p>处理记录仅表示当时的完成进度；不能单凭已完成状态判断项目合规。</p>
         <p>{observations.graph.length ? '包含已绑定的图谱观察。' : '未包含已绑定的图谱观察。'} {document.binding.notice_refs.length ? '包含后端固定的 NOTICE 草稿引用；草稿不等于授权证明。' : '未附 NOTICE 草稿；不表示没有相关声明义务。'}</p>
-        <ul>{sections.map((section, index) => <li key={index}><strong>{sectionName(section, graphSections, noticeSections, observations.dependency)}</strong> · {section.schema_version} · 来源 {section.source_ids.join('、') || '未获取'} · hash {section.content_hash}</li>)}</ul>
+        <ul>{sections.map((section, index) => <li key={index}><strong>{sectionName(section, graphSections, noticeSections, observations.dependency, observations.governance)}</strong> · {section.schema_version} · 来源 {section.source_ids.join('、') || '未获取'} · hash {section.content_hash}</li>)}</ul>
         <details><summary>查看原始来源字段</summary><pre>{JSON.stringify(document.provenance, null, 2)}</pre></details>
       </details>
     </Panel>}
@@ -215,8 +241,13 @@ export function ReportV2({ scan, query, open }: {
         <label>选择要保存的评估版本<select value={createAssessmentId} disabled={createLoading || creating} onChange={event => { const next = event.target.value; if (next === createAssessmentId) return; setTaskLoading(!!next); setCreateAssessmentId(next); }}><option value="">请选择</option>{assessments.map(item => <option key={item.id} value={item.id}>评估第 {item.version} 版</option>)}</select></label>
         <label>报告格式<select name="report-schema-version" value={reportVersion} disabled={creating} onChange={event => {
           const next = event.target.value;
-          if ((next === '1.0' || next === '1.1') && next !== reportVersion) { setReportVersion(next); setCreateError(''); }
-        }}><option value="1.0">标准归档（1.0）</option><option value="1.1">包含依赖证据（1.1）</option></select></label>
+          if ((next === '1.0' || next === '1.1' || next === '1.2') && next !== reportVersion) { setReportVersion(next); setCreateError(''); }
+        }}><option value="1.0">标准归档（1.0）</option><option value="1.1">包含依赖证据（1.1）</option><option value="1.2">包含依赖证据与策略治理审计（1.2）</option></select></label>
+        {reportVersion === '1.2' && <>
+          <label>目标许可证（可选）<input name="report-target-license" value={targetLicense} maxLength={100}
+            disabled={creating} placeholder="例如 Apache-2.0" onChange={event => { setTargetLicense(event.target.value); setCreateError(''); }} /></label>
+          <p>留空时优先采用扫描确定的根许可证，缺少目标时可采用策略默认值。创建后将冻结此刻的兼容矩阵、组织策略版本与生效豁免。后续撤回或到期均不影响已保存报告。</p>
+        </>}
         <p>一并保存 {reportTasks.length} 项当前处理记录。保存报告不会重新扫描或改变评估，也不会合并独立的 P2 Result 与材料摘要。</p>
         <details className="og-v2-notice-create"><summary>高级选项：附加 NOTICE 声明草稿</summary>
           <p>NOTICE 只有后端返回不可变草稿和 content hash 后才会加入；前端不生成正文、许可证、授权或 Obligation。</p>
