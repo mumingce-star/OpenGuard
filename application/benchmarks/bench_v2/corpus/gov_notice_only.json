@@ -1,0 +1,22 @@
+{
+  "case_id": "gov_notice_only",
+  "group": "governance",
+  "ecosystem": "npm",
+  "workflow": "scan",
+  "files": {
+    "package.json": "{\"name\":\"birch-skein\",\"version\":\"1.0.0\",\"license\":\"GPL-2.0-only\"}\n",
+    "NOTICE": "Benchmark maintainers. Preserve this project attribution when redistributing.\n"
+  },
+  "subject": {
+    "name": "birch-skein",
+    "ecosystem": "npm",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true
+}

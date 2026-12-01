@@ -1,0 +1,19 @@
+{
+  "schema_version": "bench-functional-matching/1",
+  "gold_artifact_id": "gold_v1",
+  "license_texts_artifact_id": "text_library",
+  "input_bytes": "Recreate sorted UTF-8 members by fixtures.materialize. Archive identity is SHA-256 of the complete deterministic ZIP_STORED input, not the recipe file or a hash of results.",
+  "operations": {
+    "equals": "Exact JSON scalar or ordered-list equality, with boolean and numeric types distinguished.",
+    "contains": "The expected atomic value occurs in the observed collection.",
+    "not_contains": "The atomic value is absent from the observed collection. An unavailable collection is missing evidence, not proof of absence."
+  },
+  "metrics": "Case accuracy counts all declared checks; report denominators separately by source ecosystem and primary group. A zero metric denominator is unavailable, not perfect accuracy. Conditional support is a claim state, not a distribution grant. Do not count duplicate holdout IDs or identical ZIP contents. Historical calibration is always separate from new cases.",
+  "source_identity": "All named projects and dependency metadata were authored for this benchmark except for the explicitly marked is-number historical source calibration. No third-party software is executed. Standard license texts are retained with their sources and notices.",
+  "scope_limits": [
+    "AI-authored engineering gold labels have not been independently reviewed by humans. These examples are not population estimates for open-source packages.",
+    "Related fixture families stay in one split. The holdout is an authored functional set, not an independently adjudicated blind study.",
+    "data/byte associations may be absent for unknown root versions, unrecognized license expressions or ambiguous resources. A missing or unsupported result must not be represented as a license grant.",
+    "Two inert archive metadata controls exercise reject-only paths. They do not simulate an exploit or test extraction on the host."
+  ]
+}

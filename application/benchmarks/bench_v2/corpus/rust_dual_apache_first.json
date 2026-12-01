@@ -1,0 +1,26 @@
+{
+  "case_id": "rust_dual_apache_first",
+  "group": "rust",
+  "ecosystem": "cargo",
+  "workflow": "scan",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"willow-canvas\"\nversion = \"1.0.0\"\nlicense = \"Apache-2.0 OR MIT\"\n\n[dependencies]\nweft-loom = \"^2.0\"\n",
+    "Cargo.lock": "version = 4\n\n[[package]]\nname = \"weft-loom\"\nversion = \"2.5.0\"\nsource = \"registry+https://registry.invalid/index\"\n",
+    "LICENSE": {
+      "text_ref": "mit"
+    }
+  },
+  "subject": {
+    "name": "willow-canvas",
+    "ecosystem": "cargo",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false,
+  "material": "LICENSE"
+}

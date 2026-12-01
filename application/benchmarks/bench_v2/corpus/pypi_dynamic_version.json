@@ -1,0 +1,23 @@
+{
+  "case_id": "pypi_dynamic_version",
+  "group": "pypi",
+  "ecosystem": "pypi",
+  "workflow": "scan",
+  "files": {
+    "pyproject.toml": "[project]\nname = \"foam-lattice\"\nlicense = \"MIT\"\ndynamic = [\"version\"]\n[tool.poetry]\nname = \"false-root\"\nversion = \"8.0.0\"\n",
+    "requirements.txt": "mist-gauge==2.1.0\n",
+    "NOTICE": "Engineering inventory only.\n"
+  },
+  "subject": {
+    "name": "mist-gauge",
+    "ecosystem": "pypi",
+    "version": "2.1.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false
+}

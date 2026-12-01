@@ -1,0 +1,25 @@
+{
+  "case_id": "pypi_pep621_bsd2",
+  "group": "pypi",
+  "ecosystem": "pypi",
+  "workflow": "scan",
+  "files": {
+    "pyproject.toml": "[project]\nname = \"slate-ledger\"\nversion = \"1.2.3\"\nlicense = \"BSD-2-Clause\"\n",
+    "LICENSE": {
+      "text_ref": "bsd2"
+    }
+  },
+  "subject": {
+    "name": "slate-ledger",
+    "ecosystem": "pypi",
+    "version": "1.2.3"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "material": "LICENSE"
+}

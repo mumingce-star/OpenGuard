@@ -1,0 +1,26 @@
+{
+  "case_id": "npm_historical_release_control",
+  "group": "npm",
+  "ecosystem": "npm",
+  "workflow": "scan",
+  "files": {
+    "package.json": "{\n  \"name\": \"is-number\",\n  \"description\": \"Returns true if a number or string value is a finite number. Useful for regex matches, parsing, user input, etc.\",\n  \"version\": \"7.0.0\",\n  \"homepage\": \"https://github.com/jonschlinkert/is-number\",\n  \"author\": \"Jon Schlinkert (https://github.com/jonschlinkert)\",\n  \"contributors\": [\n    \"Jon Schlinkert (http://twitter.com/jonschlinkert)\",\n    \"Olsten Larck (https://i.am.charlike.online)\",\n    \"Rouven Weßling (www.rouvenwessling.de)\"\n  ],\n  \"repository\": \"jonschlinkert/is-number\",\n  \"bugs\": {\n    \"url\": \"https://github.com/jonschlinkert/is-number/issues\"\n  },\n  \"license\": \"MIT\",\n  \"files\": [\n    \"index.js\"\n  ],\n  \"main\": \"index.js\",\n  \"engines\": {\n    \"node\": \">=0.12.0\"\n  },\n  \"scripts\": {\n    \"test\": \"mocha\"\n  },\n  \"devDependencies\": {\n    \"ansi\": \"^0.3.1\",\n    \"benchmark\": \"^2.1.4\",\n    \"gulp-format-md\": \"^1.0.0\",\n    \"mocha\": \"^3.5.3\"\n  },\n  \"keywords\": [\n    \"cast\",\n    \"check\",\n    \"coerce\",\n    \"coercion\",\n    \"finite\",\n    \"integer\",\n    \"is\",\n    \"isnan\",\n    \"is-nan\",\n    \"is-num\",\n    \"is-number\",\n    \"isnumber\",\n    \"isfinite\",\n    \"istype\",\n    \"kind\",\n    \"math\",\n    \"nan\",\n    \"num\",\n    \"number\",\n    \"numeric\",\n    \"parseFloat\",\n    \"parseInt\",\n    \"test\",\n    \"type\",\n    \"typeof\",\n    \"value\"\n  ],\n  \"verb\": {\n    \"toc\": false,\n    \"layout\": \"default\",\n    \"tasks\": [\n      \"readme\"\n    ],\n    \"related\": {\n      \"list\": [\n        \"is-plain-object\",\n        \"is-primitive\",\n        \"isobject\",\n        \"kind-of\"\n      ]\n    },\n    \"plugins\": [\n      \"gulp-format-md\"\n    ],\n    \"lint\": {\n      \"reflinks\": true\n    }\n  }\n}\n",
+    "LICENSE": {
+      "text_ref": "mit"
+    }
+  },
+  "subject": {
+    "name": "is-number",
+    "ecosystem": "npm",
+    "version": "7.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "calibration": "task33-is-number-7.0.0",
+  "material": "LICENSE"
+}

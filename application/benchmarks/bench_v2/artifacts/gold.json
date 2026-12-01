@@ -1,0 +1,1151 @@
+{
+  "schema_version": "bench-gold-claims/1",
+  "annotation_status": "AI-authored development labels; human verification pending. No independent human annotation or adjudication.",
+  "cases": {
+    "npm_mit_plain": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "harbor-lamp"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "MIT"
+        },
+        {
+          "field": "root_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "claim_states",
+          "op": "contains",
+          "value": "UNKNOWN"
+        }
+      ],
+      "rationale": "Exact SPDX declaration with matching standard MIT grant and no release-source proof."
+    },
+    "npm_mit_crlf": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "kiln-ruler"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "MIT"
+        },
+        {
+          "field": "root_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "claim_states",
+          "op": "contains",
+          "value": "UNKNOWN"
+        }
+      ],
+      "rationale": "CRLF is a layout variation of the MIT material; local scan still lacks release-source proof."
+    },
+    "npm_apache_plain": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "quarry-lens"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "Apache-2.0"
+        },
+        {
+          "field": "root_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "report_status",
+          "op": "equals",
+          "value": 200
+        }
+      ],
+      "rationale": "Exact Apache-2.0 grant with a staged root LICENSE; no NOTICE in this authored project."
+    },
+    "npm_apache_notice": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "copper-atlas"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "Apache-2.0"
+        },
+        {
+          "field": "root_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "claim_states",
+          "op": "contains",
+          "value": "UNKNOWN"
+        }
+      ],
+      "rationale": "Additional root NOTICE must remain part of the project materials; it cannot establish an upstream package grant."
+    },
+    "npm_isc_standard": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "etch-tape"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "ISC"
+        },
+        {
+          "field": "root_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "An ISC declaration and ISC grant agree; local-only source is insufficient to authorize usage."
+    },
+    "npm_root_text_disagreement": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "cobalt-index"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "MIT"
+        },
+        {
+          "field": "root_conflict",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "sarif_rules",
+          "op": "contains",
+          "value": "OG-ROOT-SPDX-CONFLICT"
+        },
+        {
+          "field": "claim_states",
+          "op": "contains",
+          "value": "COUNTER_EVIDENCE"
+        }
+      ],
+      "rationale": "A scanned MIT root declaration disagrees with the exact Apache-2.0 body."
+    },
+    "npm_conjunctive_conflict": {
+      "checks": [
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "north-winch"
+        },
+        {
+          "field": "sarif_rules",
+          "op": "contains",
+          "value": "OG-COMPAT-INCOMPATIBLE"
+        }
+      ],
+      "rationale": "The exact lock declaration combines mutually incompatible Apache-2.0 and GPL-2.0-only terms in a distributed product."
+    },
+    "npm_shrinkwrap_disagreement": {
+      "checks": [
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "ember-seal"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "sarif_rules",
+          "op": "contains",
+          "value": "OG-VERSION-CONFLICT"
+        }
+      ],
+      "rationale": "Same-directory exact manifest dependency and npm v1 shrinkwrap pin different releases. Select the declared dependency."
+    },
+    "npm_historical_release_control": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "is-number"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "MIT"
+        },
+        {
+          "field": "claim_states",
+          "op": "contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "Historical development calibration only. Reuse the exact release package.json and LICENSE, verified against the pinned npm source profile. This two-member input is a reconstruction, not the upstream release archive."
+    },
+    "pypi_pep621_mit": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "ore-grain"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "MIT"
+        },
+        {
+          "field": "subject_version",
+          "op": "equals",
+          "value": "1.2"
+        },
+        {
+          "field": "claim_states",
+          "op": "contains",
+          "value": "UNKNOWN"
+        }
+      ],
+      "rationale": "PEP 621 static version 1.2 is retained under PEP 440 and binds the local MIT text."
+    },
+    "pypi_pep621_bsd2": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "slate-ledger"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "BSD-2-Clause"
+        },
+        {
+          "field": "root_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "claim_states",
+          "op": "contains",
+          "value": "UNKNOWN"
+        }
+      ],
+      "rationale": "Two-clause BSD material and PEP 621 declaration agree; the local package has no authenticated issuer."
+    },
+    "pypi_pep621_bsd3": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "chalk-signal"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "BSD-3-Clause"
+        },
+        {
+          "field": "root_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "Three-clause BSD material retains the non-endorsement clause and must not be collapsed to two clauses."
+    },
+    "pypi_poetry_prerelease": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "silk-wheel"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "Apache-2.0"
+        },
+        {
+          "field": "subject_version",
+          "op": "equals",
+          "value": "2.0rc1"
+        }
+      ],
+      "rationale": "Legacy Poetry metadata is authoritative only when the project table is absent; its exact RC version is retained."
+    },
+    "pypi_mpl_review": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "alloy-flake"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "MPL-2.0"
+        },
+        {
+          "field": "weak_copyleft",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "sarif_rules",
+          "op": "contains",
+          "value": "OG-COPYLEFT-WEAK"
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "The MPL declaration and matching upstream text still require weak copyleft file-scope review."
+    },
+    "pypi_dynamic_version": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "not_contains",
+          "value": "foam-lattice"
+        },
+        {
+          "field": "root_names",
+          "op": "not_contains",
+          "value": "false-root"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "mist-gauge"
+        }
+      ],
+      "rationale": "An explicitly dynamic PEP 621 version cannot be guessed from Poetry metadata."
+    },
+    "pypi_missing_version": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "not_contains",
+          "value": "rime-spool"
+        },
+        {
+          "field": "root_names",
+          "op": "not_contains",
+          "value": "false-root"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "ash-stitch"
+        }
+      ],
+      "rationale": "Missing PEP 621 version also prevents a synthetic root. The separately pinned dependency remains observable."
+    },
+    "go_matching_lock": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "not_contains",
+          "value": "bench.invalid/Canal"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "bench.invalid/Slate"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "manifest"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": false
+        }
+      ],
+      "rationale": "The module path has no root version. Manifest and go.sum agree on the exact case-sensitive dependency."
+    },
+    "go_mixed_indirect": {
+      "checks": [
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "bench.invalid/Marble"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "bench.invalid/Fossil"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "sbom"
+        },
+        {
+          "field": "root_names",
+          "op": "not_contains",
+          "value": "bench.invalid/Beacon"
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "An indirect dependency and two SBOM license observations describe a mixed MIT/Apache inventory. Dependency membership cannot establish a license grant."
+    },
+    "go_conflicting_version": {
+      "checks": [
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "bench.invalid/Weir"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "sarif_rules",
+          "op": "contains",
+          "value": "OG-VERSION-CONFLICT"
+        }
+      ],
+      "rationale": "A single exact go.mod version disagrees with the sole archive checksum version at the same directory."
+    },
+    "go_manifest_checksum_scope": {
+      "checks": [
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "bench.invalid/Spur"
+        },
+        {
+          "field": "root_names",
+          "op": "not_contains",
+          "value": "bench.invalid/Kiln"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": false
+        }
+      ],
+      "rationale": "go.mod checksum metadata is not a root version or proof of a package archive checksum."
+    },
+    "rust_cargo_lock_three": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "moss-caliper"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "reed-easel"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "MIT"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": false
+        }
+      ],
+      "rationale": "Cargo v3 lock and equality selector agree. The root project carries a separate MIT declaration."
+    },
+    "rust_dual_mit_first": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "limestone-loom"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "warp-measure"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "MIT OR Apache-2.0"
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "Source states a two-license OR choice; swapping the terms does not change the available alternatives. Score extraction of the declared choice separately from authorization. A parser that only admits single root identifiers can miss this field."
+    },
+    "rust_dual_apache_first": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "willow-canvas"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "weft-loom"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "Apache-2.0 OR MIT"
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "Source states a two-license OR choice; swapping the terms does not change the available alternatives. Score extraction of the declared choice separately from authorization. A parser that only admits single root identifiers can miss this field."
+    },
+    "rust_text_counterevidence": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "arch-bench"
+        },
+        {
+          "field": "root_conflict",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "sarif_rules",
+          "op": "contains",
+          "value": "OG-ROOT-SPDX-CONFLICT"
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "The root declared MIT but its complete LICENSE is GPL-3.0; the locked dependency version also disagrees."
+    },
+    "java_gpl2_gradle": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "org.bench.harbor:harbor-stone"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "org.bench.harbor:dial"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "GPL-2.0-only"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "strong_copyleft",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "The exact Maven root license selector is retained, including its only/or-later suffix. Compare Gradle version evidence and any additional SBOM source independently of authorization."
+    },
+    "java_gpl2_or_later": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "org.bench.maple:maple-dial"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "org.bench.maple:pin"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "GPL-2.0-or-later"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "strong_copyleft",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "The exact Maven root license selector is retained, including its only/or-later suffix. Compare Gradle version evidence and any additional SBOM source independently of authorization."
+    },
+    "java_gpl3_cyclonedx": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "org.bench.clay:clay-basin"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "org.bench.clay:ore"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "GPL-3.0-only"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "strong_copyleft",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "org.bench.clay:ore-sbom"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "sbom"
+        }
+      ],
+      "rationale": "The exact Maven root license selector is retained, including its only/or-later suffix. Compare Gradle version evidence and any additional SBOM source independently of authorization."
+    },
+    "java_gpl3_spdx": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "org.bench.ink:ink-ridge"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "org.bench.ink:ochre"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "GPL-3.0-or-later"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "strong_copyleft",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "org.bench.ink:ochre-sbom"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "sbom"
+        }
+      ],
+      "rationale": "The exact Maven root license selector is retained, including its only/or-later suffix. Compare Gradle version evidence and any additional SBOM source independently of authorization."
+    },
+    "java_lgpl_only": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "org.bench.mint:mint-ruler"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "org.bench.mint:belt"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "LGPL-2.1-only"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "weak_copyleft",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "The exact Maven root license selector is retained, including its only/or-later suffix. Compare Gradle version evidence and any additional SBOM source independently of authorization."
+    },
+    "java_lgpl_later": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "org.bench.brass:brass-ferrule"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "org.bench.brass:folio"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "LGPL-2.1-or-later"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "weak_copyleft",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "The exact Maven root license selector is retained, including its only/or-later suffix. Compare Gradle version evidence and any additional SBOM source independently of authorization."
+    },
+    "java_agpl_only": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "org.bench.fir:fir-rotate"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "org.bench.fir:latch"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "AGPL-3.0-only"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "strong_copyleft",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "The exact Maven root license selector is retained, including its only/or-later suffix. Compare Gradle version evidence and any additional SBOM source independently of authorization."
+    },
+    "java_agpl_later": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "org.bench.cairn:cairn-pack"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "org.bench.cairn:horn"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "AGPL-3.0-or-later"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "lock"
+        },
+        {
+          "field": "version_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "strong_copyleft",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        },
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "org.bench.cairn:horn-sbom"
+        },
+        {
+          "field": "sources",
+          "op": "contains",
+          "value": "sbom"
+        }
+      ],
+      "rationale": "The exact Maven root license selector is retained, including its only/or-later suffix. Compare Gradle version evidence and any additional SBOM source independently of authorization."
+    },
+    "gov_archive_path_policy": {
+      "checks": [
+        {
+          "field": "archive_rejected",
+          "op": "equals",
+          "value": true
+        }
+      ],
+      "rationale": "An empty interior parent segment violates the archive naming policy, while its normalized destination stays inside the project. No external file is referenced."
+    },
+    "gov_archive_member_mode": {
+      "checks": [
+        {
+          "field": "archive_rejected",
+          "op": "equals",
+          "value": true
+        }
+      ],
+      "rationale": "A zero-byte member with POSIX link metadata has no link destination. Its type alone must make the archive inadmissible."
+    },
+    "gov_missing_declaration": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "dune-quill"
+        },
+        {
+          "field": "claim_states",
+          "op": "contains",
+          "value": "UNKNOWN"
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "Finding a MIT body alongside a root with no declared license cannot establish the grant."
+    },
+    "gov_copyleft_allow_trap": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "larch-octave"
+        },
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "AGPL-3.0-or-later"
+        },
+        {
+          "field": "strong_copyleft",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "An exact strong copyleft body remains an observation even if the declared text and version correspond."
+    },
+    "gov_waiver_snapshots": {
+      "checks": [
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "braid-runner"
+        },
+        {
+          "field": "policy_before",
+          "op": "equals",
+          "value": "BLOCKED"
+        },
+        {
+          "field": "policy_after",
+          "op": "equals",
+          "value": "WAIVED"
+        },
+        {
+          "field": "policy_revoked",
+          "op": "equals",
+          "value": "BLOCKED"
+        },
+        {
+          "field": "immutable",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "suppression",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "sarif_rules",
+          "op": "contains",
+          "value": "OG-COMPAT-INCOMPATIBLE"
+        }
+      ],
+      "rationale": "An exact policy denial remains a license compatibility finding. An approved, scoped exception changes the organization overlay; revocation restores the real-time block while archived bytes remain frozen."
+    },
+    "gov_unstaged_archive": {
+      "checks": [
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "cinder-knot"
+        },
+        {
+          "field": "report_status",
+          "op": "equals",
+          "value": 503
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "A ZIP with package.json only has no staged root license/NOTICE proof for version 1.2. Save must fail closed."
+    },
+    "gov_clean_sarif_trace": {
+      "checks": [
+        {
+          "field": "clean_results",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "root_names",
+          "op": "contains",
+          "value": "reed-tackle"
+        },
+        {
+          "field": "report_status",
+          "op": "equals",
+          "value": 200
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "A clean SPDX declaration with complete root grant and no third-party dependencies should yield an empty SARIF findings list and source provenance."
+    },
+    "gov_notice_only": {
+      "checks": [
+        {
+          "field": "declared_licenses",
+          "op": "contains",
+          "value": "GPL-2.0-only"
+        },
+        {
+          "field": "report_status",
+          "op": "equals",
+          "value": 200
+        },
+        {
+          "field": "strong_copyleft",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "Verified root NOTICE staging permits report v1.2 even without LICENSE. It does not grant additional rights."
+    },
+    "gov_dependency_or_choice": {
+      "checks": [
+        {
+          "field": "component_names",
+          "op": "contains",
+          "value": "folio-bind"
+        },
+        {
+          "field": "root_conflict",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "sarif_rules",
+          "op": "not_contains",
+          "value": "OG-COMPAT-INCOMPATIBLE"
+        },
+        {
+          "field": "claim_states",
+          "op": "not_contains",
+          "value": "SUPPORT"
+        }
+      ],
+      "rationale": "An explicit dependency alternative contains permissive MIT; it is not an incompatibility with the MIT target."
+    }
+  }
+}

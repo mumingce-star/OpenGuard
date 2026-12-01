@@ -1,0 +1,25 @@
+{
+  "case_id": "npm_isc_standard",
+  "group": "npm",
+  "ecosystem": "npm",
+  "workflow": "scan",
+  "files": {
+    "package.json": "{\"name\":\"etch-tape\",\"version\":\"1.0.0\",\"license\":\"ISC\"}\n",
+    "LICENSE": {
+      "text_ref": "isc"
+    }
+  },
+  "subject": {
+    "name": "etch-tape",
+    "ecosystem": "npm",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false,
+  "material": "LICENSE"
+}

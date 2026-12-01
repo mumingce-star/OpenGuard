@@ -1,0 +1,25 @@
+{
+  "case_id": "go_manifest_checksum_scope",
+  "group": "go",
+  "ecosystem": "golang",
+  "workflow": "scan",
+  "files": {
+    "go.mod": "module bench.invalid/Kiln\n\ngo 1.21\n\nrequire (\n bench.invalid/Spur v0.4.0 // indirect\n)\n",
+    "go.sum": "bench.invalid/Spur v0.4.0/go.mod h1:dFioAaH3khZVe7aor6nqaCWGflosEfUR0eLpB+aSxTg=\n",
+    "LICENSE": {
+      "text_ref": "mit"
+    }
+  },
+  "subject": {
+    "name": "bench.invalid/Spur",
+    "ecosystem": "golang",
+    "version": "v0.4.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false
+}

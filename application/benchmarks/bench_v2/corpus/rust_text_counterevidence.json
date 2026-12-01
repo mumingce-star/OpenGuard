@@ -1,0 +1,26 @@
+{
+  "case_id": "rust_text_counterevidence",
+  "group": "rust",
+  "ecosystem": "cargo",
+  "workflow": "scan",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"arch-bench\"\nversion = \"1.0.0\"\nlicense = \"MIT\"\n\n[dependencies]\nsteel-probe = \"=0.8.0\"\n",
+    "Cargo.lock": "version = 4\n\n[[package]]\nname = \"steel-probe\"\nversion = \"0.9.0\"\nsource = \"registry+https://registry.invalid/index\"\n",
+    "LICENSE": {
+      "text_ref": "gpl-3.0"
+    }
+  },
+  "subject": {
+    "name": "arch-bench",
+    "ecosystem": "cargo",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false,
+  "material": "LICENSE"
+}

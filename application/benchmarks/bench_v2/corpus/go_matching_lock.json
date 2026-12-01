@@ -1,0 +1,25 @@
+{
+  "case_id": "go_matching_lock",
+  "group": "go",
+  "ecosystem": "golang",
+  "workflow": "scan",
+  "files": {
+    "go.mod": "module bench.invalid/Canal\n\ngo 1.21\n\nrequire (\n bench.invalid/Slate v1.2.0\n)\n",
+    "go.sum": "bench.invalid/Slate v1.2.0 h1:YVDPZ4Z1iKD1yEKbJ/PIxRr8z/5MReHwssjX0Hdraus=\n",
+    "LICENSE": {
+      "text_ref": "mit"
+    }
+  },
+  "subject": {
+    "name": "bench.invalid/Slate",
+    "ecosystem": "golang",
+    "version": "v1.2.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true
+}

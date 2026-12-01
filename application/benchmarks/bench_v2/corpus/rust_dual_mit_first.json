@@ -1,0 +1,26 @@
+{
+  "case_id": "rust_dual_mit_first",
+  "group": "rust",
+  "ecosystem": "cargo",
+  "workflow": "scan",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"limestone-loom\"\nversion = \"1.0.0\"\nlicense = \"MIT OR Apache-2.0\"\n\n[dependencies]\nwarp-measure = \"^2.0\"\n",
+    "Cargo.lock": "version = 4\n\n[[package]]\nname = \"warp-measure\"\nversion = \"2.5.0\"\nsource = \"registry+https://registry.invalid/index\"\n",
+    "LICENSE": {
+      "text_ref": "mit"
+    }
+  },
+  "subject": {
+    "name": "limestone-loom",
+    "ecosystem": "cargo",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false,
+  "material": "LICENSE"
+}

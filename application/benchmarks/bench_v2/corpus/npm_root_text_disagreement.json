@@ -1,0 +1,25 @@
+{
+  "case_id": "npm_root_text_disagreement",
+  "group": "npm",
+  "ecosystem": "npm",
+  "workflow": "scan",
+  "files": {
+    "package.json": "{\"name\":\"cobalt-index\",\"version\":\"1.0.0\",\"license\":\"MIT\"}\n",
+    "LICENSE": {
+      "text_ref": "apache"
+    }
+  },
+  "subject": {
+    "name": "cobalt-index",
+    "ecosystem": "npm",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "material": "LICENSE"
+}

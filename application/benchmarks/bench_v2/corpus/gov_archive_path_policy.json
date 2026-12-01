@@ -1,0 +1,18 @@
+{
+  "case_id": "gov_archive_path_policy",
+  "group": "governance",
+  "ecosystem": "npm",
+  "workflow": "archive_reject",
+  "files": {
+    "summary.md": "Empty metadata-only ZIP admission sentinel.\n"
+  },
+  "subject": null,
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false,
+  "archive_marker": "interior_parent"
+}

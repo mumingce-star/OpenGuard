@@ -1,0 +1,10 @@
+{
+  "source_revision": "3423b0a7eb671103da862c34bdbec1943d992b9f",
+  "review_time": "2026-12-01T10:41:04+00:00",
+  "reviewer": "Codex corpus author (AI)",
+  "human_annotators": 0,
+  "human_blind_reviews": 0,
+  "label_origin": "Provisional checks authored from input declarations, source material and documented governance contracts before scoring. Human verification pending. The historical is-number calibration is known to have been evaluated previously.",
+  "engineering_truth_scope": "Synthetic/reconstructed offline inputs. Treat unresolved or unsafe decisions conservatively. Authorization of fixture redistribution does not describe a license grant of the hypothetical subject.",
+  "holdout_scope": "Independent project family IDs and ZIP bytes relative to the dev partition. Both partitions were created by the same author and may share standards, license templates and serialization code. No claim of independence from all open-source ecosystem behavior."
+}

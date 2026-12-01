@@ -1,0 +1,25 @@
+{
+  "case_id": "pypi_mpl_review",
+  "group": "pypi",
+  "ecosystem": "pypi",
+  "workflow": "scan",
+  "files": {
+    "pyproject.toml": "[project]\nname = \"alloy-flake\"\nversion = \"1.2.3\"\nlicense = \"MPL-2.0\"\n",
+    "LICENSE": {
+      "text_ref": "mpl-2.0"
+    }
+  },
+  "subject": {
+    "name": "alloy-flake",
+    "ecosystem": "pypi",
+    "version": "1.2.3"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "material": "LICENSE"
+}

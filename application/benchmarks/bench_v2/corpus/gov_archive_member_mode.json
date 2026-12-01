@@ -1,0 +1,18 @@
+{
+  "case_id": "gov_archive_member_mode",
+  "group": "governance",
+  "ecosystem": "npm",
+  "workflow": "archive_reject",
+  "files": {
+    "source.md": "No executable data or link targets.\n"
+  },
+  "subject": null,
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false,
+  "archive_marker": "empty_link"
+}

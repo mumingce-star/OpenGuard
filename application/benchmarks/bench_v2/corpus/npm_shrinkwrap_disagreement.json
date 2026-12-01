@@ -1,0 +1,25 @@
+{
+  "case_id": "npm_shrinkwrap_disagreement",
+  "group": "npm",
+  "ecosystem": "npm",
+  "workflow": "scan",
+  "files": {
+    "package.json": "{\"name\":\"palm-sieve\",\"version\":\"1.0.0\",\"license\":\"MIT\",\"dependencies\":{\"ember-seal\":\"1.3.0\"}}\n",
+    "LICENSE": {
+      "text_ref": "mit"
+    },
+    "npm-shrinkwrap.json": "{\"name\":\"palm-sieve\",\"lockfileVersion\":1,\"dependencies\":{\"ember-seal\":{\"version\":\"1.4.0\"}}}\n"
+  },
+  "subject": {
+    "name": "ember-seal",
+    "ecosystem": "npm",
+    "version": "1.3.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true
+}

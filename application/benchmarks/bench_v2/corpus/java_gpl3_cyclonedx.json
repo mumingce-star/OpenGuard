@@ -1,0 +1,27 @@
+{
+  "case_id": "java_gpl3_cyclonedx",
+  "group": "java",
+  "ecosystem": "maven",
+  "workflow": "scan",
+  "files": {
+    "pom.xml": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><modelVersion>4.0.0</modelVersion><groupId>org.bench.clay</groupId><artifactId>clay-basin</artifactId><version>1.0.0</version><licenses><license><name>GPL-3.0-only</name></license></licenses><dependencies><dependency><groupId>org.bench.clay</groupId><artifactId>ore</artifactId><version>1.0.0</version></dependency></dependencies></project>\n",
+    "gradle.lockfile": "org.bench.clay:ore:1.0.0=compileClasspath\n",
+    "LICENSE": {
+      "text_ref": "gpl-3.0"
+    },
+    "bom.json": "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.5\",\"components\":[{\"type\":\"library\",\"bom-ref\":\"component-0\",\"name\":\"ore-sbom\",\"group\":\"org.bench.clay\",\"version\":\"2.0.0\",\"purl\":\"pkg:maven/org.bench.clay/ore-sbom@2.0.0\"}]}\n"
+  },
+  "subject": {
+    "name": "org.bench.clay:clay-basin",
+    "ecosystem": "maven",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false,
+  "material": "LICENSE"
+}

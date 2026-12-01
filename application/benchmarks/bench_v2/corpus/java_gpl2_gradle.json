@@ -1,0 +1,26 @@
+{
+  "case_id": "java_gpl2_gradle",
+  "group": "java",
+  "ecosystem": "maven",
+  "workflow": "scan",
+  "files": {
+    "pom.xml": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><modelVersion>4.0.0</modelVersion><groupId>org.bench.harbor</groupId><artifactId>harbor-stone</artifactId><version>1.0.0</version><licenses><license><name>GPL-2.0-only</name></license></licenses><dependencies><dependency><groupId>org.bench.harbor</groupId><artifactId>dial</artifactId><version>1.0.0</version></dependency></dependencies></project>\n",
+    "gradle.lockfile": "org.bench.harbor:dial:1.0.0=compileClasspath\n",
+    "LICENSE": {
+      "text_ref": "gpl-2.0"
+    }
+  },
+  "subject": {
+    "name": "org.bench.harbor:harbor-stone",
+    "ecosystem": "maven",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "material": "LICENSE"
+}

@@ -1,0 +1,25 @@
+{
+  "case_id": "gov_waiver_snapshots",
+  "group": "governance",
+  "ecosystem": "npm",
+  "workflow": "waiver",
+  "files": {
+    "package.json": "{\"name\":\"quartz-pulley\",\"version\":\"1.0.0\",\"license\":\"MIT\",\"dependencies\":{\"braid-runner\":\"2.0.0\"}}\n",
+    "LICENSE": {
+      "text_ref": "mit"
+    },
+    "package-lock.json": "{\"name\":\"quartz-pulley\",\"version\":\"1.0.0\",\"lockfileVersion\":3,\"packages\":{\"\":{\"name\":\"quartz-pulley\",\"version\":\"1.0.0\",\"license\":\"MIT\",\"dependencies\":{\"braid-runner\":\"2.0.0\"}},\"node_modules/braid-runner\":{\"name\":\"braid-runner\",\"version\":\"2.0.0\",\"license\":\"GPL-3.0-only\"}}}\n"
+  },
+  "subject": {
+    "name": "braid-runner",
+    "ecosystem": "npm",
+    "version": "2.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true
+}

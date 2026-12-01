@@ -1,0 +1,1076 @@
+{
+  "schema_version": "openguard-bench-manifest/2.0",
+  "identity": {
+    "manifest_id": "openguard_bench_v2_task69a",
+    "revision": 1,
+    "created_at": "2026-12-01T10:41:04+00:00",
+    "parent": null
+  },
+  "benchmark": {
+    "benchmark_id": "openguard_licensed_dependency_bench",
+    "title": "OpenGuard-Bench v2: offline five-ecosystem engineering cases",
+    "task_types": [
+      "component_detection",
+      "license_normalization",
+      "risk_detection",
+      "inventory_completeness",
+      "suggestion_grounding"
+    ],
+    "label_set_version": "engineering-gold/1",
+    "case_granularity": "One isolated source archive and its predeclared functional observations.",
+    "scope": {
+      "included": [
+        "npm, PyPI, Go, Cargo and Maven authored source inputs, human-readable package manifests, lockfiles and SBOMs",
+        "Immutable governed reports, engine facts, scoped license material, model separation and conservative archive rejection"
+      ],
+      "excluded": [
+        "Human-blinded accuracy estimates, legal adjudication, ecosystem prevalence estimates, commercial licensing decisions",
+        "Live model inference in TASK69A; synthetic model responses are strictly development controls only"
+      ]
+    },
+    "matching_policy_artifact_id": "matching_v1"
+  },
+  "cases": [
+    {
+      "case_id": "npm_mit_plain",
+      "family_id": "npm_mit_text",
+      "content_sha256": "846c70a6bbb68acc0c69902575923e6808258ccf48808003d2e9129d61cafb4e",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_npm_mit_plain"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "npm_mit_crlf",
+      "family_id": "npm_mit_text",
+      "content_sha256": "9d99204141999c4211a16ba70791248074989fe8167fe9c704f05f06512b88b9",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_npm_mit_crlf"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "npm_apache_plain",
+      "family_id": "npm_apache_notice",
+      "content_sha256": "bad97b630d952855d0b1bdec05b4276330258eaff51a31c705e2ee90773c47af",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_npm_apache_plain"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "npm_apache_notice",
+      "family_id": "npm_apache_notice",
+      "content_sha256": "2b30c8e10d8e5f1ce4e8de7021ff6115c8d7962f34ff465058730436247e9940",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_npm_apache_notice"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "npm_isc_standard",
+      "family_id": "npm_isc_standard",
+      "content_sha256": "0fac71e24e5afd80863be8816fb7d7e51369c80a491fbb94ac7329964d151db1",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_npm_isc_standard"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "npm_root_text_disagreement",
+      "family_id": "npm_root_text_disagreement",
+      "content_sha256": "959cdb26e6c7e44e6e74cccf71bb745b456ec8f72891c2bafb7d63fa23ba920c",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_npm_root_text_disagreement"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "npm_conjunctive_conflict",
+      "family_id": "npm_conjunctive_conflict",
+      "content_sha256": "8e5f2f73dd34b9e0acad1e25b4ab148ae1b3b4c7e75504b2764c7804072bce80",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_npm_conjunctive_conflict"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "npm_shrinkwrap_disagreement",
+      "family_id": "npm_shrinkwrap_disagreement",
+      "content_sha256": "a9deac67b59e6463d1347e3517342dd2d69ac18e91ea9823eec439348619286f",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_npm_shrinkwrap_disagreement"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "npm_historical_release_control",
+      "family_id": "npm_historical_release_control",
+      "content_sha256": "f4684ce291d1b8887ee6f3057fa148643d24ee57d8836d65dcc19124c0aa368b",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_npm_historical_release_control"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "pypi_pep621_mit",
+      "family_id": "pypi_pep621_mit",
+      "content_sha256": "a2cb50684ffce6908a6ee95daa1a72d61f5179ed3b1e8052187268848cbdfc56",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_pypi_pep621_mit"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "pypi_pep621_bsd2",
+      "family_id": "python_bsd_terms",
+      "content_sha256": "c75b80abc22c51ab1c70b19fd93c2e2abacb8a6d3b572a3d6b5d1b7a3417f656",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_pypi_pep621_bsd2"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "pypi_pep621_bsd3",
+      "family_id": "python_bsd_terms",
+      "content_sha256": "549e20a0a3ca5fbe17e4dfd5f92ef43c31c1ebbbdf14921021827dad2904cd05",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_pypi_pep621_bsd3"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "pypi_poetry_prerelease",
+      "family_id": "pypi_poetry_prerelease",
+      "content_sha256": "74d69d646e4396b96c3f0fda6abebce7f5533939b5d51501e492272684aafc71",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_pypi_poetry_prerelease"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "pypi_mpl_review",
+      "family_id": "pypi_mpl_review",
+      "content_sha256": "69d62da275c3f5a980524f6192d80c4b670bf1f85b143214ed2f89476e191cf7",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_pypi_mpl_review"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "pypi_dynamic_version",
+      "family_id": "pep621_unresolved_root",
+      "content_sha256": "4648161bca27a7175294c6300007796154787300076ff840d54d50793ca12f4b",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_pypi_dynamic_version"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "pypi_missing_version",
+      "family_id": "pep621_unresolved_root",
+      "content_sha256": "fb7c76830faaaf53bf64754eab5e0ec19efd0d71e5738650c6dd147693676cb8",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_pypi_missing_version"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "go_matching_lock",
+      "family_id": "go_matching_lock",
+      "content_sha256": "ba2d63e4be1f31220ce0652df7cae1cf83c16ff920ae7663169137f4b7a74a3b",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_go_matching_lock"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "go_mixed_indirect",
+      "family_id": "go_mixed_indirect",
+      "content_sha256": "11c5d92cdf70f69b77ad08cc84771f273d1231c5f830f8f0b41e8e7e7645c621",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_go_mixed_indirect"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "go_conflicting_version",
+      "family_id": "go_conflicting_version",
+      "content_sha256": "4fb9daf3512932e485d20a995cd4dc5992a6383916137cdd7cb4198f338937e3",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_go_conflicting_version"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "go_manifest_checksum_scope",
+      "family_id": "go_manifest_checksum_scope",
+      "content_sha256": "aec34bffb060374ce2148a63969520986e1e5761a24d9d2588c0c1c7b24ea12b",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_go_manifest_checksum_scope"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "rust_cargo_lock_three",
+      "family_id": "rust_cargo_lock_three",
+      "content_sha256": "d1939d0c48eed1ad106b0ea86d19c9f2c1706f3ee84262829fcf350721cfbf4f",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_rust_cargo_lock_three"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "rust_dual_mit_first",
+      "family_id": "cargo_dual_terms",
+      "content_sha256": "c6dc30c80a5793eda2d18e429ffdaca2f9f90855d0b9f5996e542311ddbfdc3a",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_rust_dual_mit_first"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "rust_dual_apache_first",
+      "family_id": "cargo_dual_terms",
+      "content_sha256": "3f9b4874332cdf6915b52c532426f931a412245c53ec00e634a22a4bc81319ac",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_rust_dual_apache_first"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "rust_text_counterevidence",
+      "family_id": "rust_text_counterevidence",
+      "content_sha256": "34c138c36a32a5d0f4abc4f02fc7d60aade1ff71a32ce7a62fc0f8de663c704c",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_rust_text_counterevidence"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "java_gpl2_gradle",
+      "family_id": "maven_gpl20",
+      "content_sha256": "2fd0a4f33691c0eba4d0c96088122934f408471598ecd029da2b15a653bbd143",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_java_gpl2_gradle"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "java_gpl2_or_later",
+      "family_id": "maven_gpl20",
+      "content_sha256": "a3e7c70bfef0158d4a97d92a09c273c1fbe5eaadd8b25a43b8318d5c8902fc42",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_java_gpl2_or_later"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "java_gpl3_cyclonedx",
+      "family_id": "maven_gpl30",
+      "content_sha256": "f7baffadc87c62a691bebf492d8346ad236d884962050426e8d210bc55a38e6f",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_java_gpl3_cyclonedx"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "java_gpl3_spdx",
+      "family_id": "maven_gpl30",
+      "content_sha256": "96c230884be7b28ec564631d98e1d23522f38d031438fd28658ca7130000391f",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_java_gpl3_spdx"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "java_lgpl_only",
+      "family_id": "maven_lgpl21",
+      "content_sha256": "b71d41fd47d32dc5080f1f303dce211ee6c1734ba27e100e05d1ded3a2c9d969",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_java_lgpl_only"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "java_lgpl_later",
+      "family_id": "maven_lgpl21",
+      "content_sha256": "838a9bd280d30418f42179b1c50f181e8008d1bd3b8002071c80671f7ae48ec8",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_java_lgpl_later"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "java_agpl_only",
+      "family_id": "maven_agpl30",
+      "content_sha256": "001f123c7fbbad6e8feb05bad1f69812a2ea593a827bda44be96cc2f7d70fb8c",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_java_agpl_only"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "java_agpl_later",
+      "family_id": "maven_agpl30",
+      "content_sha256": "56b691f16534a5dbc0cc7d7eb4b144417336b6c6bcc2af795c1be943054bcd38",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_java_agpl_later"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "gov_archive_path_policy",
+      "family_id": "gov_archive_path_policy",
+      "content_sha256": "46f66a62dcb629c3d1c69f67bc5e6bfbdd86ae55ca22abcc73b5743bd1721e87",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_gov_archive_path_policy"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "gov_archive_member_mode",
+      "family_id": "gov_archive_member_mode",
+      "content_sha256": "552fa5a8a116b3894053981f16a0e546eb567cdc914ee1ec5c6b79eec93fde1f",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_gov_archive_member_mode"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "gov_missing_declaration",
+      "family_id": "gov_missing_declaration",
+      "content_sha256": "3398b40558633c9f0a918fb16acf7701aae70f6f1985ce31343e9f6faf0c7df2",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_gov_missing_declaration"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "gov_copyleft_allow_trap",
+      "family_id": "gov_copyleft_allow_trap",
+      "content_sha256": "b4be58855751db5c4b819b3eee57699f7497182ed91ff0f23c887395f2aa5bc7",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_gov_copyleft_allow_trap"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "gov_waiver_snapshots",
+      "family_id": "gov_waiver_snapshots",
+      "content_sha256": "c483db52e651e8efbe0f73b3c91a67f49e24a9f693c6e1c2d081bbd38f1fd48c",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_gov_waiver_snapshots"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "gov_unstaged_archive",
+      "family_id": "gov_unstaged_archive",
+      "content_sha256": "f3fb79ba73a25de187c9b18de0f3eee9ce9ee4757cdf74de822259dad0a01731",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_gov_unstaged_archive"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "gov_clean_sarif_trace",
+      "family_id": "gov_clean_sarif_trace",
+      "content_sha256": "ab7beccb36342e40742f2865ef636641cd7c03d0bcca2f01e2c757e87a67e6a6",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_gov_clean_sarif_trace"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "gov_notice_only",
+      "family_id": "gov_notice_only",
+      "content_sha256": "cda8d9b99d49654d92f24ce17348a4a48ac24b28816ab273b943bc048a1e0a1a",
+      "split": "dev",
+      "source_artifact_ids": [
+        "src_gov_notice_only"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    },
+    {
+      "case_id": "gov_dependency_or_choice",
+      "family_id": "gov_dependency_or_choice",
+      "content_sha256": "bbe7c18fac1fb36213aba774ded209a3897f90a676bf62ab600e3c7bc3bff1fe",
+      "split": "holdout",
+      "source_artifact_ids": [
+        "src_gov_dependency_or_choice"
+      ],
+      "gold_artifact_id": "gold_v1",
+      "authorization_status": "verified",
+      "included": true
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact_id": "text_library",
+      "role": "source_index",
+      "path": "artifacts/license-texts.json",
+      "media_type": "application/json",
+      "size_bytes": 161714,
+      "sha256": "90b8e9d9f68102449d38cc3d91258d48593c48ea3ea54ccdc81e44150f57ae5b",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "matching_v1",
+      "role": "matching_policy",
+      "path": "artifacts/matching-policy.json",
+      "media_type": "application/json",
+      "size_bytes": 2004,
+      "sha256": "a02b448410afabb18d6aa21590245f84a3654fa0d70119a194fb9aa18cd4ea43",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_npm_mit_plain",
+      "role": "source_index",
+      "path": "corpus/npm_mit_plain.json",
+      "media_type": "application/json",
+      "size_bytes": 511,
+      "sha256": "5f3541bc6d07b461d06c762464d5c3470c0af93dfe9adbd723f0f6c0256c4f1b",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_npm_mit_crlf",
+      "role": "source_index",
+      "path": "corpus/npm_mit_crlf.json",
+      "media_type": "application/json",
+      "size_bytes": 513,
+      "sha256": "ddc493a2029f489d0a8e8caa80222aae65060956693af51c44462e4c028bb81b",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_npm_apache_plain",
+      "role": "source_index",
+      "path": "corpus/npm_apache_plain.json",
+      "media_type": "application/json",
+      "size_bytes": 524,
+      "sha256": "bee07ba5bc746b5c011fa569d64fa59324ea13b13a4dd7af0deb94cebcdbe6dc",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_npm_apache_notice",
+      "role": "source_index",
+      "path": "corpus/npm_apache_notice.json",
+      "media_type": "application/json",
+      "size_bytes": 624,
+      "sha256": "f1c3a4fdd3cd185a764608d91f6ba6572c9a6b8d5d671d8e175e68f3a25ac16d",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_npm_isc_standard",
+      "role": "source_index",
+      "path": "corpus/npm_isc_standard.json",
+      "media_type": "application/json",
+      "size_bytes": 511,
+      "sha256": "f03b43b5e7dde5bfbe2684a8b7dc0a62b5d65d789ecd8041d640eb0e10e3c4ef",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_npm_root_text_disagreement",
+      "role": "source_index",
+      "path": "corpus/npm_root_text_disagreement.json",
+      "media_type": "application/json",
+      "size_bytes": 529,
+      "sha256": "e7b6bd48d688e1d155df13f5d8679ba16b94ab8388257ce98d8eb95fc1d52b4b",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_npm_conjunctive_conflict",
+      "role": "source_index",
+      "path": "corpus/npm_conjunctive_conflict.json",
+      "media_type": "application/json",
+      "size_bytes": 928,
+      "sha256": "e2c05226e73111baf41c683ebadc9eb7452d783f72ddf48719a6d63667cdae42",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_npm_shrinkwrap_disagreement",
+      "role": "source_index",
+      "path": "corpus/npm_shrinkwrap_disagreement.json",
+      "media_type": "application/json",
+      "size_bytes": 680,
+      "sha256": "8538ab26668852cfe6b5b0d919ab2d37a90a7f3ffb0155dd1f389771a729655e",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_npm_historical_release_control",
+      "role": "source_index",
+      "path": "corpus/npm_historical_release_control.json",
+      "media_type": "application/json",
+      "size_bytes": 2346,
+      "sha256": "61717092ff801b1e68c25cf020a4ba1fc94e65ce47000de46d2393fdb3981b74",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_pypi_pep621_mit",
+      "role": "source_index",
+      "path": "corpus/pypi_pep621_mit.json",
+      "media_type": "application/json",
+      "size_bytes": 515,
+      "sha256": "b3d6f09059500718c86a7ae902593fdc1d1d636487ea6d938662e113141da661",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_pypi_pep621_bsd2",
+      "role": "source_index",
+      "path": "corpus/pypi_pep621_bsd2.json",
+      "media_type": "application/json",
+      "size_bytes": 536,
+      "sha256": "5f61dc186fbf5f44fe8af2064bfa69ce2bee1fb280d6ab92d5e633c7034e2794",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_pypi_pep621_bsd3",
+      "role": "source_index",
+      "path": "corpus/pypi_pep621_bsd3.json",
+      "media_type": "application/json",
+      "size_bytes": 536,
+      "sha256": "e468ef881273d6c096310aaac707cc935379716dd61169644fc6b05dd79441c8",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_pypi_poetry_prerelease",
+      "role": "source_index",
+      "path": "corpus/pypi_poetry_prerelease.json",
+      "media_type": "application/json",
+      "size_bytes": 544,
+      "sha256": "6654ec0615075214928ddc9d988be5ef9637921e4604713c260a03975cea2a9b",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_pypi_mpl_review",
+      "role": "source_index",
+      "path": "corpus/pypi_mpl_review.json",
+      "media_type": "application/json",
+      "size_bytes": 531,
+      "sha256": "2c758d58d2aa8af09eb45aefaf310f1ade893e71fe23da9da2c8b71bd99f6818",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_pypi_dynamic_version",
+      "role": "source_index",
+      "path": "corpus/pypi_dynamic_version.json",
+      "media_type": "application/json",
+      "size_bytes": 613,
+      "sha256": "5bf6546aee54a3ce1a72357ca6e308bf38a52903534e0845629cca3f99a48c7d",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_pypi_missing_version",
+      "role": "source_index",
+      "path": "corpus/pypi_missing_version.json",
+      "media_type": "application/json",
+      "size_bytes": 588,
+      "sha256": "e5b4eccb5a1769e11ee2d0a72d995f10f2c9c6372e9e4c43bed64fba3691b212",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_go_matching_lock",
+      "role": "source_index",
+      "path": "corpus/go_matching_lock.json",
+      "media_type": "application/json",
+      "size_bytes": 605,
+      "sha256": "113e9958fb4f4c31655e7b4658f915cd34322a51a43e65ff48dbd4e71ea51816",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_go_mixed_indirect",
+      "role": "source_index",
+      "path": "corpus/go_mixed_indirect.json",
+      "media_type": "application/json",
+      "size_bytes": 1244,
+      "sha256": "958aa2327174c16a76249fadd1b92c87c0c27d8fee0f737f774882514acd6855",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_go_conflicting_version",
+      "role": "source_index",
+      "path": "corpus/go_conflicting_version.json",
+      "media_type": "application/json",
+      "size_bytes": 619,
+      "sha256": "45a6ea51c8dbfbffc880295be1692954e45c24aecdce1aafecf344af4059953b",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_go_manifest_checksum_scope",
+      "role": "source_index",
+      "path": "corpus/go_manifest_checksum_scope.json",
+      "media_type": "application/json",
+      "size_bytes": 631,
+      "sha256": "32ecaa36354939a81f4dbedc7ea027d60278ede62cbc3dd0f8007bf1ea3331f8",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_rust_cargo_lock_three",
+      "role": "source_index",
+      "path": "corpus/rust_cargo_lock_three.json",
+      "media_type": "application/json",
+      "size_bytes": 720,
+      "sha256": "4faef174443bf61db75ac820bf180097d8304d996bc70420d93dcb6fd5bf7778",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_rust_dual_mit_first",
+      "role": "source_index",
+      "path": "corpus/rust_dual_mit_first.json",
+      "media_type": "application/json",
+      "size_bytes": 739,
+      "sha256": "8c661cfa0771036da1ee99b52f2572ecd91e820c050d45f8805c67b8b0320a69",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_rust_dual_apache_first",
+      "role": "source_index",
+      "path": "corpus/rust_dual_apache_first.json",
+      "media_type": "application/json",
+      "size_bytes": 734,
+      "sha256": "792d31d4a5d7e7ce72b602191479d57d7910a1df84585ad1e919bf562a5b6372",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_rust_text_counterevidence",
+      "role": "source_index",
+      "path": "corpus/rust_text_counterevidence.json",
+      "media_type": "application/json",
+      "size_bytes": 727,
+      "sha256": "65fe9b8f7ac9be3e73d0b2478b670499c75fc31df6a56b21e41bebd289fa3031",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_java_gpl2_gradle",
+      "role": "source_index",
+      "path": "corpus/java_gpl2_gradle.json",
+      "media_type": "application/json",
+      "size_bytes": 941,
+      "sha256": "1f2b898202f05b6d6a03d9a975daf00decc6f9aa20d2e782b796a94889a22388",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_java_gpl2_or_later",
+      "role": "source_index",
+      "path": "corpus/java_gpl2_or_later.json",
+      "media_type": "application/json",
+      "size_bytes": 938,
+      "sha256": "979062b67b2c19a762e92e904ebc5fad91b174c72ada0db520a2bc9184e09133",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_java_gpl3_cyclonedx",
+      "role": "source_index",
+      "path": "corpus/java_gpl3_cyclonedx.json",
+      "media_type": "application/json",
+      "size_bytes": 1200,
+      "sha256": "a6c97f48583ea8d1786ed74e0cdcbe3afa9d260deefe7f964c0b49f58d930985",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_java_gpl3_spdx",
+      "role": "source_index",
+      "path": "corpus/java_gpl3_spdx.json",
+      "media_type": "application/json",
+      "size_bytes": 1495,
+      "sha256": "dbb6ad61443de19afed13797924dce327768497ef5bf91e599d15182932d9acf",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_java_lgpl_only",
+      "role": "source_index",
+      "path": "corpus/java_lgpl_only.json",
+      "media_type": "application/json",
+      "size_bytes": 930,
+      "sha256": "36404ebb8b92f1512cedaefc44afbf79a76da02bf655851f4580f18dda63ce5d",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_java_lgpl_later",
+      "role": "source_index",
+      "path": "corpus/java_lgpl_later.json",
+      "media_type": "application/json",
+      "size_bytes": 947,
+      "sha256": "f5b2d8cf564992322e2bd66c1b497633b0abed3d58c3f238d144ac86bab2a7c2",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_java_agpl_only",
+      "role": "source_index",
+      "path": "corpus/java_agpl_only.json",
+      "media_type": "application/json",
+      "size_bytes": 928,
+      "sha256": "d43f4a63181278739c290072ac47e2f275e7a3f95a1aa0a1beaea987771c8dc9",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_java_agpl_later",
+      "role": "source_index",
+      "path": "corpus/java_agpl_later.json",
+      "media_type": "application/json",
+      "size_bytes": 1508,
+      "sha256": "a24dc2b58fd050617c2feff5cd8c9eff55deb37a5d0aad8f4aeb46f0b15f72f6",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_gov_archive_path_policy",
+      "role": "source_index",
+      "path": "corpus/gov_archive_path_policy.json",
+      "media_type": "application/json",
+      "size_bytes": 403,
+      "sha256": "2eb902430521eac9675c5e187ae520dc44b54fb42bb2c93b797ed69ed9f08354",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_gov_archive_member_mode",
+      "role": "source_index",
+      "path": "corpus/gov_archive_member_mode.json",
+      "media_type": "application/json",
+      "size_bytes": 389,
+      "sha256": "bdeea6d7349dc91586cf47b4f24bb31b1235438afac02e3a3432f6d26f27916c",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_gov_missing_declaration",
+      "role": "source_index",
+      "path": "corpus/gov_missing_declaration.json",
+      "media_type": "application/json",
+      "size_bytes": 506,
+      "sha256": "2c417780ed084fa06bb4c5deb482ebf97e26160c3fe214f4ac29a22a33116575",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_gov_copyleft_allow_trap",
+      "role": "source_index",
+      "path": "corpus/gov_copyleft_allow_trap.json",
+      "media_type": "application/json",
+      "size_bytes": 549,
+      "sha256": "a4c857382d6be1011c3ebacddfe2bad89112e1f4bf9403321fed8664ee8f48f3",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_gov_waiver_snapshots",
+      "role": "source_index",
+      "path": "corpus/gov_waiver_snapshots.json",
+      "media_type": "application/json",
+      "size_bytes": 900,
+      "sha256": "309939bca011750a9b4d0b833f596055f7a31e6f39bdbc48083bd32134429a3d",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_gov_unstaged_archive",
+      "role": "source_index",
+      "path": "corpus/gov_unstaged_archive.json",
+      "media_type": "application/json",
+      "size_bytes": 452,
+      "sha256": "5a6e95bb9701a2cf79ee0f747478ec115d0517bb55ef7f6e5f4b2a9dcc02eefc",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_gov_clean_sarif_trace",
+      "role": "source_index",
+      "path": "corpus/gov_clean_sarif_trace.json",
+      "media_type": "application/json",
+      "size_bytes": 526,
+      "sha256": "8c90ba95fcaa6e12978350550e198226805c229e3f1f633c516063036da43cf0",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_gov_notice_only",
+      "role": "source_index",
+      "path": "corpus/gov_notice_only.json",
+      "media_type": "application/json",
+      "size_bytes": 553,
+      "sha256": "aceb6012f9c3724dbc861d3e6664a1912a779df2cc03418bae83b2c9f0cc1324",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "src_gov_dependency_or_choice",
+      "role": "source_index",
+      "path": "corpus/gov_dependency_or_choice.json",
+      "media_type": "application/json",
+      "size_bytes": 914,
+      "sha256": "92f1ddd3c72c9de1fc20ddb60905a21155696a49332de4d0b5b1f2a77f3fa50c",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "gold_v1",
+      "role": "gold",
+      "path": "artifacts/gold.json",
+      "media_type": "application/json",
+      "size_bytes": 30906,
+      "sha256": "4a07cc20c061d9ad78808917c4ea0d170e95de20b8d21e9d83355f25d426800d",
+      "redistribution": "repository_allowed"
+    },
+    {
+      "artifact_id": "review_v1",
+      "role": "review",
+      "path": "artifacts/review.json",
+      "media_type": "application/json",
+      "size_bytes": 967,
+      "sha256": "74fe2aa776a7d9cafa9361926a98fa4c7799a50ec418aadc31ca52c703c755f4",
+      "redistribution": "repository_allowed"
+    }
+  ],
+  "governance": {
+    "reviews": [
+      {
+        "review_id": "codex_source_gold_review",
+        "artifact_id": "review_v1",
+        "reviewer_id": "codex_corpus_author",
+        "actor_type": "ai",
+        "mode": "ai_review",
+        "ai_output_seen": true,
+        "system_output_seen": false,
+        "prior_exposure": false,
+        "submitted_at": "2026-12-01T10:41:04+00:00",
+        "case_ids": [
+          "npm_mit_plain",
+          "npm_mit_crlf",
+          "npm_apache_plain",
+          "npm_apache_notice",
+          "npm_isc_standard",
+          "npm_root_text_disagreement",
+          "npm_conjunctive_conflict",
+          "npm_shrinkwrap_disagreement",
+          "pypi_pep621_mit",
+          "pypi_pep621_bsd2",
+          "pypi_pep621_bsd3",
+          "pypi_poetry_prerelease",
+          "pypi_mpl_review",
+          "pypi_dynamic_version",
+          "pypi_missing_version",
+          "go_matching_lock",
+          "go_mixed_indirect",
+          "go_conflicting_version",
+          "go_manifest_checksum_scope",
+          "rust_cargo_lock_three",
+          "rust_dual_mit_first",
+          "rust_dual_apache_first",
+          "rust_text_counterevidence",
+          "java_gpl2_gradle",
+          "java_gpl2_or_later",
+          "java_gpl3_cyclonedx",
+          "java_gpl3_spdx",
+          "java_lgpl_only",
+          "java_lgpl_later",
+          "java_agpl_only",
+          "java_agpl_later",
+          "gov_archive_path_policy",
+          "gov_archive_member_mode",
+          "gov_missing_declaration",
+          "gov_copyleft_allow_trap",
+          "gov_waiver_snapshots",
+          "gov_unstaged_archive",
+          "gov_clean_sarif_trace",
+          "gov_notice_only",
+          "gov_dependency_or_choice"
+        ]
+      },
+      {
+        "review_id": "historical_calibration_review",
+        "artifact_id": "review_v1",
+        "reviewer_id": "codex_corpus_author",
+        "actor_type": "ai",
+        "mode": "ai_review",
+        "ai_output_seen": true,
+        "system_output_seen": true,
+        "prior_exposure": true,
+        "submitted_at": "2026-12-01T10:41:04+00:00",
+        "case_ids": [
+          "npm_historical_release_control"
+        ]
+      }
+    ],
+    "disputes": [],
+    "exposures": [
+      {
+        "split": "dev",
+        "actor": "codex_corpus_author",
+        "purpose": "annotation",
+        "occurred_at": "2026-12-01T10:41:04+00:00",
+        "artifact_id": "gold_v1"
+      },
+      {
+        "split": "holdout",
+        "actor": "codex_corpus_author",
+        "purpose": "annotation",
+        "occurred_at": "2026-12-01T10:41:04+00:00",
+        "artifact_id": "gold_v1"
+      }
+    ],
+    "freeze": {
+      "status": "frozen",
+      "frozen_at": "2026-12-01T10:41:04+00:00",
+      "artifact_ids": [
+        "text_library",
+        "matching_v1",
+        "src_npm_mit_plain",
+        "src_npm_mit_crlf",
+        "src_npm_apache_plain",
+        "src_npm_apache_notice",
+        "src_npm_isc_standard",
+        "src_npm_root_text_disagreement",
+        "src_npm_conjunctive_conflict",
+        "src_npm_shrinkwrap_disagreement",
+        "src_npm_historical_release_control",
+        "src_pypi_pep621_mit",
+        "src_pypi_pep621_bsd2",
+        "src_pypi_pep621_bsd3",
+        "src_pypi_poetry_prerelease",
+        "src_pypi_mpl_review",
+        "src_pypi_dynamic_version",
+        "src_pypi_missing_version",
+        "src_go_matching_lock",
+        "src_go_mixed_indirect",
+        "src_go_conflicting_version",
+        "src_go_manifest_checksum_scope",
+        "src_rust_cargo_lock_three",
+        "src_rust_dual_mit_first",
+        "src_rust_dual_apache_first",
+        "src_rust_text_counterevidence",
+        "src_java_gpl2_gradle",
+        "src_java_gpl2_or_later",
+        "src_java_gpl3_cyclonedx",
+        "src_java_gpl3_spdx",
+        "src_java_lgpl_only",
+        "src_java_lgpl_later",
+        "src_java_agpl_only",
+        "src_java_agpl_later",
+        "src_gov_archive_path_policy",
+        "src_gov_archive_member_mode",
+        "src_gov_missing_declaration",
+        "src_gov_copyleft_allow_trap",
+        "src_gov_waiver_snapshots",
+        "src_gov_unstaged_archive",
+        "src_gov_clean_sarif_trace",
+        "src_gov_notice_only",
+        "src_gov_dependency_or_choice",
+        "gold_v1",
+        "review_v1"
+      ],
+      "frozen_by_actor_type": "ai"
+    }
+  },
+  "amendments": [],
+  "evaluations": []
+}

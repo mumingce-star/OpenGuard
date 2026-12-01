@@ -1,0 +1,26 @@
+{
+  "case_id": "go_mixed_indirect",
+  "group": "go",
+  "ecosystem": "golang",
+  "workflow": "scan",
+  "files": {
+    "go.mod": "module bench.invalid/Beacon\n\ngo 1.21\n\nrequire (\n bench.invalid/Marble v0.9.0\n bench.invalid/Fossil v2.1.0 // indirect\n)\n",
+    "go.sum": "bench.invalid/Marble v0.9.0 h1:UvGJdvac0icRMcxXhg7g7vdcV7/5DS9eoe8+WoJsHyU=\nbench.invalid/Fossil v2.1.0 h1:9IGymrOpg++B/WvOAtpMADPOx7cOjJvYGhJGJo7pCP4=\n",
+    "bom.json": "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.5\",\"components\":[{\"type\":\"library\",\"bom-ref\":\"component-0\",\"name\":\"bench.invalid/Marble\",\"version\":\"v0.9.0\",\"purl\":\"pkg:golang/bench.invalid/Marble@v0.9.0\",\"licenses\":[{\"license\":{\"id\":\"MIT\"}}]},{\"type\":\"library\",\"bom-ref\":\"component-1\",\"name\":\"bench.invalid/Fossil\",\"version\":\"v2.1.0\",\"purl\":\"pkg:golang/bench.invalid/Fossil@v2.1.0\",\"licenses\":[{\"license\":{\"id\":\"Apache-2.0\"}}]}]}\n",
+    "LICENSE": {
+      "text_ref": "apache"
+    }
+  },
+  "subject": {
+    "name": "bench.invalid/Fossil",
+    "ecosystem": "golang",
+    "version": "v2.1.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false
+}

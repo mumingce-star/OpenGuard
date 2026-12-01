@@ -1,0 +1,23 @@
+{
+  "case_id": "go_conflicting_version",
+  "group": "go",
+  "ecosystem": "golang",
+  "workflow": "scan",
+  "files": {
+    "go.mod": "module bench.invalid/Pond\n\ngo 1.21\n\nrequire (\n bench.invalid/Weir v1.0.0\n)\n",
+    "go.sum": "bench.invalid/Weir v1.1.0 h1:4RW6aR8zAc+ZnO+XsPRjC+y5p3Oh8adszkn8oGfV7To=\n",
+    "NOTICE": "Test-only hydrology module attribution.\n"
+  },
+  "subject": {
+    "name": "bench.invalid/Weir",
+    "ecosystem": "golang",
+    "version": "v1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false
+}

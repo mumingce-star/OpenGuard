@@ -1,0 +1,25 @@
+{
+  "case_id": "npm_mit_crlf",
+  "group": "npm",
+  "ecosystem": "npm",
+  "workflow": "scan",
+  "files": {
+    "package.json": "{\"name\":\"kiln-ruler\",\"version\":\"1.0.0\",\"license\":\"MIT\"}\n",
+    "LICENSE": {
+      "text_ref": "mit_crlf"
+    }
+  },
+  "subject": {
+    "name": "kiln-ruler",
+    "ecosystem": "npm",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "material": "LICENSE"
+}
