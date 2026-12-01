@@ -1,11 +1,11 @@
-# OpenGuard v2.7.0 资源与第三方归属
+# OpenGuard v2.8.0 资源与第三方归属
 
-本里程碑的产品与测试树继承自 `0ee11d415e1a2cdf70db255756298ee830fac3ad`。完整版本链、树摘要及锁文件身份见 [VERSION.json](VERSION.json)，配套文件摘要见 [FILE_HASHES.json](FILE_HASHES.json)。
+本里程碑的产品与测试树继承自 `43b09a76304253179e2d056d70638ad9da55fa42`。完整版本链、树摘要及锁文件身份见 [VERSION.json](VERSION.json)，配套文件摘要见 [FILE_HASHES.json](FILE_HASHES.json)。
 
 ## 自有代码及第三方组件
 
 - OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。历史 UI 贡献和许可说明见 [THIRD_PARTY_UI.md](application/frontend/THIRD_PARTY_UI.md)。现用首页由代码绘制。旧界面视频、海报和独立字体文件不在本包。
-- 后端使用 [27 项精确依赖](deployment/requirements.lock)，含 FastAPI、Starlette、Pydantic、Uvicorn、httpx2 与测试工具。包内提供锁文件，Python 解释器、虚拟环境、wheelhouse 及操作系统工具由使用者准备。本次离线复验复用固定 CPython 3.12 venv。v2.5 的无头离线 CLI、v2.6 的许可证兼容矩阵引擎、v2.6.1 审计加固及 v2.7.0 组织策略与豁免治理均使用标准库与既有锁定依赖。策略验证复用 `jsonschema` 和 `pydantic`，账户存储使用标准库 SQLite。v2.7.0 新增第三方依赖为 0。
+- 后端使用 [27 项精确依赖](deployment/requirements.lock)，含 FastAPI、Starlette、Pydantic、Uvicorn、httpx2 与测试工具。包内提供锁文件，Python 解释器、虚拟环境、wheelhouse 及操作系统工具由使用者准备。本次离线复验复用固定 CPython 3.12 venv。v2.5 的无头离线 CLI、v2.6 的许可证兼容矩阵引擎、v2.6.1 审计加固及 v2.7.0 组织策略与豁免治理均使用标准库与既有锁定依赖。策略验证复用 `jsonschema` 和 `pydantic`，账户存储使用标准库 SQLite。v2.8.0 的 Report V2 1.2 和 SARIF 导出复用同一组锁定依赖，新增第三方依赖为 0。
 - 预构建页面包含 React `19.2.8`、ReactDOM `19.2.8`、scheduler `0.27.0`（MIT）及 Tailwind CSS `4.3.3`（MIT）。圆形玻璃按钮改编自 cssbuttons-io / massive-mayfly-74（MIT）。署名及许可证见 [web/third-party-licenses.txt](web/third-party-licenses.txt)、[THIRD_PARTY_LICENSES/](THIRD_PARTY_LICENSES/) 和 [按钮许可](application/frontend/UIVERSE_CSSBUTTONS_IO_LICENSE.txt)。
 - 前端完整版本见 [pnpm-lock.yaml](application/frontend/pnpm-lock.yaml)。Vite `8.2.2`（MIT）、TypeScript `5.9.2`（Apache-2.0）用于构建或类型检查，所附上游许可证位于 `THIRD_PARTY_LICENSES/`。运行包包含预构建页面。Node `v24.22.3`、同锁依赖缓存和用于 pnpm 锁测试的 `yaml@2.9.0` 只作为包外离线复验输入。
 - 外部 ScanCode 与 Syft 适配代码保留，交付启动配置关闭外部扫描器，这些工具未随包分发。P6 基准样本来源及许可声明见 [冻结清单](application/benchmarks/p6_benchmark_manifest.json)。
@@ -16,18 +16,22 @@
 
 ## Web 产物清单
 
-这 8 份预构建文件来自 TASK61 提交 `541b1220` 的同锁离线 Vite 构建，共 1,296,764 字节，超过 500 kB 的 chunk 告警为 0。下表逐项核对了 `0ee11d41` 的 Git 文件字节。TASK62 官方 CI 使用工作流配置另行构建，详情见 [VALIDATION.md](VALIDATION.md)。
+这 8 个文件来自 TASK65 最终工程提交 `43b09a76` 的产品配置构建，共 1,307,734 字节，超过 500 kB 的 JS chunk 为 0。TASK66 官方 CI 另用 Vite 默认配置构建，见 [VALIDATION.md](VALIDATION.md)。
 
 | 包内路径 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| `web/index.html` | 898 | `6fd2d490b55ef152167c73a2d8927a9dbd3336c6666778f3e927ea28ddc386fb` |
-| `web/about.html` | 898 | `6fd2d490b55ef152167c73a2d8927a9dbd3336c6666778f3e927ea28ddc386fb` |
-| `web/third-party-licenses.txt` | 5,794 | `6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53` |
-| `web/assets/main-CJ9N-73f.js` | 322,732 | `bafb9e9ca9e7114c15b391b0b968cec0d196a1aa084819a52d7846c3df50a5c6` |
-| `web/assets/main-hG4qpVEW.css` | 439,158 | `f1b3dd20e9ac0073819aca42607d87a96d4858f2b6adb829ee3decfdcdb9d2e3` |
+| `web/about.html` | 898 | `44adf795d7169a3363f33caf88a216649a4dbbac16357d9d53fe3491513744fd` |
+| `web/assets/main-AgAVhLK3.css` | 439,989 | `ae51c520dc1bc99bad7b130b148a144d564d8c4d2836db426537ef680e155f1a` |
+| `web/assets/main-BYBmXtM9.js` | 314,187 | `14ae741c8130ad55cbd5f41d5be0cd95a303c6494d25ceb8ad41add1fd470b2e` |
 | `web/assets/p2-workbench-BpK-WfaC.css` | 50,269 | `52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2` |
-| `web/assets/p2-workbench-CTx-e-Sd.js` | 287,395 | `038f6ad9e77a5343c6216feb363b25157a2f4710a79c829ca5a5edb5a3a875c6` |
+| `web/assets/p2-workbench-CfVwJ3uE.js` | 306,079 | `c88666daac686a7339ceba1c5cf5f5db741abb916def20ff901f2e354d5a5b1d` |
 | `web/assets/react-runtime-YahHAMAi.js` | 189,620 | `c5f08825cdca736a015fe6303f97a64ec1e4511a38b5f2f6f589ecb35e815c65` |
+| `web/index.html` | 898 | `44adf795d7169a3363f33caf88a216649a4dbbac16357d9d53fe3491513744fd` |
+| `web/third-party-licenses.txt` | 5,794 | `6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53` |
+
+## 归档契约
+
+新增 `application/schemas/p1/report-v2-snapshot-v1.2.schema.json`（4,551 B，SHA-256 `b5f764105e73ef92f9ca04d776ec4f6c741ab00ec20fb2e0ef41bd17628fa93d`），描述 1.2 归档的依赖证据和治理快照章节。1.0 与 1.1 沿用各自原 schema。
 
 ## 冻结锁文件、许可规则及基准
 

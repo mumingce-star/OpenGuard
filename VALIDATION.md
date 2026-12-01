@@ -1,3 +1,49 @@
+# OpenGuard v2.8.0 验证记录
+
+## 本地冻结与洁净冷验（TASK66）
+
+工程起点为 `43b09a76304253179e2d056d70638ad9da55fa42`。以下为冻结时确定的检查范围和验收分母。冻结提交、两次构建、ZIP 摘要与实际冷验结论由包外 `output/releases/v2.8.0/TASK66_RECEIPT.md` 绑定。
+
+| 冷验 | 验收内容 |
+| --- | --- |
+| 1 | 原解压树运行 verify_package.py，核查 932 个清单条目的字节数及 SHA-256。 |
+| 2 | 原树运行 openguard.py check 和 sh -n start.sh，检查 27 项锁依赖、2 份固定样例及预构建页面。 |
+| 3 | 核查 933 个外层成员和嵌套归档，包括 Git bundle。逐路径与摘要复核 6 项上游公开例外，以及 14 个固定测试文件中的 20 处合成标记。 |
+| 4 | 同字节兄弟副本运行 37 项原生回环自检。原树 CLI 验证 JSON、Markdown、Text 与 SARIF，洁净样例的 semanticVersion 应为 2.8.0，策略阻断和有效多行豁免分别退出 1 和 0。 |
+| 5 | 在下列各独立分组完成后，复核全部 Git 文件、权限、清单、ZIP 与工作区。历史 P1 特有的夹具只进包外兄弟副本。 |
+
+| 独立回归分组 | 验收分母 |
+| --- | --- |
+| 既有九组离线回归 | 1,062，以分组原始计数登记 |
+| TASK52/52B、TASK54 | Python 70、Node 4。Python 90、Node 4 |
+| TASK56–56D | 46，逐名对照历史 JUnit |
+| TASK58/60A、TASK61/61B/61C | Python 34、Node 4。Python 68、Node 7 |
+| TASK65 | 后端 40，前端 12 |
+| Report V2 历史与安全 | 276，独立 1.1 双 writer 另计 1 |
+| 官方工作流原选择器 | Python 672，另验宿主 CLI JSON、SARIF。TypeScript、Node 206 与 168、扫描与部署 Node 29。使用当轮真实 ASGI 证据 |
+
+分组间有用例重叠，各自报告。冷验复用锁定 CPython 3.12、固定 Node v24.22.3 与同锁前端依赖。本地不执行联网安装、pnpm 10.20.0 或 Vite。包内 web 对应产品配置。托管构建和本地冷验分别取证。
+
+## 已完成的首次托管 CI
+
+工程提交 `43b09a76` 经 push 触发 OpenGuard CI，四个作业均为 completed / success。[Run 46600313333](https://github.com/mumingce-star/OpenGuard/actions/runs/46600313333)
+
+| 作业 | 托管实测 |
+| --- | --- |
+| Ubuntu · 142479600715 | Python 672/672，135.07 秒。CLI JSON 与 SARIF 通过。原生自检 37/37，63 次回环 HTTP。 |
+| macOS · 142479601082 | Python 672/672，169.85 秒。CLI JSON 与 SARIF 通过。原生自检 37/37，63 次回环 HTTP。 |
+| 前端 · 142479601288 | ASGI 5/5，tsc 通过，前端 Node 206/206、168/168，扫描与部署 Node 29/29。Vite 8.2.2 用时 465 ms，最大 JS 350.60 kB、最大 CSS 439.98 kB。 |
+| Docker · 142479601055 | 构建成功。无网络容器通过 check、自检 37/37（62 次回环 HTTP）、JSON 与 SARIF 冒烟。只读根挂载、可写临时区下，runtime 前后为空。映射端口检查和优雅停止通过。 |
+
+测试计数、构建体积和 SARIF 校验消息可在作业日志中直接读取。UID 10001、两个 200、非法 Host 403、容器退出 0 与 runtime 为空由对应成功步骤及同 SHA 的 shell 断言核对。四份完整日志见包外 `output/releases/v2.8-task66-ci/logs/`。
+
+## TASK65 研发证据
+
+- `a610260b6f9b2f08cffe831cc5332b803da14cf0` 接入 1.2 治理归档、SARIF 与 CI 门禁。首版证据及截图位于包外 `output/releases/v2.8-task65/candidate-a610260/`。
+- `43b09a76304253179e2d056d70638ad9da55fa42` 修复治理摘要在浅色工作台的文字可读性，并增加永久测试与预构建页面。Chrome 158.0.8127.38 在此提交通过 12/12。浅色最低对比度 6.62∶1，同一组件受控默认暗色 8.65∶1。撤回豁免后实时恢复 BLOCKED，固定 1.2 仍保留 WAIVED。两次下载的 HTML（61,935 字节）及 JSON（33,702 字节）分别逐字节一致。同一输入和导出策略的 SARIF 在有效豁免前后分别退出 1 与 0。见 `output/releases/v2.8-task65/TASK65_RECEIPT.md` 和 `logs/chrome-cli-03.json`。
+- P1 历史 Report V2 的 276 项仅在包外同字节副本补入 `docs/p1/object-examples.json`，来源提交 `04435e56cec38ab47aaf82125a56ab34359a5555`、blob `79d1e786d590e8a86d73fdc7026071ce73e3cb27`、SHA-256 `1b56d918c6c1858bedaaed30915227e23028282091602f2e29ae321879355866`。父版与工程候选的 1.1 writer 对同一固定输入生成的 HTML、JSON 和快照 envelope 一致。TASK65 后端专项 40/40 使用未补件的工程快照。
+- 本轮本机 Ollama 实时推理状态为 `NOT_RUN (LOCAL_OLLAMA_STOPPED)`。WSL2 首装、生产部署和 GitHub Code Scanning 导入均未在本轮执行。
+
 # OpenGuard v2.7.0 验证记录
 
 产品与测试基线为 `0ee11d415e1a2cdf70db255756298ee830fac3ad`。本地冻结的改动限定为五份顶层元数据与文档。版本链和产品树见 [VERSION.json](VERSION.json)。

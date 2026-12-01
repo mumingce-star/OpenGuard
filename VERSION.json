@@ -1,12 +1,12 @@
 {
-  "version": "2.7.0",
+  "version": "2.8.0",
   "release_channel": "local-verified-milestone",
   "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
   "release_tag": null,
   "release_url": null,
   "runtime_scope": "TEST_ONLY",
-  "source_branch": "feat/v2.7-policy-waiver-governance",
-  "source_parent_commit": "0ee11d415e1a2cdf70db255756298ee830fac3ad",
+  "source_branch": "feat/v2.8-report-v12-sarif",
+  "source_parent_commit": "43b09a76304253179e2d056d70638ad9da55fa42",
   "source_commit_chain": [
     {
       "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
@@ -159,14 +159,22 @@
     {
       "commit": "0ee11d415e1a2cdf70db255756298ee830fac3ad",
       "scope": "TASK61C single-line human-readable waiver audit and target-independent internal AND governance"
+    },
+    {
+      "commit": "a610260b6f9b2f08cffe831cc5332b803da14cf0",
+      "scope": "Immutable Report V2 1.2 governance observations, offline SARIF 2.1.0 and CI smoke coverage"
+    },
+    {
+      "commit": "43b09a76304253179e2d056d70638ad9da55fa42",
+      "scope": "Readable governance summary in both theme styles, permanent contrast checks and rebuilt web assets"
     }
   ],
   "code_tree_sha1": {
-    "application": "af51b71f57a80a4d1314a2ea0e3ca0fd9c4d3f17",
-    "application/backend": "14d6b2959931108cdabb60b7ca9276a63d7cbc8c",
-    "application/frontend": "01d47a2591f8dd5cd9f585d62b84901c38196218",
-    "web": "f82a10df9246f46c9d83fefa59f3c3ef63887fa9",
-    "deployment": "90656dc5885fdc29533109d32ae27774a4a90859",
+    "application": "31299c073b3162b1ac1734fe6972caa2fd852313",
+    "application/backend": "c69a701aac58928d8603be0d901ca553221eedd1",
+    "application/frontend": "a52d1c2bb486b8a39162cd34dfe65da33535182e",
+    "web": "8d50d650a2f0b46b6334b303f60e1c7a43a352ae",
+    "deployment": "168af02e9f90acda8f004f61df8c6e0f99e0cd8d",
     "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
   },
   "model": {
@@ -176,7 +184,7 @@
     "name": "qwen3:4b-instruct-2507-q4_K_M",
     "manifest_sha256": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
     "weights_included": false,
-    "model_calls_during_task63": 0
+    "model_calls_during_task66": 0
   },
   "lockfile_sha256": {
     "deployment/requirements.lock": "15aa7739d2d387e9763975a87e6e20e7b224a242be0a0aeff257c081f8e23ab0",
@@ -184,15 +192,21 @@
   },
   "source_manifest": "FILE_HASHES.json",
   "validation_reference": "VALIDATION.md",
-  "zip_and_freeze_commit_binding": "The external TASK63 receipt at output/releases/v2.7.0/TASK63_RECEIPT.md binds the local freeze commit, the packaged file manifest and the deterministic ZIP bytes.",
+  "zip_and_freeze_commit_binding": "The external TASK66 receipt at output/releases/v2.8.0/TASK66_RECEIPT.md binds the local freeze commit, tracked file manifest and deterministic ZIP bytes.",
   "official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
-    "run_id": 46421896787,
-    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/46421896787",
-    "head_sha": "0ee11d415e1a2cdf70db255756298ee830fac3ad",
+    "run_id": 46600313333,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/46600313333",
+    "head_sha": "43b09a76304253179e2d056d70638ad9da55fa42",
     "conclusion": "SUCCESS",
     "jobs_passed": 4,
-    "jobs_total": 4
+    "jobs_total": 4,
+    "jobs": {
+      "cross-platform-python-and-selftest (ubuntu-latest)": 142479600715,
+      "docker-build-and-smoke": 142479601055,
+      "cross-platform-python-and-selftest (macos-latest)": 142479601082,
+      "frontend-node-and-build": 142479601288
+    }
   }
 }
