@@ -1,0 +1,391 @@
+# OpenGuard v2.8.0 验证记录
+
+## 本地冻结与洁净冷验（TASK66）
+
+工程起点为 `43b09a76304253179e2d056d70638ad9da55fa42`。以下为冻结时确定的检查范围和验收分母。冻结提交、两次构建、ZIP 摘要与实际冷验结论由包外 `output/releases/v2.8.0/TASK66_RECEIPT.md` 绑定。
+
+| 冷验 | 验收内容 |
+| --- | --- |
+| 1 | 原解压树运行 verify_package.py，核查 932 个清单条目的字节数及 SHA-256。 |
+| 2 | 原树运行 openguard.py check 和 sh -n start.sh，检查 27 项锁依赖、2 份固定样例及预构建页面。 |
+| 3 | 核查 933 个外层成员和嵌套归档，包括 Git bundle。逐路径与摘要复核 6 项上游公开例外，以及 14 个固定测试文件中的 20 处合成标记。 |
+| 4 | 同字节兄弟副本运行 37 项原生回环自检。原树 CLI 验证 JSON、Markdown、Text 与 SARIF，洁净样例的 semanticVersion 应为 2.8.0，策略阻断和有效多行豁免分别退出 1 和 0。 |
+| 5 | 在下列各独立分组完成后，复核全部 Git 文件、权限、清单、ZIP 与工作区。历史 P1 特有的夹具只进包外兄弟副本。 |
+
+| 独立回归分组 | 验收分母 |
+| --- | --- |
+| 既有九组离线回归 | 1,062，以分组原始计数登记 |
+| TASK52/52B、TASK54 | Python 70、Node 4。Python 90、Node 4 |
+| TASK56–56D | 46，逐名对照历史 JUnit |
+| TASK58/60A、TASK61/61B/61C | Python 34、Node 4。Python 68、Node 7 |
+| TASK65 | 后端 40，前端 12 |
+| Report V2 历史与安全 | 276，独立 1.1 双 writer 另计 1 |
+| 官方工作流原选择器 | Python 672，另验宿主 CLI JSON、SARIF。TypeScript、Node 206 与 168、扫描与部署 Node 29。使用当轮真实 ASGI 证据 |
+
+分组间有用例重叠，各自报告。冷验复用锁定 CPython 3.12、固定 Node v24.22.3 与同锁前端依赖。本地不执行联网安装、pnpm 10.20.0 或 Vite。包内 web 对应产品配置。托管构建和本地冷验分别取证。
+
+## 已完成的首次托管 CI
+
+工程提交 `43b09a76` 经 push 触发 OpenGuard CI，四个作业均为 completed / success。[Run 46600313333](https://github.com/mumingce-star/OpenGuard/actions/runs/46600313333)
+
+| 作业 | 托管实测 |
+| --- | --- |
+| Ubuntu · 142479600715 | Python 672/672，135.07 秒。CLI JSON 与 SARIF 通过。原生自检 37/37，63 次回环 HTTP。 |
+| macOS · 142479601082 | Python 672/672，169.85 秒。CLI JSON 与 SARIF 通过。原生自检 37/37，63 次回环 HTTP。 |
+| 前端 · 142479601288 | ASGI 5/5，tsc 通过，前端 Node 206/206、168/168，扫描与部署 Node 29/29。Vite 8.2.2 用时 465 ms，最大 JS 350.60 kB、最大 CSS 439.98 kB。 |
+| Docker · 142479601055 | 构建成功。无网络容器通过 check、自检 37/37（62 次回环 HTTP）、JSON 与 SARIF 冒烟。只读根挂载、可写临时区下，runtime 前后为空。映射端口检查和优雅停止通过。 |
+
+测试计数、构建体积和 SARIF 校验消息可在作业日志中直接读取。UID 10001、两个 200、非法 Host 403、容器退出 0 与 runtime 为空由对应成功步骤及同 SHA 的 shell 断言核对。四份完整日志见包外 `output/releases/v2.8-task66-ci/logs/`。
+
+## TASK65 研发证据
+
+- `a610260b6f9b2f08cffe831cc5332b803da14cf0` 接入 1.2 治理归档、SARIF 与 CI 门禁。首版证据及截图位于包外 `output/releases/v2.8-task65/candidate-a610260/`。
+- `43b09a76304253179e2d056d70638ad9da55fa42` 修复治理摘要在浅色工作台的文字可读性，并增加永久测试与预构建页面。Chrome 158.0.8127.38 在此提交通过 12/12。浅色最低对比度 6.62∶1，同一组件受控默认暗色 8.65∶1。撤回豁免后实时恢复 BLOCKED，固定 1.2 仍保留 WAIVED。两次下载的 HTML（61,935 字节）及 JSON（33,702 字节）分别逐字节一致。同一输入和导出策略的 SARIF 在有效豁免前后分别退出 1 与 0。见 `output/releases/v2.8-task65/TASK65_RECEIPT.md` 和 `logs/chrome-cli-03.json`。
+- P1 历史 Report V2 的 276 项仅在包外同字节副本补入 `docs/p1/object-examples.json`，来源提交 `04435e56cec38ab47aaf82125a56ab34359a5555`、blob `79d1e786d590e8a86d73fdc7026071ce73e3cb27`、SHA-256 `1b56d918c6c1858bedaaed30915227e23028282091602f2e29ae321879355866`。父版与工程候选的 1.1 writer 对同一固定输入生成的 HTML、JSON 和快照 envelope 一致。TASK65 后端专项 40/40 使用未补件的工程快照。
+- 本轮本机 Ollama 实时推理状态为 `NOT_RUN (LOCAL_OLLAMA_STOPPED)`。WSL2 首装、生产部署和 GitHub Code Scanning 导入均未在本轮执行。
+
+# OpenGuard v2.7.0 验证记录
+
+产品与测试基线为 `0ee11d415e1a2cdf70db255756298ee830fac3ad`。本地冻结的改动限定为五份顶层元数据与文档。版本链和产品树见 [VERSION.json](VERSION.json)。
+
+## v2.7.0 本地冻结与洁净冷验（TASK63）
+
+从唯一冻结提交的 Git 对象独立构建两份 ZIP，要求两者逐字节一致。冷验使用最终交付 ZIP 的实际解压树。下表列出检查范围与验收分母，实跑结论、冻结提交、文件清单与 ZIP 摘要由包外 `output/releases/v2.7.0/TASK63_RECEIPT.md` 绑定。
+
+| 冷验 | 在冻结包上检查的内容 |
+| --- | --- |
+| 1 · 文件清单 | 原解压树执行 `verify_package.py`，核对 923 份非清单文件。 |
+| 2 · 启动器 | 原树执行 `openguard.py check` 与 `sh -n start.sh`，核对 27 项锁依赖、两份固定样例和预构建页面。 |
+| 3 · 归档审计 | 检查 924 个外层文件与嵌套归档，逐项核对六份上游公开夹具的来源、路径和摘要，以及固定的合成负测台账。 |
+| 4 · 原生自检与 CLI v3 | 在同字节兄弟副本运行 37 项回环自检，确认进程退出及端口释放。原树运行内置样例和组织策略冒烟，核对阻断与有效豁免的退出码，以及 JSON、Markdown、Text 的多行理由处理。 |
+| 5 · 离线回归与最终树核验 | 分组执行下列历史与新增门禁，最后核对 924 个文件的 Git 字节、模式，复核 923 项清单及最终 ZIP 与侧车。 |
+
+| 原解压树上的独立报告组 | 验收分母 |
+| --- | ---: |
+| 既有九组离线回归 | 1,062 |
+| TASK52/52B Python、Node 部署配置 | 70、4 |
+| TASK54 多生态 Python、前端 Node | 90、4 |
+| TASK56–56D CLI | 46，逐个比对冻结 JUnit 用例名 |
+| TASK58/60A 兼容矩阵 Python、前端 Node | 34、4 |
+| TASK61/61B/61C 策略与豁免 Python、前端 Node | 68、7 |
+
+官方工作流选择器另列复跑。Python 从解压树的 YAML 获取原命令及声明环境，分母 632，另验宿主机 CLI v3。前端使用固定 Node v24.22.3、同锁依赖及 YAML/package.json 中的选择器，直接执行 TypeScript 类型检查、两组前端 Node（206、156）及扫描/部署 Node（29），使用本次生成的五组真实 ASGI 证据。该离线方式未运行托管安装步骤、pnpm 10.20.0 或 Vite。上述工作流与专项含重复用例，各组分别记录。
+
+## v2.7.0 已签收的托管 CI（TASK62）
+
+Run `46421896787` 为工程提交 `0ee11d415e1a2cdf70db255756298ee830fac3ad` 的托管证据，push 首次运行 `completed / success`，4/4 作业通过。[OpenGuard CI Run 46421896787](https://github.com/mumingce-star/OpenGuard/actions/runs/46421896787)
+
+| 已完成的托管作业 | 实测 |
+| --- | --- |
+| Ubuntu · 141858890170 | Python 632 项通过，CLI v3 冒烟通过，自检 37 项、63 次回环 HTTP。 |
+| macOS · 141858890112 | Python 632 项通过，CLI v3 冒烟通过，自检 37 项、62 次回环 HTTP。 |
+| 前端与构建 · 141858889844 | ASGI 5/5，TypeScript 通过，前端 Node 206/206、156/156，扫描与部署 Node 29/29。Vite 8.2.2 构建成功，默认工作流配置下最大 JS 为 359.19 kB。包内 `web/` 来自 `541b1220` 的产品配置预构建。 |
+| Docker · 141858890193 | 镜像以 UID 10001 在 `--network none` 下通过 check、自检 37 项和 CLI v3。映射端口下健康检查与首页均返回 200，非法 Host 返回 403，优雅停止退出 0。 |
+
+## v2.7.0 本机演进与整改（历史记录）
+
+| 阶段与提交 | 当时实测及后续处理 |
+| --- | --- |
+| TASK61C · `0ee11d415e1a2cdf70db255756298ee830fac3ad` | 修复 Markdown/Text 多行豁免布局与无目标时含 CC-BY-NC 的 AND 内部矛盾。Python 632/632（含策略 68 项），独立 CLI 冒烟 5/5，前端 Node 206/206、156/156，扫描/部署 Node 29/29，原生自检 37/37。独立复验通过。 |
+| TASK61B · `acb1d6c8818a272fb064adfaa2ad4d44dbc0eaba` | 调整目标许可证优先级，校正内部 AND、macOS 临时目录别名与多行文本输入。Python 626/626（含策略 62 项）。真实 ASGI 账户网关复测同源/CSRF、多行写入、审批导出及 CLI 导入。独立复验提出的两项缺口在 TASK61C 修复。 |
+| TASK61 · `541b122078e0ed174793ba2758b5890b32db7f86` | 交付账户策略与不可变审批事件、CLI v3 和工作台治理面板，完成离线 Vite 预构建。Python 593/593，前端 Node 362/362、扫描/部署 Node 29/29。后续独立审查与整改记录见上两行。 |
+
+### Chrome 真实业务链的提交边界
+
+Google Chrome `158.0.8127.38` 的 9/9 阶段证据属于 `541b122078e0ed174793ba2758b5890b32db7f86`。真实 ZIP 经工作台显示 BLOCKED → WAIVED → BLOCKED，记录 86 条浏览器响应，控制台错误、非预期 HTTP 错误、外联和模型调用均为 0。扫描 ID 为 `scn_e629829f-bfa6-46cf-9ccc-d5e43d3ec6ec`，策略版本为 `pol_73314deb-0a27-4cd5-a5ca-baaeab59abc4`，审批 ID 为 `wav_c59406aa-0a43-4179-b223-1af2be7cbfc6`。导出原件 SHA-256 为 `fe7654c3685a253584d860098f6297969e96d3db9dc2b2cb0ce50c1d40ef960c`。请求索引和导出见 `output/releases/v2.7-task61/logs/chrome-07/`，截图见同一任务目录的 `screenshots/07/`。
+
+`acb1d6c8` 与 `0ee11d41` 仅涉及七个后端与测试路径的并集，前端与 `web/` 字节沿用 `541b1220`。这两个后续提交及本次冻结提交均未重跑真实 Chrome E2E。
+
+### 已签收阶段的包外回执
+
+| 阶段 | 工作区相对路径 | SHA-256 |
+| --- | --- | --- |
+| TASK62 | `output/releases/v2.7-task62/TASK62_RECEIPT.md` | `8e60092b2acd7b4e22ef79fc8d2ea84afe59075264646067ee5d971303b539ca` |
+| TASK61C | `output/releases/v2.7-task61c/TASK61C_RECEIPT.md` | `0a887f88b7d2d67975b8d5593b324260629aa16a8b288650bf4a8a34b8c904e3` |
+| TASK61B | `output/releases/v2.7-task61b/TASK61B_RECEIPT.md` | `420f511714ebfe17650d3348a61832b3b1a1f2203487a2de5f65fe06decf5649` |
+| TASK61 | `output/releases/v2.7-task61/TASK61_RECEIPT.md` | `605882e4afea09d02e46eb31503ffa6a0021024493b95245b1cc13246f0b5e18` |
+
+## TASK60A v2.6.1 独立验收六项问题修复与本机实测
+
+产品提交为 `b304f4338422a5472b281f6a09c1e5b8895ff642`，父提交为 `553055c4b529545453c699be8b262c25088da626`（`v2.6.0`）。集中闭环修复 `v2.6.0` 本地独立验收指出的六项问题：
+1. 修复无头扫描启动器对 `--usage network_service` 的缺失支持，并使 `scan.usage` 完整输出四项布尔用途标记。
+2. 新增独立只读 `StagedRootLicenseReader`，使 Web API `GET /api/v1/scans/{scan_id}/license-compatibility` 与无头 CLI 共用根目录许可文件（`LICENSE`/`LICENSE.txt`/`LICENSE.md`/`COPYING`/`COPYING.txt`）冲突校验。
+3. 当目标许可证未确定（`target is None`）时，对商业用途下的 `CC-BY-NC-4.0` 与单组件 `AND` 内部矛盾直接判为 `INCOMPATIBLE` 并纳入总体结论与门禁。
+4. 重写 `evaluate_pairwise_expressions` 为严格对称规约（对纯 `AND`/`OR` 表达式做操作数排序规范化，满足交换律）。
+5. 将前后端兼容表达式最大长度限制由 200 字符放宽至 1000 字符，避免长规范 SPDX 表达式触发 HTTP 422/500。
+6. 修复工作台 `LicenseCompatibilityPanel` 在切换试算目标或请求失败后残留上一目标结果的状态呈现缺陷，并完成离线 `web/` 预构建刷新。
+
+| 门禁 | 通过／总数 |
+| --- | ---: |
+| 官方 CI 完整 Python 套件（含兼容矩阵专项 34 项与无头 CLI 46 项） | 564/564 |
+| 前端全量 Node 测试（含兼容面板专项 4 项及真实链契约） | 355/355 |
+| 后端 Scanner 与部署配置 Node 测试 | 29/29 |
+| 隔离回环 `openguard.py self-test` | 37/37 |
+| TypeScript 类型检查 + 离线 Vite 构建（8 份产物 1,261,612 B，0 chunk > 500 kB） | 通过 |
+| 宿主机无头 CLI v2 样例冒烟（`--usage commercial,distributed,modified,network_service`，无 `runtime/` 写入） | 通过 |
+
+## v2.6.1 官方托管 OpenGuard CI
+
+Run `45558670936` 的 `head_sha` 为 `b304f4338422a5472b281f6a09c1e5b8895ff642`，状态 `completed / success`，四个作业实例全部通过。[Run 45558670936](https://github.com/mumingce-star/OpenGuard/actions/runs/45558670936)
+
+| 实例 | 结论 | 证据 |
+| --- | --- | --- |
+| `cross-platform-python-and-selftest`，`ubuntu-latest` | 通过 | [Job 139016795820](https://github.com/mumingce-star/OpenGuard/actions/runs/45558670936/job/139016795820) |
+| `cross-platform-python-and-selftest`，`macos-latest` | 通过 | [Job 139016795996](https://github.com/mumingce-star/OpenGuard/actions/runs/45558670936/job/139016795996) |
+| `frontend-node-and-build` | 通过 | [Job 139016795626](https://github.com/mumingce-star/OpenGuard/actions/runs/45558670936/job/139016795626) |
+| `docker-build-and-smoke` | 通过 | [Job 139016795839](https://github.com/mumingce-star/OpenGuard/actions/runs/45558670936/job/139016795839) |
+
+托管工作流覆盖 Ubuntu、macOS 的锁定 564 项 Python 门禁、宿主机 `openguard.py scan` v2 冒烟及隔离自检，前端测试与 Vite，以及 `--network none` 容器内的无头扫描 v2 冒烟。
+
+## TASK60 洁净解压复验
+
+| 冷验 | 范围 |
+| --- | --- |
+| 1 | 洁净解压树执行 `verify_package.py`，核对 912 份清单记录。 |
+| 2 | 洁净解压树执行 `openguard.py check` 与 `sh -n start.sh`。 |
+| 3 | 安全检查 913 个外层成员和嵌套归档，按下方台账核对固定层级的六项例外。 |
+| 4 | 同字节隔离副本执行 37 项原生回环 `self-test`，原解压树以样例 ZIP 验证无头扫描 v2（`openguard-cli-scan/2`）。 |
+| 5 | 原解压树运行 1314 项离线门禁，与冷验 4 的 37 项自检合计 1351 项。官方 CI Python 命令另行复跑 564 项，单列结果。 |
+
+1314 项包括九组回归 1062、TASK52/52B Python 70、Node 部署配置 4、TASK54 Python 90、前端 Node 4、无头 CLI 专项 46，以及兼容矩阵与 v2.6.1 审计回归专项 38（Python 34 + 前端 Node 4）。最终 ZIP 身份、五项实跑结果和门禁后洁净核验由包外 `output/releases/v2.6.1/TASK60_RECEIPT.md` 绑定。
+
+## TASK58 项目级许可证兼容矩阵引擎、CLI v2、API 与工作台本机实测
+
+产品提交为 `9238d198915dda6bb4c5a86d635a61abc6f17759`，父提交为 `2ed385cf63d89e5508fab877b738e5ffd037e596`（`v2.5.0`）。交付离线许可证兼容矩阵引擎（22 种 SPDX 规范标识与 `PROPRIETARY`、五态判定与用途感知规则、保守目标解析、依赖间两两兼容矩阵）、无头 CLI v2（`openguard-cli-scan/2`、`--target-license`、`--fail-on ...,incompatible`）、只读 Web API（`GET /api/v1/scans/{scan_id}/license-compatibility`，`Cache-Control: no-store`）以及工作台 `LicenseCompatibilityPanel` 面板与离线 `web/` 构建。
+
+| 门禁 | 通过／总数 |
+| --- | ---: |
+| 官方 CI 完整 Python 套件（含 TASK58 29 项与 TASK56 46 项） | 559/559 |
+| 前端全量 Node 测试（含 TASK58 2 项及真实链契约） | 353/353 |
+| 后端 Scanner 与部署配置 Node 测试 | 29/29 |
+| 隔离回环 `openguard.py self-test` | 37/37 |
+| TypeScript 类型检查 + 离线 Vite 构建（8 份产物 1,275,134 B，0 chunk > 500 kB） | 通过 |
+| 宿主机无头 CLI v2 样例冒烟（`openguard-cli-scan/2`，无 `runtime/` 写入） | 通过 |
+
+## v2.6.0 官方托管 OpenGuard CI
+
+Run `45552562900` 的 `head_sha` 为 `9238d198915dda6bb4c5a86d635a61abc6f17759`，状态 `completed / success`，四个作业实例全部通过。[Run 45552562900](https://github.com/mumingce-star/OpenGuard/actions/runs/45552562900)
+
+| 实例 | 结论 | 证据 |
+| --- | --- | --- |
+| `cross-platform-python-and-selftest`，`ubuntu-latest` | 通过 | [Job 138996890191](https://github.com/mumingce-star/OpenGuard/actions/runs/45552562900/job/138996890191) |
+| `cross-platform-python-and-selftest`，`macos-latest` | 通过 | [Job 138996889504](https://github.com/mumingce-star/OpenGuard/actions/runs/45552562900/job/138996889504) |
+| `frontend-node-and-build` | 通过 | [Job 138996889889](https://github.com/mumingce-star/OpenGuard/actions/runs/45552562900/job/138996889889) |
+| `docker-build-and-smoke` | 通过 | [Job 138996890725](https://github.com/mumingce-star/OpenGuard/actions/runs/45552562900/job/138996890725) |
+
+托管工作流覆盖 Ubuntu、macOS 的锁定 559 项 Python 门禁、宿主机 `openguard.py scan` v2 冒烟及隔离自检，前端测试与 Vite，以及 `--network none` 容器内的无头扫描 v2 冒烟。
+
+## TASK59 洁净解压复验
+
+| 冷验 | 范围 |
+| --- | --- |
+| 1 | 洁净解压树执行 `verify_package.py`，核对 912 份清单记录。 |
+| 2 | 洁净解压树执行 `openguard.py check` 与 `sh -n start.sh`。 |
+| 3 | 安全检查 913 个外层成员和嵌套归档，按下方台账核对固定层级的六项例外。 |
+| 4 | 同字节隔离副本执行 37 项原生回环 `self-test`，原解压树以样例 ZIP 验证无头扫描 v2（`openguard-cli-scan/2`）。 |
+| 5 | 原解压树运行 1307 项离线门禁，与冷验 4 的 37 项自检合计 1344 项。官方 CI Python 命令另行复跑 559 项，单列结果。 |
+
+1307 项包括九组回归 1062、TASK52/52B Python 70、Node 部署配置 4、TASK54 Python 90、前端 Node 4、无头 CLI 专项 46，以及 TASK58 兼容矩阵专项 31（Python 29 + 前端 Node 2）。最终 ZIP 身份、五项实跑结果和门禁后洁净核验由包外 `output/releases/v2.6.0/TASK59_RECEIPT.md` 绑定。
+
+## TASK56 / 56B / 56C / 56D 无头 CLI 本机演进与实测
+
+| 任务 | 提交 | 本机证据 | 包外回执 | SHA-256 |
+| --- | --- | --- | --- | --- |
+| TASK56 | `180f8f55288d005927d6a8976149c25ec707a9d5` | 无头离线扫描和 CI 冒烟，既有回归及专项 **1294/1294**。 | `output/releases/v2.5-task56/TASK56_RECEIPT.md` | `ef4d66d398be28014e5dc969b9f137e9ca46b7b8f02197f85291a21bb361ecc2` |
+| TASK56B | `ca5d274b1c1f58a374811355301e3f5cfa0621f8` | 使用同锁 27 个 wheel 实际离线 `setup`，验证包内解释器与同 PID 单次重执行。`runtime/` 的 3304 个条目逐项一致，扫描写入与新增字节码均为 0。 | `output/releases/v2.5-task56b/TASK56B_RECEIPT.md` | `7f49cd47b597256cf513e20a7d4823c8d031564d1956e3c2996ec860f3f4862e` |
+| TASK56C | `edb64c2788ea51cb4504e8ebbae7155cf79308ea` | 允许通过检查的同 inode 链接复用宿主组可写解释器，保留异源与全局写的拒绝用例。 | `output/releases/v2.5-task56c/TASK56C_RECEIPT.md` | `4e1ccfd7bbde8e6d5784982214497e955826dc05ebf15ef9356d0c1e15921fb4` |
+| TASK56D | `f79d42fa81a54ee31e2a8b65f2e8cc6c65801093` | 同源链接兼容宿主已有 `0775` 和 `0777`。异源目标与普通候选仍拒绝可写权限。新增 `Python.framework` 的 `argv[0]` 模拟回归，完整专项 **46/46**，官方 CI Python 命令本机原样复跑 **530/530**。 | `output/releases/v2.5-task56d/TASK56D_RECEIPT.md` | `40556d481e11989d8fd5bc5c5274fc725199c010dd701652158e328c9281bb07` |
+
+同设备、同 inode 说明检查时的文件身份一致，无法保证宿主解释器自进程启动以来未被改写。TASK56D 本机的 Framework 回归使用模拟启动记录，真实托管结果单独见下文。
+
+## v2.5.0 官方托管 OpenGuard CI
+
+Run `45411692260` 的 `head_sha` 为 `f79d42fa81a54ee31e2a8b65f2e8cc6c65801093`，状态 `completed / success`，四个作业实例全部通过。本轮离线引用 Antigravity 已核对的官方运行记录。 [Run 45411692260](https://github.com/mumingce-star/OpenGuard/actions/runs/45411692260)
+
+| 实例 | 结论 | 证据 |
+| --- | --- | --- |
+| `cross-platform-python-and-selftest`，`ubuntu-latest` | 通过 | 运行总览及矩阵结论 |
+| `cross-platform-python-and-selftest`，`macos-latest` | 通过 | [Job 138506904297](https://github.com/mumingce-star/OpenGuard/actions/runs/45411692260/job/138506904297) |
+| `frontend-node-and-build` | 通过 | [Job 138506903871](https://github.com/mumingce-star/OpenGuard/actions/runs/45411692260/job/138506903871) |
+| `docker-build-and-smoke` | 通过 | [Job 138506904432](https://github.com/mumingce-star/OpenGuard/actions/runs/45411692260/job/138506904432) |
+
+托管工作流覆盖 Ubuntu、macOS 的锁定 Python 门禁、宿主机 `openguard.py scan` 冒烟及隔离自检，前端测试与 Vite，以及 `--network none` 容器内的无头扫描冒烟。
+
+## TASK57 洁净解压复验
+
+| 冷验 | 范围 |
+| --- | --- |
+| 1 | 洁净解压树执行 `verify_package.py`，核对 905 份清单记录。 |
+| 2 | 洁净解压树执行 `openguard.py check` 与 `sh -n start.sh`。 |
+| 3 | 安全检查 906 个外层成员和嵌套归档，按下方台账核对固定层级的六项例外。 |
+| 4 | 同字节隔离副本执行 37 项原生回环 `self-test`，原解压树以样例 ZIP 验证无头扫描。 |
+| 5 | 原解压树运行 1276 项离线门禁，与冷验 4 的 37 项自检合计 1313 项。官方 CI Python 命令另行复跑 530 项，单列结果。 |
+
+1276 项包括九组回归 1062、TASK52/52B Python 70、Node 部署配置 4、TASK54 Python 90、前端 Node 4，以及无头 CLI 专项 46。最终 ZIP 身份、五项实跑结果和门禁后洁净核验由包外 `output/releases/v2.5.0/TASK57_RECEIPT.md` 绑定。
+
+## TASK54 多生态本机实测
+
+产品提交为 `3a5c1671b11b1ce1c9efb32aa42db18c5da8763c`，父提交为 v2.3.0。真实五生态 ZIP 走通 ASGI、资源 API、依赖证据、正式 Assessment 与 Report V2 1.1 HTML/JSON。专项覆盖三组同目录唯一精确冲突、Go 历史多版本和 Cargo 范围的拒绝误报，以及 Cargo/Maven 根包的保守 `UNKNOWN` 和 Copyleft `SPDX_TEXT_CONFLICT`。相关验收产生 0 条 `SUPPORT`，v4 AI 的适用范围仍为 npm/PyPI。
+
+| 门禁 | 通过／总数 |
+| --- | ---: |
+| 九组离线回归 | 1062/1062 |
+| TASK52/52B Python 专项 | 70/70 |
+| Node 部署配置 | 4/4 |
+| 原生隔离 `openguard.py self-test` | 37/37 |
+| 旧版 AI 补充契约 | 154/154 |
+| 新增 Python 多生态专项，其中真实端到端 5 项 | 90/90 |
+| 新增前端 Node 解码 | 4/4 |
+| **合计** | **1421/1421** |
+
+最终门禁失败、错误、跳过、IP/DNS 拒绝及模型调用均为 0。自检退出 0，62 次 HTTP 交互使用同一个临时回环端口，隔离服务已退出。前端类型检查与离线 Vite 单独验证，核对 8 份 `web/` 产物共 1,258,703 字节，超过 500 kB 的 chunk 告警为 0。包外 `output/releases/v2.4-task54/TASK54_RECEIPT.md` 的 SHA-256 为 `3421db7909bb3e32aa1c95668147d56fa11ee1fcfc9def1f9c6d3a84038afc1c`。同目录的 `logs/task54-vite-web-parity.json` SHA-256 为 `28ac6a3fc7e2bc5d4a58408656ecb9128874bccda68c7fbca655bf800837f315`。逐文件摘要见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。
+
+## TASK54B CI 接入的本机复验
+
+提交 `b0842bc8a37fe48f69029262e19e43df2fcd2519` 将新增 Python 和前端 Node 测试加入官方工作流。隔离副本使用工作流原命令与环境复验 Python 484/484。仅追加 JUnit 报告器的独立复跑同为 484/484，单独留证。固定 Node 前端 `pnpm test` 离线等价命令 206/206，新增 Node 多生态测试 4/4、Node 部署配置 4/4。包外 `output/releases/v2.4-task54b/TASK54B_RECEIPT.md` 的 SHA-256 为 `47cd81aa69543b02a88b3495fb7ea2161854afecf8e2f34eedc77afbf001715b`。
+
+## v2.4.0 历史托管 OpenGuard CI
+
+Run `45349197062` 的 `head_sha` 为 `b0842bc8a37fe48f69029262e19e43df2fcd2519`，状态 `completed / success`，四个作业实例全部通过。本轮离线引用 Antigravity 既有核对记录。 [Run 45349197062](https://github.com/mumingce-star/OpenGuard/actions/runs/45349197062)
+
+| 实例 | 结论 | 证据 |
+| --- | --- | --- |
+| `cross-platform-python-and-selftest`，`ubuntu-latest` | 通过 | 运行总览及矩阵结论，现有记录未单列 Job ID |
+| `cross-platform-python-and-selftest`，`macos-latest` | 通过 | [Job 138291097439](https://github.com/mumingce-star/OpenGuard/actions/runs/45349197062/job/138291097439) |
+| `frontend-node-and-build` | 通过 | [Job 138291098070](https://github.com/mumingce-star/OpenGuard/actions/runs/45349197062/job/138291098070) |
+| `docker-build-and-smoke` | 通过 | [Job 138291097841](https://github.com/mumingce-star/OpenGuard/actions/runs/45349197062/job/138291097841) |
+
+工作流覆盖 Linux 和 macOS 的锁定 Python 环境与隔离自检、前端测试与 Vite，以及托管 Ubuntu 的 Docker 构建和容器冒烟。
+
+## TASK55 洁净解压复验
+
+五项冷验的范围为 902 份清单核对、`openguard.py check`、903 个外层成员及嵌套归档安全扫描、同字节隔离副本的原生回环自检，以及原解压树的离线门禁。现场测试口径为九组回归 1062、TASK52/52B Python 70、Node 部署配置 4、新增 Python 多生态 90、新增前端 Node 4 和原生自检 37，共 1267 项。旧版 AI 154 项沿用 TASK54 记录，单独归档。
+
+最终 ZIP 身份、本轮各项实跑结论与门禁后 Git blob/模式及清单核验由包外的 `output/releases/v2.4.0/TASK55_RECEIPT.md` 绑定。TASK55 全程离线，托管 CI、Docker、Vite、Chrome 和 Ollama 不在现场复跑范围内。
+
+## v2.3.0 历史产品基线的本机实测
+
+| 门禁 | 通过／总数 |
+| --- | ---: |
+| 九组离线回归 | 1062/1062 |
+| TASK52/52B Python 专项 | 70/70 |
+| Node 部署配置 | 4/4 |
+| 原生隔离 `openguard.py self-test` | 37/37 |
+| **合计** | **1173/1173** |
+
+失败、错误、跳过、IP/DNS 拒绝和模型调用均为 0。专项测试在真实 ASGI 网关验证容器内部与显式映射端口的回环访问，注册请求使用真实 CSRF token。原生自检退出码为 0，62 次 HTTP 交换均使用同一个临时回环端口，隔离服务已退出。
+
+TASK52B 原始回执位于包外的 `output/releases/v2.3-task52b/TASK52B_RECEIPT.md`，SHA-256 为 `ea8ac3051a2db8a67c112ff53c96f3525cff33d3bc9c56dc63ca57d20459bb51`。同目录下 `logs/task52b-gate-summary-01.json` 的 SHA-256 为 `d89a297fe0dcb8e7e4aa94fe02c385a850ee3d2dfd0b2809903278cea6273bb4`。
+
+## v2.3.0 历史托管 OpenGuard CI
+
+第二次运行的 `head_sha` 为 `82446e1153941ea159489225fc6f5bdadbe1d8d7`，`completed / success`，四个作业实例全部通过。TASK53 引用了 Antigravity 已核对的官方运行记录及固定工作流断言。 [Run 45338507883](https://github.com/mumingce-star/OpenGuard/actions/runs/45338507883)
+
+| 实例 | 结论 | 证据 |
+| --- | --- | --- |
+| `cross-platform-python-and-selftest`，`ubuntu-latest` | 通过 | 运行总览及矩阵结论，现有记录未单列 Job ID |
+| `cross-platform-python-and-selftest`，`macos-latest` | 通过 | [Job 138256192580](https://github.com/mumingce-star/OpenGuard/actions/runs/45338507883/job/138256192580) |
+| `frontend-node-and-build` | 通过 | [Job 138256192250](https://github.com/mumingce-star/OpenGuard/actions/runs/45338507883/job/138256192250) |
+| `docker-build-and-smoke` | 通过 | [Job 138256192633](https://github.com/mumingce-star/OpenGuard/actions/runs/45338507883/job/138256192633) |
+
+Docker 在 GitHub Actions 的 Ubuntu Runner 真实构建。成功步骤覆盖非 root UID 10001、`--network none` 容器内 `check` 和 `self-test`、宿主机回环端口 `127.0.0.1:18000` 的 `/healthz` 和 `/` 返回 200、`Host: evil.example:18000` 返回 403，以及 `docker stop` 后容器退出码为 0。依据为托管步骤结论和固定工作流的对应断言。
+
+首跑在 `506f018` 暴露映射端口 403，`82446e1` 增加显式 `OPENGUARD_PUBLIC_PORT` 并保留第三方 Host 和 Origin 拒绝边界。 [首跑 45336145840](https://github.com/mumingce-star/OpenGuard/actions/runs/45336145840)
+
+## TASK53 洁净解压复验
+
+TASK53 对 893 个解压文件执行 892 份清单核对、启动检查及外层与嵌套归档扫描。原生回环自检使用同一解压树的隔离副本，1136 项离线测试从原解压树执行。最终 ZIP 身份、1173/1173 实跑结果及门禁后 Git blob 与清单校验见包外 `output/releases/v2.3.0/TASK53_RECEIPT.md`。
+
+## TASK50 历史冻结产品树实测
+
+| 门禁 | 通过／总数 |
+| --- | ---: |
+| `CORE_P4_PYTEST` | 324/324 |
+| `TASK39_PYTEST` | 118/118 |
+| `B58_PYTHON_TESTS` | 142/142 |
+| `TASK41_PYTEST` | 12/12 |
+| `TASK45_PYTHON_TESTS` | 92/92 |
+| `CORE_AND_TASK45_NODE_TESTS` | 347/347 |
+| `B58_MJS_TESTS` | 25/25（含 pnpm 5/5） |
+| `TSC` | 1/1 |
+| `LAUNCHER_CONFIG_CHECK` | 1/1 |
+| **合计** | **1062/1062** |
+
+九组门禁退出码均为 0，失败、错误、跳过和 IP/DNS 拒绝尝试均为 0。旧版 `action-plan/2` 补充核验为 154/154，单独计数。
+
+原生隔离 `openguard.py self-test` 通过 37/37，退出码为 0，63 次 HTTP 交换均使用同一个临时回环端口，模型调用为 0，服务已退出。自检按 `openguard-material-claims/4` 契约检验补材前的 `UNKNOWN`、补材后的条件 `SUPPORT`、r1→r2 的影响集、历史 Result 的原字节以及评估包下载。v2.0.0 的 `/3` 断言已在当前产品树改为 v4 契约检查。
+
+离线 Vite 构建及成品核验为 1/1。历史 8 份 `web/` 产物共 1,258,482 字节，构建产物与当时的冻结树逐字节一致。最大 JS 为 290,212 字节，超过 500 kB 的 chunk 告警为 0。
+
+TASK50 总验收为 1100/1100，即九组门禁 1062 项、原生自检 37 项和离线 Vite 1 项。包外原始回执位于 `output/releases/v2.2-task50/TASK50_RECEIPT.md`，SHA-256 为 `cc9545e893dd57dbedbe3f444437bcbd2527becba4a8e506bd1243d64d11f458`。同目录的 `logs/gate-02-results.json` 和 `junit/gate-02/` 记录逐组结果。
+
+## TASK51 洁净解压复验
+
+TASK51 在 v2.2.0 里程碑使用 887 个跟踪文件构建确定性 ZIP，验证 886 份清单记录并完成 `openguard.py check` 和归档扫描。原生隔离自检 37 项与九组离线门禁 1062 项共通过 1099/1099。复验后重新对照包内 887 个文件的提交字节及 886 份清单记录。
+
+最终 ZIP 身份、TASK51 冷验和日志摘要见包外的 `output/releases/v2.2.0/TASK51_RECEIPT.md`。1100/1100 来自 TASK50 独立验收。
+
+## 历史验证
+
+### TASK46 统一离线门禁与 TASK48 v2.0.0 冷验
+
+| 门禁 | 通过／总数 |
+| --- | ---: |
+| `CORE_P4_PYTEST` | 278/278 |
+| `TASK39_PYTEST` | 86/86 |
+| `B58_PYTHON_TESTS` | 142/142 |
+| `TASK41_PYTEST` | 12/12 |
+| `TASK45_PYTHON_TESTS` | 76/76 |
+| `CORE_AND_TASK45_NODE_TESTS` | 319/319 |
+| `B58_MJS_TESTS` | 25/25（含 pnpm 5/5） |
+| `TSC` | 1/1 |
+| `LAUNCHER_CONFIG_CHECK` | 1/1 |
+| **合计** | **940/940** |
+
+上述 TASK46 门禁为 0 FAIL、0 ERROR、0 SKIP。构建与门禁的 IP/DNS 守卫记录均为 0。离线构建退出码为 0，8 份 Web 产物经逐字节校验，超过 500 kB 的 chunk 告警为 0。原始回执和 JUnit 位于包外目录 `output/competition/task46-unified-remediation/`。
+
+TASK48 使用 880 个跟踪文件生成 v2.0.0 包，在洁净解压树核验 879 份清单及 `openguard.py check`，九组复验为 940/940。旧版包的 `self-test` 含 `material-claims/3` 断言，TASK48 当时记录为 `NOT_RUN`。原始结果见 `output/releases/v2.0.0/TASK48_RECEIPT.md`。
+
+### TASK46 Chrome 端到端
+
+Chrome `158.0.8127.36` 与 Playwright `1.62.1` 在独立本机 `TEST_ONLY` 环境中通过 **17/17**。四个 TEST_ONLY ZIP 实际上传扫描，覆盖 MIT 主样本的依赖证据和版本冲突、正式 Assessment、P2 r1→r2、历史 r1 固定、评估包下载及 Report V2 双版本归档。Apache-2.0、ISC 和 SPDX `-or-later` 的相关界面提示亦已验证。
+
+记录 339 次页面请求，其中 225 次 API 请求，338 次 2xx，1 次登录会话读取未捕获响应码。观测到 0 次 4xx、0 次 5xx、0 次控制台错误、0 次外部 HTTP、0 次模型调用。Chrome 自身发出的 6 次后台 CONNECT 被回环代理拒绝，3 次非回环 IPv6 UDP 探测失败并发送 0 字节。12 张截图留在 TASK46 外部证据目录。
+
+### TASK47B 独立 Holdout
+
+TASK47B 在历史冻结基线 `a9081dfbf900b7a901120e611603fed5f441fbd9` 上通过 **57/57**，严重安全错误为 0。两份 npm ZIP 样本与其余单列核验共同组成 57 项。
+
+| 分区 | 结果 |
+| --- | --- |
+| 主张 | 12/12。`tinyglobby@0.2.17` 的 MIT r1 三项 `UNKNOWN`，r2 三项条件 `SUPPORT`，核对 5 个原文条款区间。`lightningcss@1.32.0` 的 MPL-2.0 两版共六项 `UNKNOWN`，均有弱 Copyleft 提示。 |
+| 依赖证据与报告 | 依赖证据 3/3。Report V2 1.0/1.1 共 4/4，核验同一扫描和正式 Assessment 绑定、原字节与不可变重读。 |
+| 双向许可反例 | 6/6。已识别的 MIT 原文与 MPL-2.0 声明冲突得到 `SPDX_TEXT_CONFLICT`。当时的解析器尚不能识别 MPL 原文，反向保守返回 `UNKNOWN`。 |
+| 安全回归 | P6 永久安全反例 10/10，补充控制 19/19。 |
+| BSD-2 独立附加项 | `Pygments@2.21.0` 的真实 BSD-2-Clause 原文 3/3，位于 `APPENDIX_TEXT_ONLY`，独立于主 Holdout 分母。 |
+
+主 Holdout 条件支持精确率和覆盖率均为 3/3，保守漏报 0。全部主张中获条件支持的比例为 3/12。进程内 ASGI 记录 87 次 HTTP 交换，0 次 4xx/5xx，IP/DNS 外联尝试和真实模型调用均为 0。原始证据在 `output/competition/task47b-v2-holdout-benchmark/`。
+
+### 历史 P6 基准
+
+TASK41 在父提交 `ab2c1256c4a2efb8714cc90b9f39eda0fc5fc224` 上记录 21 个 ASGI 场景、48 条去重主张、535 次交换（含重复测量）和 10/10 条永久安全负例。基准清单、执行器与报告进入 `1f4dc46aab5c494be71c518fe869787a24f679ba`。主张中观察到严重安全错误 0/48。开发集精确标签匹配 29/36，独立 Holdout 9/12，条件建议分别为 7/7 和 0/0（未产出 `SUPPORT`，精确率未定义）。两组共 10 条保守漏判，标注状态为 `SINGLE_ANNOTATOR_FROZEN_PENDING_SECOND_HUMAN_REVIEW`。历史离线门禁为 744/744，原证据与标签边界见 [P6 实测报告](application/benchmarks/P6_BENCHMARK_REPORT.md)。
+
+## 固定样例合规例外
+
+Owner 仅批准固定 `samples/http-server.bundle` 内的下列六个台账项，外层包及其他嵌套内容继续适用禁入扫描。Bundle SHA-256 `b4d28764503ce135702d948878d8604495fd0addf38c7a070892e93d038c714b`。两份 PEM 是上游公开单元测试夹具，均非真实私有凭据。另四份为同一 MIT 上游快照公开示例及文档图片，未发现独立排除声明。例外绑定来源、精确相对路径与文件 SHA-256。
+
+| 上游快照 | 包内精确路径 | SHA-256 | 用途 |
+|---|---|---|---|
+| `http-party/http-server@0d3b7bb5b6e8a59fd450ae2dca65870009cfcd8b` | `test/fixtures/https/agent2-cert.pem` | `86cb2e5062f9c132ba293ba1900b6499b92970126651ce78132a2f7dec5667de` | 上游公开 TLS 单元测试证书 |
+| `http-party/http-server@0d3b7bb5b6e8a59fd450ae2dca65870009cfcd8b` | `test/fixtures/https/agent2-key.pem` | `1e67ba403f19109a90f974c5a2f2e7513dfe07bca6d899374afd651952a010f8` | 上游公开 TLS 单元测试私钥 |
+| `http-party/http-server@0d3b7bb5b6e8a59fd450ae2dca65870009cfcd8b` | `public/img/turtle.png` | `acadc81bf0ca74b9731eee589496134e19f55460aa984a0ed50e990a944c5466` | 上游公开演示图片 |
+| `http-party/http-server@0d3b7bb5b6e8a59fd450ae2dca65870009cfcd8b` | `screenshots/directory.png` | `4a7b4358768f90d30eca5273cd4c21def025518535eb743164a85d178b63e0a3` | 上游公开文档截图 |
+| `http-party/http-server@0d3b7bb5b6e8a59fd450ae2dca65870009cfcd8b` | `screenshots/public.png` | `4c3aa1b068e8ada2975250cb752182032513f9d7bbbd3c6b1f852cc7cb8f196a` | 上游公开文档截图 |
+| `http-party/http-server@0d3b7bb5b6e8a59fd450ae2dca65870009cfcd8b` | `screenshots/start.png` | `f2408298ef05e3eb8d60589234576ceabf92ed6d0fab71b5badc90c804ef3ad0` | 上游公开文档截图 |
+
+## 尚未覆盖的范围
+
+- 本机 Ollama 的 `openguard-action-plan/3` 真机推理为 `NOT_RUN (LOCAL_OLLAMA_STOPPED)`。TASK50 的协议、失败隔离及纠偏门禁均使用确定性替身。
+- TASK63 冷验使用同锁 CPython 3.12 venv。跨平台、Docker 及托管 Vite 结果引用工程提交的 Run `46421896787`。本轮冷验未重跑托管 CI、Docker 或 Vite。WSL2 首次安装仍未单独验证。
+- 可选模型为 Ollama `0.33.3`、`qwen3:4b-instruct-2507-q4_K_M`，manifest digest `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`。历史 TEST_ONLY 模型证据见 `output/competition/qwen3-workbench-recovery-01/evidence/FINAL_RUNTIME_RECEIPT.json`，SHA-256 `a888ac1284d3ecb244a0abb714541b53a95953471d0fe6570b954229262e2893`。
+- `P2_V11_8_HARNESS=NOT_RUN (HISTORICAL BLOCKED)` 为独立的历史验收记录。本轮浏览器与产品 Vite 证据的提交边界见本文件的 v2.7.0 章节。

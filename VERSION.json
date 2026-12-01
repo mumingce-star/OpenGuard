@@ -1,0 +1,212 @@
+{
+  "version": "2.8.0",
+  "release_channel": "local-verified-milestone",
+  "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
+  "release_tag": null,
+  "release_url": null,
+  "runtime_scope": "TEST_ONLY",
+  "source_branch": "feat/v2.8-report-v12-sarif",
+  "source_parent_commit": "43b09a76304253179e2d056d70638ad9da55fa42",
+  "source_commit_chain": [
+    {
+      "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
+      "scope": "Historical UI1 baseline"
+    },
+    {
+      "commit": "2e97770f1bd1def2aff18399fb0aef74f25c3ec2",
+      "scope": "B58 offline observation modules"
+    },
+    {
+      "commit": "318799e634f766a1eda0ac2ef9a1e43737b9c1c9",
+      "scope": "Material claims v4, Apache-2.0, NOTICE and incremental impact"
+    },
+    {
+      "commit": "ab2c1256c4a2efb8714cc90b9f39eda0fc5fc224",
+      "scope": "Workbench experience and isolated browser acceptance"
+    },
+    {
+      "commit": "1f4dc46aab5c494be71c518fe869787a24f679ba",
+      "scope": "P6 offline benchmark and permanent safety tests"
+    },
+    {
+      "commit": "1248096dbc0c658ef205a0cec9ce4a21e5ca81c4",
+      "scope": "Historical P7 package baseline"
+    },
+    {
+      "commit": "678858311c745dbf4bd9ed19db50febbc4151839",
+      "scope": "Full-text license coverage and Copyleft safeguards"
+    },
+    {
+      "commit": "fea02045c0b8ce6385e6f07ea198acccac875d34",
+      "scope": "SPDX or-later and B58 scan pipeline integration"
+    },
+    {
+      "commit": "73c22d60db26bc11b7b4b2c2800e14a9b4a3c622",
+      "scope": "Read-only scan dependency evidence projection"
+    },
+    {
+      "commit": "08d787dc58c392ce2487c3e5bb757103a66a1992",
+      "scope": "Conflict status and evidence completeness"
+    },
+    {
+      "commit": "78180234d92b19a5b1beb59e178343aeee9ab4a9",
+      "scope": "Workbench dependency evidence"
+    },
+    {
+      "commit": "4aed00e21fd7dfbcccc8ba4a22096ba513960d3c",
+      "scope": "Report V2 legacy bytes and 1.1 schema"
+    },
+    {
+      "commit": "ec3d351cb4ead129f1a9b91c55f6039fc483bcd5",
+      "scope": "Assessment-bound 1.1 report archiving"
+    },
+    {
+      "commit": "b5d5dfb7a9ea873d8332f5b8012041760320fdf5",
+      "scope": "Bounded HTML/JSON artifacts and integrity"
+    },
+    {
+      "commit": "cb2b70bcf17294bf672fe47988782db8b686dcec",
+      "scope": "Workbench support for both Report V2 versions"
+    },
+    {
+      "commit": "a9081dfbf900b7a901120e611603fed5f441fbd9",
+      "scope": "Unified offline web build and local archive access"
+    },
+    {
+      "commit": "737fd903e07bc90d45ba97916f383edae6021565",
+      "scope": "v2.0.0 open-source milestone metadata"
+    },
+    {
+      "commit": "9d8da6fc597cc5cf352fe2e86a809c833926734e",
+      "scope": "TASK49 Python root metadata, six Copyleft families and v4 self-test"
+    },
+    {
+      "commit": "2a07d7bbe43b39cb4b8f211895f1fc5a54a77893",
+      "scope": "TASK50 evidence-bound Qwen3 action-plan/3 and B58 dependency conflicts"
+    },
+    {
+      "commit": "c82282d46f3b8af7567375f33235674ee7c8a69b",
+      "scope": "v2.2.0 open-source milestone metadata"
+    },
+    {
+      "commit": "506f01824212fde0a6dd0b73723701f04c8a0b75",
+      "scope": "TASK52 guarded Docker deployment and cross-platform CI"
+    },
+    {
+      "commit": "82446e1153941ea159489225fc6f5bdadbe1d8d7",
+      "scope": "TASK52B explicit loopback host port for the container gateway"
+    },
+    {
+      "commit": "3e5fcf85785bb03e96df03fd6b5164336c0f68c7",
+      "scope": "v2.3.0 milestone metadata"
+    },
+    {
+      "commit": "3a5c1671b11b1ce1c9efb32aa42db18c5da8763c",
+      "scope": "TASK54 Go/Rust/Java offline scanning, PURL/SBOM and Report V2 1.1"
+    },
+    {
+      "commit": "b0842bc8a37fe48f69029262e19e43df2fcd2519",
+      "scope": "TASK54B CI wiring for multi-ecosystem Python and Node tests"
+    },
+    {
+      "commit": "0a63569aaff2efb5a3563baca083f38f7dd919eb",
+      "scope": "v2.4.0 milestone metadata"
+    },
+    {
+      "commit": "180f8f55288d005927d6a8976149c25ec707a9d5",
+      "scope": "TASK56 offline headless scan CLI (openguard.py scan) and CI smoke"
+    },
+    {
+      "commit": "ca5d274b1c1f58a374811355301e3f5cfa0621f8",
+      "scope": "TASK56B read-only runtime/venv direct execution and single-execve dispatch"
+    },
+    {
+      "commit": "edb64c2788ea51cb4504e8ebbae7155cf79308ea",
+      "scope": "TASK56C hosted Python group-writable permission handling for same-inode venv links"
+    },
+    {
+      "commit": "f79d42fa81a54ee31e2a8b65f2e8cc6c65801093",
+      "scope": "TASK56D hosted Python world-writable same-inode support and macOS Python.framework argv[0] test parity"
+    },
+    {
+      "commit": "2ed385cf63d89e5508fab877b738e5ffd037e596",
+      "scope": "v2.5.0 milestone metadata"
+    },
+    {
+      "commit": "9238d198915dda6bb4c5a86d635a61abc6f17759",
+      "scope": "TASK58 project-level license compatibility matrix engine, CLI v2, API, and workbench panel"
+    },
+    {
+      "commit": "553055c4b529545453c699be8b262c25088da626",
+      "scope": "v2.6.0 milestone metadata"
+    },
+    {
+      "commit": "b304f4338422a5472b281f6a09c1e5b8895ff642",
+      "scope": "TASK60A v2.6.1 audit remediation for six compatibility findings"
+    },
+    {
+      "commit": "af98fb83eb3a67c3885b34adb739b1b9475ba71e",
+      "scope": "v2.6.1 milestone metadata"
+    },
+    {
+      "commit": "541b122078e0ed174793ba2758b5890b32db7f86",
+      "scope": "TASK61 account-local organization policies, auditable waivers, CLI v3 and workbench"
+    },
+    {
+      "commit": "acb1d6c8818a272fb064adfaa2ad4d44dbc0eaba",
+      "scope": "TASK61B target precedence, internal AND conflicts, macOS temporary paths and multiline input"
+    },
+    {
+      "commit": "0ee11d415e1a2cdf70db255756298ee830fac3ad",
+      "scope": "TASK61C single-line human-readable waiver audit and target-independent internal AND governance"
+    },
+    {
+      "commit": "a610260b6f9b2f08cffe831cc5332b803da14cf0",
+      "scope": "Immutable Report V2 1.2 governance observations, offline SARIF 2.1.0 and CI smoke coverage"
+    },
+    {
+      "commit": "43b09a76304253179e2d056d70638ad9da55fa42",
+      "scope": "Readable governance summary in both theme styles, permanent contrast checks and rebuilt web assets"
+    }
+  ],
+  "code_tree_sha1": {
+    "application": "31299c073b3162b1ac1734fe6972caa2fd852313",
+    "application/backend": "c69a701aac58928d8603be0d901ca553221eedd1",
+    "application/frontend": "a52d1c2bb486b8a39162cd34dfe65da33535182e",
+    "web": "8d50d650a2f0b46b6334b303f60e1c7a43a352ae",
+    "deployment": "168af02e9f90acda8f004f61df8c6e0f99e0cd8d",
+    "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
+  },
+  "model": {
+    "optional": true,
+    "runtime": "Ollama",
+    "runtime_version": "0.33.3",
+    "name": "qwen3:4b-instruct-2507-q4_K_M",
+    "manifest_sha256": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+    "weights_included": false,
+    "model_calls_during_task66": 0
+  },
+  "lockfile_sha256": {
+    "deployment/requirements.lock": "15aa7739d2d387e9763975a87e6e20e7b224a242be0a0aeff257c081f8e23ab0",
+    "application/frontend/pnpm-lock.yaml": "357bf1d00f49ffcddcfb13fadf232f79bd864341d210fd8ea324106ee679185f"
+  },
+  "source_manifest": "FILE_HASHES.json",
+  "validation_reference": "VALIDATION.md",
+  "zip_and_freeze_commit_binding": "The external TASK66 receipt at output/releases/v2.8.0/TASK66_RECEIPT.md binds the local freeze commit, tracked file manifest and deterministic ZIP bytes.",
+  "official_ci": {
+    "provider": "GitHub Actions",
+    "workflow": "OpenGuard CI",
+    "run_id": 46600313333,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/46600313333",
+    "head_sha": "43b09a76304253179e2d056d70638ad9da55fa42",
+    "conclusion": "SUCCESS",
+    "jobs_passed": 4,
+    "jobs_total": 4,
+    "jobs": {
+      "cross-platform-python-and-selftest (ubuntu-latest)": 142479600715,
+      "docker-build-and-smoke": 142479601055,
+      "cross-platform-python-and-selftest (macos-latest)": 142479601082,
+      "frontend-node-and-build": 142479601288
+    }
+  }
+}

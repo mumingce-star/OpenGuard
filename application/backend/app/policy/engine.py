@@ -1,0 +1,214 @@
+"""Read-only organizational decisions layered over one compatibility snapshot."""
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import datetime, timezone
+from typing import NamedTuple
+
+from app.licenses.compatibility import (
+    _evaluate_internal_and_contradiction, canonicalize_compatibility_expression,
+    evaluate_scan_compatibility, evaluate_target_expression,
+)
+from app.licenses.spdx import parse_license_expression
+from app.policy.models import (
+    OrganizationPolicyDocument, PolicyEvaluationSummary, WaiverExportBundle,
+    canonical_digest, format_utc_iso, parse_utc_iso,
+)
+
+_BASE = {"COMPATIBLE": "PASS", "CONDITIONAL": "PASS", "UNKNOWN": "UNKNOWN",
+         "REVIEW_REQUIRED": "REVIEW_REQUIRED", "INCOMPATIBLE": "BLOCKED"}
+_ACTION = {"allow": "PASS", "review_required": "REVIEW_REQUIRED", "deny": "BLOCKED"}
+_RANK = {"PASS": 0, "WAIVED": 1, "UNKNOWN": 2, "REVIEW_REQUIRED": 3, "BLOCKED": 4}
+_USAGE = ("commercial", "distributed", "modified", "network_service")
+
+
+class _Choice(NamedTuple):
+    decision: str
+    source: str
+    rule_id: str
+    rationale: str
+
+
+def _rank(choice: _Choice):
+    # Stable tie-breaking makes both declaration order and policy row order irrelevant.
+    return _RANK[choice.decision], choice.source, choice.rule_id
+
+
+def _matches_usage(condition, usage):
+    return all(value is None or usage[key] == value for key, value in condition.model_dump().items())
+
+
+def _indexes(policy, usage):
+    rules, overrides = defaultdict(list), defaultdict(list)
+    if policy:
+        for rule in policy.rules:
+            if _matches_usage(rule.when_usage, usage):
+                choice = _Choice(_ACTION[rule.action], "license_rule", rule.rule_id, rule.rationale)
+                for license_id in rule.licenses:
+                    rules[license_id].append(choice)
+        for override in policy.package_overrides:
+            if _matches_usage(override.when_usage, usage):
+                key = (override.ecosystem, override.name, override.version)
+                overrides[key].append(_Choice(_ACTION[override.action], "package_override",
+                                              override.override_id, override.rationale))
+    return ({key: max(rows, key=_rank) for key, rows in rules.items()},
+            {key: max(rows, key=_rank) for key, rows in overrides.items()})
+
+
+def _baseline(verdict):
+    return _Choice(_BASE[verdict["status"]], "baseline", verdict["rule_id"], verdict["rationale"])
+
+
+def scan_compatibility_baselines(run, *, usage, normalized_target, root_license_checks, policy):
+    """Return the original scan verdicts and the baseline used by organization rules."""
+    original = evaluate_scan_compatibility(
+        run, usage=usage, target_license=normalized_target, root_license_checks=root_license_checks,
+    )
+    target = original["target"]
+    if (normalized_target is None and target["license"] is None and target["source"] != "root_conflict"
+            and policy is not None and policy.default_target_license is not None):
+        fallback = evaluate_scan_compatibility(
+            run, usage=usage, target_license=policy.default_target_license, root_license_checks=root_license_checks,
+        )
+        return original, fallback
+    return original, original
+
+
+def _component_choice(item, target, usage, rules, overrides):
+    base = _baseline(item)
+    expression = item["declared_license"]
+    parsed = parse_license_expression(expression) if expression else None
+    supported = bool(parsed and parsed.supported and len(set(parsed.operators)) <= 1)
+    override = overrides.get((item["ecosystem"], item["name"], item["version"]))
+    if override and (supported or override.decision != "PASS"):
+        return override
+    if not supported or not any(term in rules for term in parsed.normalized_ids):
+        return base
+    terms = []
+    partial = False
+    for term in parsed.normalized_ids:
+        if term in rules:
+            terms.append(rules[term])
+        else:
+            partial = True
+            terms.append(_baseline(evaluate_target_expression(target, term, usage)))
+    if "OR" in parsed.operators:
+        return min(terms, key=_rank)
+    if "AND" in parsed.operators:
+        internal = _evaluate_internal_and_contradiction(parsed.normalized_ids, usage)
+        if internal is not None:
+            terms.append(_baseline(internal))
+    if partial or base.rule_id == "COMPAT-SELF-INCOMPATIBLE-AND":
+        terms.append(base)
+    return max(terms, key=_rank)
+
+
+def _hard_blocks(root_license_checks, diagnostics, skipped_entries):
+    blocks = []
+    for check in root_license_checks:
+        if check.get("spdx_text_conflict"):
+            blocks.append({"code": "SPDX_TEXT_CONFLICT", "resource_id": check.get("root_package_id"),
+                           "file_path": check.get("file_path"), "license_id": check.get("declared_license"),
+                           "rationale": "根声明与许可证正文冲突，请核对原始材料。"})
+    codes = set()
+    for diagnostic in diagnostics:
+        if hasattr(diagnostic, "model_dump"):
+            diagnostic = diagnostic.model_dump(mode="json")
+        code = diagnostic.get("code", "")
+        if diagnostic.get("stage") == "ingestion" and (
+            code.startswith("archive_") or code in {"zip_ingestion_failed", "invalid_zip", "git_entry_unsafe",
+                                                   "directory_entries_skipped", "input_digest_mismatch",
+                                                   "git_scan_coverage_partial"}
+        ):
+            codes.add(code)
+    if skipped_entries:
+        codes.add("directory_entries_skipped")
+    for code in sorted(codes):
+        blocks.append({"code": "UNSAFE_ARCHIVE_OR_PARTIAL_ERROR",
+                       "rationale": f"输入完整性或归档安全检查未通过（{code}）。"})
+    return blocks
+
+
+def _waiver_key(ecosystem, name, version, declared_license, rule_id, usage):
+    return (ecosystem, name, version, declared_license, rule_id, *(usage[field] for field in _USAGE))
+
+
+def _active_waivers(waivers, instant):
+    index, ignored = defaultdict(list), []
+    for entry in waivers.waivers if waivers else ():
+        if instant >= parse_utc_iso(entry.expires_at):
+            ignored.append({"waiver_id": entry.waiver_id, "reason_code": "expired", "detail": "豁免已到期。"})
+        elif instant < parse_utc_iso(entry.approved_at):
+            ignored.append({"waiver_id": entry.waiver_id, "reason_code": "status_not_approved",
+                            "detail": "评估时点早于批准时点。"})
+        else:
+            index[_waiver_key(**entry.scope.model_dump(mode="json"))].append(entry)
+    return index, ignored
+
+
+def evaluate_policy(compatibility: dict, *, policy: OrganizationPolicyDocument | None = None,
+                    waivers: WaiverExportBundle | None = None, root_license_checks=(),
+                    diagnostics=(), skipped_entries: int = 0, policy_version_id: str | None = None,
+                    now: datetime | None = None) -> dict:
+    """Keep all original verdicts intact, then apply exact, unexpired approvals."""
+    usage = compatibility["usage"]
+    active_time = (now or datetime.now(timezone.utc)) if waivers is not None else None
+    if active_time is not None and active_time.utcoffset() is None:
+        raise ValueError("policy_clock_requires_timezone")
+    rules, overrides = _indexes(policy, usage)
+    blocks = _hard_blocks(root_license_checks, diagnostics, skipped_entries)
+    active, ignored = _active_waivers(waivers, active_time)
+    used = set()
+    components, pairs = [], []
+    counts = dict.fromkeys(_RANK, 0)
+    counts["BLOCKED"] = len(blocks)
+    for item in compatibility["target_assessments"]:
+        choice = _component_choice(item, compatibility["target"]["license"], usage, rules, overrides)
+        decision, approval = choice.decision, None
+        expression = item["declared_license"]
+        if expression and decision in {"BLOCKED", "REVIEW_REQUIRED"}:
+            key = _waiver_key(item["ecosystem"], item["name"], item["version"],
+                              canonicalize_compatibility_expression(expression), choice.rule_id, usage)
+            matches = active.get(key)
+            if matches:
+                # More than one independent approval can cover the same exact finding.
+                selected = min(matches, key=lambda entry: entry.waiver_id)
+                used.update(entry.waiver_id for entry in matches)
+                decision = "WAIVED"
+                approval = selected.model_dump(include={"waiver_id", "requester", "approver", "reason", "expires_at"})
+        counts[decision] += 1
+        components.append({**{k: item[k] for k in ("resource_id", "name", "version", "ecosystem",
+                                                  "declared_license", "evidence_ids")},
+                           "baseline_status": item["status"], "baseline_rule_id": item["rule_id"],
+                           "baseline_rationale": item["rationale"], "pre_waiver_decision": choice.decision,
+                           "decision": decision, "policy_source": choice.source, "policy_rule_id": choice.rule_id,
+                           "policy_rationale": choice.rationale, "waived": approval is not None, "waiver": approval})
+
+    for pair in compatibility["pairwise_conflicts"]:
+        decision = _BASE[pair["status"]]
+        counts[decision] += 1
+        pairs.append({k: v for k, v in pair.items() if k != "status"} |
+                     {"baseline_status": pair["status"], "decision": decision})
+    for matches in active.values():
+        for entry in matches:
+            if entry.waiver_id not in used:
+                ignored.append({"waiver_id": entry.waiver_id, "reason_code": "scope_mismatch",
+                                "detail": "当前待处理发现与该豁免的绑定条件不一致。"})
+    overall = max((d for d in counts if counts[d]), key=_RANK.get,
+                  default=_BASE[compatibility["summary"]["overall_status"]])
+    modes = {(False, False): "none", (True, False): "policy_only",
+             (False, True): "waivers_only", (True, True): "policy_and_waivers"}
+    return PolicyEvaluationSummary(
+        mode=modes[(policy is not None, waivers is not None)],
+        evaluated_at=format_utc_iso(active_time) if active_time is not None else None,
+        usage=usage, overall_decision=overall, counts=counts, component_decisions=components,
+        pairwise_decisions=pairs, non_waivable_blocks=blocks,
+        ignored_waivers=sorted(ignored, key=lambda row: row["waiver_id"]),
+        policy_ref={"version_id": policy_version_id, "policy_id": policy.policy_id, "name": policy.name,
+                    "version": policy.version, "policy_sha256": canonical_digest(policy.model_dump(mode="json"))}
+                    if policy is not None else None,
+        waivers_ref={"waiver_count": len(waivers.waivers), "active_count": sum(map(len, active.values())),
+                     "bundle_sha256": waivers.bundle_sha256} if waivers is not None else None,
+        limitations=["用途和许可证来自本次扫描。组织策略及人工豁免仅影响本次治理结果。",
+                     "导出摘要可校验文件完整性；离线使用者需要核实批准清单的来源。"],
+    ).model_dump(mode="json")

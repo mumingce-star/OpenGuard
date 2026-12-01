@@ -1,96 +1,119 @@
-# OpenGuard 开源合规助手
+# OpenGuard v2.8.0
 
-参赛方向：AI 开发工具与开源协作
+OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作台。它从项目输入中发现资源和依赖，关联许可证、声明用途和原文证据，并将研判及报告固定为可复核的版本。
 
-目标：对公开代码仓库或本地项目进行代码依赖、开源模型、数据集和第三方服务的统一盘点，生成带证据的许可证风险提示、整改建议和《开源及第三方资源使用清单》。
+本包提供本机 `TEST_ONLY` 运行环境。版本和产品树见 [VERSION.json](VERSION.json)，文件校验见 [FILE_HASHES.json](FILE_HASHES.json)，实测范围见 [VALIDATION.md](VALIDATION.md)。这是本地里程碑，远程发布状态以 `VERSION.json` 为准。
 
-> 产品定位是“合规信息整理与风险提示工具”，不提供法律意见，不替代许可证原文核验或专业法律审查。
+## 核心能力
 
-## 竞赛交付定义
+- **保存治理结论。** 在工作台的「报告归档与导出」选择 Report V2 1.2，可在同一份 HTML 或 JSON 里复核正式 Assessment、依赖证据、许可证兼容矩阵及归档当时的组织决策。系统从该账户的策略库读取激活或指定的策略版本，记录生效和被忽略的豁免，并核对该次 ZIP 的暂存根许可证明。以后撤回豁免、策略换版或豁免到期，按快照 ID 下载的附件仍保持创建时的字节。首次扫描零候选 ZIP 缺少暂存证明时，新建 1.2 返回 HTTP 503，可改选 1.0 或 1.1。已有 1.0、1.1 保持原字节读取。
+- **在 CI 中查看扫描发现。** 使用 `openguard.py scan --format sarif` 导出 SARIF 2.1.0。适用的组织豁免标记为 `external/accepted`，底层许可证不兼容仍保留独立告警。洁净项目的 `results` 为空，来源文件、可用的 SHA-256 和根包身份分别见 `artifacts` 和 `invocations[0].properties.root_packages`。路径使用经校验的相对位置，输出过滤宿主绝对路径和敏感文本，省略易变运行时间；豁免业务到期时间随审批记录保留。
 
-在 2026-10-15 20:00 前形成：
+- **组织策略编排与可审计豁免治理。** 在风险中心创建或切换 `openguard-policy/1` 策略版本，查看每个依赖的原始许可证判断、命中的组织规则和 Evidence ID。`openguard-policy-evaluation/1` 单独记录组织的治理结论。策略可按许可证与用途配置，也可精确覆盖某一生态、包名和版本。
+- **限时豁免。** 工作台从选中的发现回填六项条件：生态、包名、精确版本、规范化声明许可证、规则 ID 和四项用途的快照。可申请、批准、拒绝或撤回豁免，最长有效期为 365 天。各账户的私有 `policy.db` 追加保存策略版本、激活和审批事件。根包声明与许可证正文冲突、不安全归档均不可豁免。
+- **离线复用审批结果。** 导出 `openguard-waivers/1` 后，CLI 核对记录和整份文件的 SHA-256，再按适用范围与到期时间匹配。导出文件记录导出时的批准状态。工作台撤回后须重新导出并分发给离线使用者。摘要用于校验完整性，接收方仍需核实清单来源。
 
-- 可本地部署的完整 Web 应用；
-- Python 与 JavaScript/TypeScript 项目扫描能力；
-- 代码依赖、模型、数据集、第三方 API 四类资源图谱；
-- 15 种常见许可证的结构化义务与风险规则；
-- 确定性扫描、规则判断和 AI 辅助解释的证据链；
-- HTML、JSON 和参赛资源清单报告；
-- OpenGuard-Bench 评测集及评测脚本；
-- 公开代码、规则、测试、文档和部署说明；
-- 技术报告、3-5 分钟演示视频和佐证材料。
+- **项目级许可证兼容矩阵引擎（`openguard-license-compatibility/1`）。** 支持 22 种 SPDX 规范标识与 `PROPRIETARY`（支持最长 1000 字符的规范复合表达式），基于确定的规则表给出五态结论（`COMPATIBLE`、`CONDITIONAL`、`REVIEW_REQUIRED`、`INCOMPATIBLE`、`UNKNOWN`）与用途感知规则（`commercial`、`distributed`、`modified`、`network_service`）。采用保守目标解析（`explicit` > 唯一清晰的 `root_package` > 冲突/歧义/未声明保留 `UNKNOWN`）；v2.6.1 加固 Web API 与 CLI 共用根目录许可文件（`LICENSE`/`LICENSE.txt`/`LICENSE.md`/`COPYING`/`COPYING.txt`）只读冲突校验、无目标许可证时对目标无关违规（如商业用途下的 `CC-BY-NC-4.0` 与单组件 `AND` 内部矛盾）输出 `INCOMPATIBLE`、成对 `SPDX AND/OR` 表达式对称规约，以及工作台 `LicenseCompatibilityPanel` 切换试算目标或请求失败时即时清空旧结果。提供只读端点 `GET /api/v1/scans/{scan_id}/license-compatibility`（支持 `?target_license=` 覆盖试算）。
+- **无头离线扫描 CLI（`openguard.py scan`）。** 复用生产五生态 ZIP 流水线、B58 依赖证据和 SBOM 解析。根目录的 `LICENSE`、`LICENSE.txt`、`LICENSE.md`、`COPYING` 与 `COPYING.txt` 复用 `material-claims/4` 原文解析器和同族 Copyleft 冲突规则，保守报告 `UNKNOWN`，产生 0 条 `SUPPORT`。支持本地项目目录与 ZIP。目录遍历自动排除 `.git`、`node_modules`、`__pycache__`、`.venv`、`venv`、`target`、`dist`、`build` 和 `.pytest_cache`，遇到符号链接或其他非普通条目时跳过并标记 `partial`。ZIP 走生产归档安全检查。
+- **报告与 CI 门禁。** 无头扫描默认输出 Text。指定 `--format json`、`--format markdown` 或 `--format sarif` 可切换格式，JSON 使用 `openguard-cli-scan/3`，同时给出 `license_compatibility`、`policy_evaluation` 和各自的计数，报告不含宿主机绝对路径。`--output <file>` 独占新建，拒绝覆盖现有文件。支持 `--target-license <SPDX|PROPRIETARY>` 指定目标许可证、`--usage commercial,distributed,modified,network_service` 记录用途、`--fail-on conflict,copyleft,partial,incompatible,policy` 选择门禁。`--fail-on policy` 在整体治理结论为 `BLOCKED` 时触发。退出码 `0` 表示通过选定门禁，`1` 表示命中选定门禁，`2` 表示参数、输入或运行环境错误。
 
-## 总体数据流
+- **五生态离线扫描。** 支持 npm、Python、Go、Rust 和 Java。Go 读取 `go.mod` 与 `go.sum`，Rust 读取 `Cargo.toml` 与 `Cargo.lock` v3/v4，Java 读取 `pom.xml` 与 `gradle.lockfile`。CycloneDX 1.5（JSON/XML）及 SPDX 2.3（JSON/tag-value）按组件声明的身份与版本核对 PURL。动态版本、无法解析的依赖与不能唯一确定的冲突保留为待核查证据。
+- **npm 与 Python 根包。** ZIP 扫描读取根目录的 `package.json` 或 `pyproject.toml`。Python 优先采用 PEP 621 的 `[project]`，仅在该表缺失时读取 Poetry 的 `[tool.poetry]`。根包版本缺失、声明为动态或无效时跳过 Python 根包，独立保留已有依赖观察。根包进入同一扫描、正式 Assessment 和 v4 研判。
+- **Cargo 与 Maven 根包。** 根目录的 `Cargo.toml` 与 `pom.xml` 可绑定明确的根包坐标、版本和单项 SPDX 声明。两个生态的根包均进入 `material-claims/4` 原文定位，也可验证 Copyleft `SPDX_TEXT_CONFLICT`。缺少发行来源绑定时保持 `UNKNOWN`，对应验收产生 0 条 `SUPPORT`。Go 保留依赖证据，`go.mod` 缺少根包版本时不生成推测版本。
+- **依赖与版本证据。** B58 离线观察受支持的清单、锁文件及 SBOM。`GET /api/v1/scans/{scan_id}/dependency-evidence` 和工作台展示依赖来源、文件路径、SHA-256、证据 ID 及版本冲突双方。声明、推断和待补证的版本分别呈现。
+- **许可材料与条款定位。** `material-claims/4` 识别受支持的 MIT、Apache-2.0、ISC、BSD-2-Clause 和 BSD-3-Clause 完整文本，保留条款的原始字节区间、行号与摘要。条件 `SUPPORT` 需要明确用途、精确对象版本和完整的发行来源与材料绑定。Python 根包可以绑定并解析 MIT 原文，未建立受支持的发行来源绑定时保持 `UNKNOWN`。Apache-2.0 精确匹配 NOTICE 后仍保留 §4(d) 人工核对，结果为 `UNKNOWN`。
+- **Copyleft 全文与冲突。** 支持 MPL-2.0、GPL-2.0、GPL-3.0、LGPL-2.1、LGPL-3.0 和 AGPL-3.0 的已收录标准全文。识别到的原文与单项 SPDX 声明不一致时，关联原文及声明证据并给出 `SPDX_TEXT_CONFLICT`。同一 Copyleft 族的 `-only` 与 `-or-later` 声明不会因识别到该族标准全文而触发冲突。Copyleft 保留源代码披露或文件范围人工复核，规则不产生 `SUPPORT`。
+- **增量研判与固定归档。** 补材或回答后生成影响集与新版 Result，历史 Result 可按原 ID 只读复核。Report V2 的三个版次均绑定正式 Assessment 并提供不可变 HTML/JSON。1.1 包含依赖证据，1.2 另含兼容与策略治理审计。评估包保留相关版本与摘要。
 
-```text
-仓库 URL / ZIP / 本地目录
-          |
-          v
-安全获取与文件清单
-          |
-          +--> ScanCode：文件许可证、版权、包信息
-          +--> Syft：软件依赖与 SBOM
-          +--> 自研解析器：模型、数据集、API、素材引用
-          |
-          v
-统一资源模型 + 来源证据
-          |
-          +--> SPDX/OSI 标准化
-          +--> 自研许可证义务规则引擎
-          +--> AI 条款抽取与整改说明（必须引用证据）
-          |
-          v
-风险图谱 / 修复建议 / 第三方资源清单 / 报告
-          |
-          v
-OpenGuard-Bench 自动评测
+## 快速启动
+
+### 原生 macOS / Linux
+
+将 ZIP 解压到新的用户可写目录，进入 `OpenGuard/`。需要 CPython 3.12（含 venv/pip）、Git 和现代浏览器。启动器面向 macOS 和 Linux，Windows 使用 WSL2 的 Linux 用户目录。跨平台实测范围见 [VALIDATION.md](VALIDATION.md)。
+
+```sh
+python3.12 verify_package.py
+python3.12 openguard.py setup
+python3.12 openguard.py check
+python3.12 openguard.py self-test
+python3.12 openguard.py start
 ```
 
-## 项目目录
+`verify_package.py` 核对清单中 932 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
 
-```text
-OpenGuard/
-├── README.md
-├── backend/                 # API、扫描编排、规则引擎、AI、报告
-├── frontend/                # 扫描任务、资源图谱、风险和报告界面
-├── rules/                   # 许可证义务与风险规则
-├── benchmarks/              # 合成样例、人工标注真值和评测脚本
-├── docs/                    # 竞赛、架构、资源、模型与计划文档
-├── tests/                   # 单元、集成、端到端及安全测试
-├── deploy/                  # Docker Compose 与本地部署
-└── third_party/             # 第三方资源台账，不存放无权再分发内容
+`self-test` 启动临时回环服务，使用隔离的 `TEST_ONLY` 账户与数据验证 `material-claims/4`、补材引起的 r1→r2 变化、历史 Result 的原字节和评估包下载。TASK54 产品基线的 37 项自检已实测通过。自检证据保存在该包的 `runtime/self-tests/`，服务在命令退出前停止。
+
+也可使用 `sh ./start.sh`，或在 macOS 运行 `./启动OpenGuard.command`。打开终端显示的 `READY http://127.0.0.1:端口/`，在本包中注册本机账号。用 `--port` 指定空闲端口，按 Ctrl+C 停止服务。预构建页面位于 `web/`，普通运行无需 Node 或 Vite。账号、扫描和报告写入当前包私有的 `runtime/`。
+
+### Docker Compose
+
+在解压后的 `OpenGuard/` 目录运行 `docker compose up --build`，通过 `http://127.0.0.1:8000/` 访问。Compose 仅在宿主机回环地址发布端口。容器以专用非 root 用户运行，账号、扫描和报告保存在 `openguard_runtime` 命名卷，Python 依赖位于镜像内的 `/opt/openguard-venv`。`docker compose stop` 停止服务并保留数据卷。首次构建需要镜像仓库、系统软件源和 Python 包索引。
+
+例如，运行 `OPENGUARD_HOST_PORT=18000 docker compose up --build` 后，通过 `http://127.0.0.1:18000/` 访问。Compose 会将同一端口传给容器内的 `OPENGUARD_PUBLIC_PORT`。网关同时接受内部端口和显式声明的映射端口上的 `127.0.0.1` 与 `localhost`。
+
+需要在容器内使用宿主机 Ollama 时，启用 `OPENGUARD_CONTAINER_MODE=1` 与 `OPENGUARD_OLLAMA_DOCKER_HOST=1` 两个开关，再显式选择固定主机端点。Compose 在容器内设置第一个开关。宿主机的 Ollama 必须能够从 Docker 主机网关访问。
+
+```sh
+OPENGUARD_OLLAMA_DOCKER_HOST=1 \
+OPENGUARD_MODEL_ORIGIN=http://host.docker.internal:11434 \
+docker compose up --build
 ```
 
-## 协作开发
+使用容器模式与上述明示端点时，Assistant 和 P2 AI 仍由用户发起。直接在宿主机运行 `start.sh` 时，服务监听和模型连接分别限定为 `127.0.0.1` 和 `http://127.0.0.1:11434`。
 
-- 所有 Codex 模型开始和结束任务时必须遵守 [AGENTS.md](AGENTS.md)，并读写 [共享工作日志](docs/coordination/AGENT_WORKLOG.md)；
-- 贡献流程与 Pull Request 要求见 [CONTRIBUTING.md](CONTRIBUTING.md)；
-- 安全问题处理见 [SECURITY.md](SECURITY.md)；
-- 三人 GitHub 权限、分支保护和开放边界见 [docs/06-github-collaboration.md](docs/06-github-collaboration.md)；
-- 第三方资源在首次引入时登记，不在提交前集中补录；
-- `main` 保持可运行，功能开发通过短分支和 Pull Request 合并。
+### 无头扫描 CLI（本机与 Docker）
 
-## 评委验收门槛
+使用满足锁文件的 CPython 3.12 环境运行。当前解释器缺少锁定依赖时，CLI 可只读复用已安装且通过校验的包内 `runtime/venv`，在同一 PID 内至多调用一次 `execve`，并使用 `-B` 禁止写入字节码。扫描阶段禁止网络和子进程，模型调用为 0，且不创建或写入包内 `runtime/`。
 
-作品进入材料制作阶段前必须满足：
+```sh
+python3.12 -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json
+python3.12 -B openguard.py scan samples/is-number-7.0.0-derived.zip --format sarif --output findings.sarif
+python3.12 -B openguard.py scan ./my-project --format markdown \
+  --target-license Apache-2.0 \
+  --usage commercial,distributed,modified,network_service \
+  --fail-on conflict,copyleft,partial,incompatible
+```
 
-1. 从输入仓库到报告导出可以一次跑通；
-2. 每条风险都能回溯到文件、字段或官方许可证文本；
-3. AI 失败时，确定性扫描和规则结果仍然可用；
-4. 对基准集输出准确率、召回率、人工修正率和耗时；
-5. 开放仓库具有 LICENSE、NOTICE、第三方资源清单、测试和部署说明；
-6. 演示材料不出现学校名称、学校 LOGO 或指导教师信息；
-7. 仓库和报告中不包含账号密码、API 密钥或无权再分发资源。
+创建治理归档时，打开已完成扫描的正式评估，在「报告归档与导出」选择 1.2，核对策略、用途与目标许可证后保存。可用相同报告链接重新查看并下载 HTML、JSON。
 
-## 设计原则
+若要在命令行应用组织策略，用 `--policy` 指定策略 JSON，用 `--waivers` 指定从工作台导出的豁免原件。例如：
 
-- 先证据，后结论；
-- 规则引擎负责确定性义务，AI 负责抽取、解释和建议；
-- 不执行被扫描项目的代码，不安装其依赖；
-- 对未知、自定义或冲突授权输出“不确定”，禁止猜测；
-- 所有第三方组件在引入当天登记版本、来源和许可证；
-- 每个功能必须有测试或可复现案例。
+```sh
+python3.12 -B openguard.py scan ./my-project --usage commercial,distributed \
+  --policy ./policy.json --waivers ./waivers.json --fail-on policy --format json
+```
 
-## License
+JSON、Text、Markdown 使用同一份治理判定。JSON 保留豁免理由中的原始换行及绑定摘要；Markdown 表格和 Text 审计行会把每个 CR、LF 各显示为一个空格。使用者可同时查看原始许可证规则、实际命中的治理规则和证据 ID。
 
-OpenGuard 的团队自主代码和文档采用 [Apache License 2.0](LICENSE) 开放。第三方软件、模型、数据、素材和服务仍分别受其自身许可证、授权条款或服务条款约束；本仓库的许可证不会改变第三方内容原有权利归属。
+镜像已构建时，可在无网络容器中扫描内置 ZIP。将 `openguard:local` 替换为本地镜像名。
+
+```sh
+docker run --rm --network none --security-opt no-new-privileges openguard:local \
+  /opt/openguard-venv/bin/python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json
+```
+
+### 从扫描到报告
+
+1. 上传待审查项目的 ZIP。可用 `samples/is-number-7.0.0-derived.zip` 熟悉流程，并声明商业使用、分发或修改等实际用途。
+2. 核对资源、依赖证据和 v4 概览。为样例补充 `samples/is-number-LICENSE.txt`，关联准确对象、版本和来源，再查看 r1 至 r2 的影响集。
+3. 保存正式 Assessment 和报告快照，再下载 HTML 或 JSON。交接材料和版本依据时，可导出当前 Result 的完整评估包。
+
+`samples/http-server.bundle` 是固定本地 Git 样例。启动器核对其摘要，并使用该固定离线来源。样例和第三方归属见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。
+
+## 可选本地模型
+
+扫描、材料提交、版本复核和报告导出均可独立运行。已自行配置 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M` 时，可用 `python3.12 openguard.py model-check` 核对本机模型身份。包内未附模型权重或模型服务。
+
+用户可以明确选择同一扫描的一项 npm 或 PyPI 资源，发起 `openguard-action-plan/3` 研判。程序从该资源的 `material-claims/4`、已选绑定材料和 B58 版本证据生成候选目录。模型只能选择目录中的引文及行动码，中文核验行动由程序按固定模板渲染。结果单独保存，模型失败、超时或越权时，正式规则结论保持原样。未选择资源的旧请求沿用 `action-plan/2` 路径。
+
+应用默认关闭 `OPENGUARD_P2_AI_V4_PLAN`，包内本地 `TEST_ONLY` 启动器显式提供该能力。关闭时新协议请求会被拒绝。发布门禁使用确定性替身验证该协议，本轮本机 Ollama 实时推理未运行。
+
+## 使用边界与路线图
+
+依赖发现、材料完整性、文本支持、条款适用和实际履约分别呈现。`UNKNOWN` 表示当前证据或规则不足，带条件的 `SUPPORT` 仍需按实际分发范围核对。历史归档用于复核当时证据，更新用途或材料后应审查新版结果。
+
+- **v2.7.0** 已交付账户内的组织策略编排与可审计豁免审批流。
+- **v2.8.0** 已实现 Report V2 1.2 不可变治理归档与离线 SARIF 2.1.0 导出。
+- **v2.9.0 规划**为 OpenGuard-Bench v2 大规模评测及本地模型实测消融。**v3.0.0 规划**为开源社区协作与项目治理。
+
+OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。第三方组件按各自许可归属，见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。
