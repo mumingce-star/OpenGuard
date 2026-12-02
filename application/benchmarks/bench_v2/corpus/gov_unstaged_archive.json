@@ -1,0 +1,21 @@
+{
+  "case_id": "gov_unstaged_archive",
+  "group": "governance",
+  "ecosystem": "npm",
+  "workflow": "scan",
+  "files": {
+    "package.json": "{\"name\":\"cinder-knot\",\"version\":\"1.0.0\",\"license\":\"ISC\"}\n"
+  },
+  "subject": {
+    "name": "cinder-knot",
+    "ecosystem": "npm",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true
+}

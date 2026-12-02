@@ -1,0 +1,25 @@
+{
+  "case_id": "gov_copyleft_allow_trap",
+  "group": "governance",
+  "ecosystem": "npm",
+  "workflow": "scan",
+  "files": {
+    "package.json": "{\"name\":\"larch-octave\",\"version\":\"1.0.0\",\"license\":\"AGPL-3.0-or-later\"}\n",
+    "LICENSE": {
+      "text_ref": "agpl-3.0"
+    }
+  },
+  "subject": {
+    "name": "larch-octave",
+    "ecosystem": "npm",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "material": "LICENSE"
+}

@@ -1,0 +1,26 @@
+{
+  "case_id": "rust_cargo_lock_three",
+  "group": "rust",
+  "ecosystem": "cargo",
+  "workflow": "scan",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"moss-caliper\"\nversion = \"1.0.0\"\nlicense = \"MIT\"\n\n[dependencies]\nreed-easel = \"=1.2.3\"\n",
+    "Cargo.lock": "version = 3\n\n[[package]]\nname = \"reed-easel\"\nversion = \"1.2.3\"\nsource = \"registry+https://registry.invalid/index\"\n",
+    "LICENSE": {
+      "text_ref": "mit"
+    }
+  },
+  "subject": {
+    "name": "moss-caliper",
+    "ecosystem": "cargo",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "material": "LICENSE"
+}

@@ -1,0 +1,25 @@
+{
+  "case_id": "gov_clean_sarif_trace",
+  "group": "governance",
+  "ecosystem": "npm",
+  "workflow": "scan",
+  "files": {
+    "package.json": "{\"name\":\"reed-tackle\",\"version\":\"1.0.0\",\"license\":\"MIT\"}\n",
+    "LICENSE": {
+      "text_ref": "mit"
+    }
+  },
+  "subject": {
+    "name": "reed-tackle",
+    "ecosystem": "npm",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "material": "LICENSE"
+}

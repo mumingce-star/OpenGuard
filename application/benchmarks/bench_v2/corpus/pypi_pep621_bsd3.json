@@ -1,0 +1,25 @@
+{
+  "case_id": "pypi_pep621_bsd3",
+  "group": "pypi",
+  "ecosystem": "pypi",
+  "workflow": "scan",
+  "files": {
+    "pyproject.toml": "[project]\nname = \"chalk-signal\"\nversion = \"1.2.3\"\nlicense = \"BSD-3-Clause\"\n",
+    "LICENSE": {
+      "text_ref": "bsd3"
+    }
+  },
+  "subject": {
+    "name": "chalk-signal",
+    "ecosystem": "pypi",
+    "version": "1.2.3"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "material": "LICENSE"
+}

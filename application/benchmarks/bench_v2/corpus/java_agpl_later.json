@@ -1,0 +1,27 @@
+{
+  "case_id": "java_agpl_later",
+  "group": "java",
+  "ecosystem": "maven",
+  "workflow": "scan",
+  "files": {
+    "pom.xml": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><modelVersion>4.0.0</modelVersion><groupId>org.bench.cairn</groupId><artifactId>cairn-pack</artifactId><version>1.0.0</version><licenses><license><name>AGPL-3.0-or-later</name></license></licenses><dependencies><dependency><groupId>org.bench.cairn</groupId><artifactId>horn</artifactId><version>1.0.0</version></dependency></dependencies></project>\n",
+    "gradle.lockfile": "org.bench.cairn:horn:1.0.0=compileClasspath\n",
+    "LICENSE": {
+      "text_ref": "agpl-3.0"
+    },
+    "extra.spdx.json": "{\"spdxVersion\":\"SPDX-2.3\",\"SPDXID\":\"SPDXRef-DOCUMENT\",\"dataLicense\":\"CC0-1.0\",\"name\":\"offline-index\",\"documentNamespace\":\"https://bench.invalid/sbom\",\"packages\":[{\"name\":\"org.bench.cairn:horn-sbom\",\"SPDXID\":\"SPDXRef-Extra\",\"versionInfo\":\"2.0.0\",\"downloadLocation\":\"NOASSERTION\",\"licenseConcluded\":\"NOASSERTION\",\"licenseDeclared\":\"MIT\",\"externalRefs\":[{\"referenceCategory\":\"PACKAGE-MANAGER\",\"referenceType\":\"purl\",\"referenceLocator\":\"pkg:maven/org.bench.cairn/horn-sbom@2.0.0\"}]}]}\n"
+  },
+  "subject": {
+    "name": "org.bench.cairn:cairn-pack",
+    "ecosystem": "maven",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false,
+  "material": "LICENSE"
+}

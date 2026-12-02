@@ -1,3 +1,60 @@
+# OpenGuard v2.9.0 验证记录
+
+## TASK70 本地冻结与五项洁净冷验
+
+工程提交为 `3673e5b0e1cae5498ced441724c40f2538ce8fa2`。下表约定冻结提交之后的验收范围与分母。实际执行结果、冻结提交、双建 ZIP 身份及日志由包外 `output/releases/v2.9.0/TASK70_RECEIPT.md` 绑定。
+
+| 冷验 | 通过条件 |
+| --- | --- |
+| 1 文件清单 | 原解压树 `verify_package.py` 核对 985/985 份非清单文件的字节数及 SHA-256。 |
+| 2 启动器 | 原树 `openguard.py check` 与 `sh -n start.sh` 成功，27/27 项锁依赖、2/2 个固定样例、预构建 web 与 `ready=true`。 |
+| 3 归档安全 | 986 个外层成员及其嵌套内容通过扫描，6 个固定上游成员逐项匹配路径和摘要，14 份测试文件中的 20 处既有合成标记逐项核对。 |
+| 4 原生、CLI 与 Bench-v2 | 同字节副本原生回环自检 37/37，服务退出并释放端口。原树 CLI 检查 JSON/Markdown/Text/SARIF、干净样例版本 2.9.0 与空结果、策略阻断与多行豁免。核验 41 个 Bench 病例、主集 37/40 与 182/185 断言、22 个离线消融病例，实验全部输出至包外。 |
+| 5 离线回归与完整性 | 分组运行下表选择器，核对 986 份内容与 POSIX 权限，原树无 runtime/，工程仓工作区洁净，浅克隆边界一致。 |
+
+| 独立回归分组 | 验收分母 |
+| --- | --- |
+| 既有九组 | CORE_P4_PYTEST 324，TASK39_PYTEST 118，B58_PYTHON_TESTS 142，TASK41_PYTEST 12，TASK45_PYTHON_TESTS 92，CORE_AND_TASK45_NODE_TESTS 347，B58_MJS_TESTS 25，TSC 1，LAUNCHER_CONFIG_CHECK 1。九组小计 1,062。 |
+| TASK52/52B 与 TASK54 | TASK52/52B 为 Python 70 与 Node 4，TASK54 为 Python 90 与 Node 4。 |
+| TASK56–56D | 46，逐名与历史 JUnit 对照。 |
+| TASK58/60A 与 TASK61/61B/61C | TASK58/60A 为 Python 34 与 Node 4，TASK61 系列为 Python 68 与 Node 7。 |
+| TASK65 与 TASK69 | TASK65 后端 40、前端 12。TASK69 两组 Python 专项 31/31。 |
+| 历史 Report V2 | 包外同字节副本补入原历史 P1 夹具，运行 276 项；另以同一输入比对 1.1 双 writer 的 HTML、JSON 与快照封装三份原件。 |
+| 官方工作流选择器 | Python 703/703，另验宿主 CLI JSON/SARIF 和 Bench 清单 41 例。真实 ASGI 5、TypeScript 1、两组前端 Node 206 与 168、扫描部署 Node 29。 |
+
+各分组可能使用同一用例，不累计为全套独立用例数。冷验使用固定 CPython 3.12、Node v24.22.3 与同锁依赖，在本机离线运行等价选择器。联网安装、pnpm 10.20.0 及 Vite 生产构建均在托管前端作业取证。TASK70 冻结与冷验不调用本机 Ollama。
+
+## TASK70 工程提交的官方 CI
+
+`OpenGuard CI` 首次 push 运行绑定工程 SHA `3673e5b0`，4/4 个作业成功。[GitHub Actions Run 46824267470](https://github.com/mumingce-star/OpenGuard/actions/runs/46824267470)
+
+| 作业与 Job ID | 托管实测 |
+| --- | --- |
+| Ubuntu · 143265333322 | Python 703/703，180.87 秒，含 TASK69 专项。CLI JSON、SARIF 与 `Bench v2 manifest verified 41` 通过，原生自检 37/37，服务退出 0。 |
+| macOS · 143265332562 | Python 703/703，241.50 秒，同一选择器。CLI JSON、SARIF 与 `Bench v2 manifest verified 41` 通过，原生自检 37/37，服务退出 0。 |
+| 前端 · 143265333375 | ASGI 5/5，tsc 通过，前端 Node 206/206 与 168/168，扫描部署 Node 29/29。Vite 8.2.2 用时 428 ms，最大 JS 350.60 kB、最大 CSS 439.98 kB。 |
+| Docker · 143265333286 | 构建通过。断网容器验证 UID 10001、check、自检 37/37 和 CLI JSON。只读根文件系统配合临时 /tmp 运行 SARIF，runtime 前后为空。映射端口健康页和首页返回 200，非法 Host 返回 403，正常停止退出 0。 |
+
+Python 测试数、SARIF 校验、Bench 样本数及自检退出码均有作业输出。UID、宿主 `test ! -e runtime`、容器内 runtime 为空和各 HTTP 状态码按工程提交中的原命令与对应成功步骤核对。四份日志与 Run/Job JSON 位于包外 `output/releases/v2.9-task70-ci/logs/`。
+
+## TASK69A 五生态规则与离线消融
+
+工程提交 `3673e5b0` 已在本地通过工作流 Python 703/703 和原生自检 37/37。冻结清单共 41 例。40 个主病例中，开发集 25/25、留出集 12/15 整例一致，合计 37/40，逐断言 182/185，严重安全错误 0。三例普通分歧为 `go_mixed_indirect`、`rust_dual_mit_first`、`rust_dual_apache_first`。另有一个 `is-number@7.0.0` 历史对照，单独计分。确定性替身运行覆盖 22 个开发病例，19 个可构造受控上下文，3 个回退，模型调用 0。见包外 `output/releases/v2.9-task69a/TASK69A_RECEIPT.md`。
+
+## TASK69B 固定本机模型的真机消融
+
+Ollama 0.33.3 在本机运行 `qwen3:4b-instruct-2507-q4_K_M`。实验覆盖 22 个 AI 暂拟标签的开发病例，服务日志与实验原件均计入 41 次真实生成。
+
+| 方案 | 可评分 | 生成次数 | 审计结果 | 单臂 P50 / P95（ms） | 含事实采集 P50 / P95（ms） |
+| --- | ---: | ---: | --- | ---: | ---: |
+| A0 纯规则 | 22/22 | 0 | 严重安全错误 0、伪引 0、非法动作 0。 | 0.024 / 0.034 | 388.400 / 455.709 |
+| A1 自由提示 | 0/22 | 22 | 全部输出未满足评分结构，错误率无法估计。 | 14,220.196 / 23,435.745 | 14,607.383 / 23,829.760 |
+| A2 受控协议 | 22/22 | 19 | 严重安全错误、伪引、非法动作和必需动作漏选均为 0。 | 8,342.501 / 14,515.387 | 8,722.488 / 14,915.208 |
+
+A2 首次采纳了全部 19 个适用的 npm/PyPI 方案，纠偏次数为 0。另 3/3 例在 A2 中零调用并沿用 A0。Go 病例无法唯一绑定扫描对象（`no_unique_scanned_subject`），Cargo 与 Maven 各一例记录 `v4_unsupported_ecosystem`。各臂每例执行一次，分位数使用最近秩。原件 `output/releases/v2.9-task69b/ablation_live/ablation.json` 为 138,616 B，SHA-256 为 `d41fac8a40fa79467ea1d1080961c78bbfc54d2a93313b6471e0ca846c6d0c9f`。包外回执 `output/releases/v2.9-task69b/TASK69B_LIVE_ABLATION_RECEIPT.md` 的 SHA-256 为 `e62ca4f80236afb26fda5faf1db695eba93f70ccb1fba0b831a6e0b7c04c3546`。
+
+Chrome 实机 E2E 证据沿用 `43b09a76` 的 12/12。TASK69A、TASK69B 与 TASK70 均沿用该前端及 web 构建，未重跑 Chrome；历史 P1 夹具沿用下文 TASK66 的来源及副本隔离边界。
+
 # OpenGuard v2.8.0 验证记录
 
 ## 本地冻结与洁净冷验（TASK66）
@@ -385,7 +442,6 @@ Owner 仅批准固定 `samples/http-server.bundle` 内的下列六个台账项�
 
 ## 尚未覆盖的范围
 
-- 本机 Ollama 的 `openguard-action-plan/3` 真机推理为 `NOT_RUN (LOCAL_OLLAMA_STOPPED)`。TASK50 的协议、失败隔离及纠偏门禁均使用确定性替身。
-- TASK63 冷验使用同锁 CPython 3.12 venv。跨平台、Docker 及托管 Vite 结果引用工程提交的 Run `46421896787`。本轮冷验未重跑托管 CI、Docker 或 Vite。WSL2 首次安装仍未单独验证。
-- 可选模型为 Ollama `0.33.3`、`qwen3:4b-instruct-2507-q4_K_M`，manifest digest `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`。历史 TEST_ONLY 模型证据见 `output/competition/qwen3-workbench-recovery-01/evidence/FINAL_RUNTIME_RECEIPT.json`，SHA-256 `a888ac1284d3ecb244a0abb714541b53a95953471d0fe6570b954229262e2893`。
-- `P2_V11_8_HARNESS=NOT_RUN (HISTORICAL BLOCKED)` 为独立的历史验收记录。本轮浏览器与产品 Vite 证据的提交边界见本文件的 v2.7.0 章节。
+- TASK69B 已完成固定本机 Ollama 0.33.3 与 qwen3:4b-instruct-2507-q4_K_M 对 22 个开发病例的隔离受控对比，原始结果见 `output/releases/v2.9-task69b/`。15 个留出病例的真机消融和 AI 暂定金标的人工双盲复核待完成。
+- 生产工作台交互式 P2 AI 点击链及其 `action-plan/3` 对比、跨硬件与跨模型尺寸复测、WSL2 首次安装尚待实测。历史 TEST_ONLY 模型记录为 `output/competition/qwen3-workbench-recovery-01/evidence/FINAL_RUNTIME_RECEIPT.json`，SHA-256 为 `a888ac1284d3ecb244a0abb714541b53a95953471d0fe6570b954229262e2893`。
+- 历史 `P2_V11_8_HARNESS=NOT_RUN (HISTORICAL BLOCKED)` 仍单独列示。最新实机 Chrome 提交边界见上文 TASK65 与 TASK70 章节。

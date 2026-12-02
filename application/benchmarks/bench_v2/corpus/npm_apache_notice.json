@@ -1,0 +1,26 @@
+{
+  "case_id": "npm_apache_notice",
+  "group": "npm",
+  "ecosystem": "npm",
+  "workflow": "scan",
+  "files": {
+    "package.json": "{\"name\":\"copper-atlas\",\"version\":\"1.0.0\",\"license\":\"Apache-2.0\"}\n",
+    "LICENSE": {
+      "text_ref": "apache"
+    },
+    "NOTICE": "Benchmark maintainers. Preserve this project attribution when redistributing.\n"
+  },
+  "subject": {
+    "name": "copper-atlas",
+    "ecosystem": "npm",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "material": "LICENSE"
+}

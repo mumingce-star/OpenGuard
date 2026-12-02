@@ -64,13 +64,15 @@ jobs:
             tests/unit/test_task56_headless_cli.py \
             tests/unit/test_task58_license_compatibility.py \
             tests/unit/test_task61_policy_waiver.py \
-            tests/unit/test_task65_*.py
+            tests/unit/test_task65_*.py \
+            tests/unit/test_task69_*.py
       - name: Smoke-test the offline headless scan
         run: |
           scan=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json)
           printf '%s\n' "$scan" | python -B -c 'import json, sys; report = json.load(sys.stdin); assert report["schema_version"] == "openguard-cli-scan/3"; assert "license_compatibility" in report; assert report["policy_evaluation"]["mode"] == "none"; assert any(item["name"] == "is-number" for item in report["components"])'
           sarif=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format sarif)
           printf '%s\n' "$sarif" | python -B application/tests/task65_sarif_smoke.py
+          python -B -c 'from application.benchmarks.bench_v2_contract import load_dataset; data = load_dataset(); print("Bench v2 manifest verified", len(data.sources))'
           test ! -e runtime
       - name: Run the real isolated host self-test
         run: python -B openguard.py self-test

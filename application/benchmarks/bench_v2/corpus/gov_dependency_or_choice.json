@@ -1,0 +1,26 @@
+{
+  "case_id": "gov_dependency_or_choice",
+  "group": "governance",
+  "ecosystem": "npm",
+  "workflow": "scan",
+  "files": {
+    "package.json": "{\"name\":\"stone-wrap\",\"version\":\"1.0.0\",\"license\":\"MIT\",\"dependencies\":{\"folio-bind\":\"1.1.0\"}}\n",
+    "LICENSE": {
+      "text_ref": "mit"
+    },
+    "package-lock.json": "{\"name\":\"stone-wrap\",\"version\":\"1.0.0\",\"lockfileVersion\":3,\"packages\":{\"\":{\"name\":\"stone-wrap\",\"version\":\"1.0.0\",\"license\":\"MIT\",\"dependencies\":{\"folio-bind\":\"1.1.0\"}},\"node_modules/folio-bind\":{\"name\":\"folio-bind\",\"version\":\"1.1.0\",\"license\":\"MIT OR Apache-2.0\"}}}\n"
+  },
+  "subject": {
+    "name": "stone-wrap",
+    "ecosystem": "npm",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false,
+  "material": "LICENSE"
+}

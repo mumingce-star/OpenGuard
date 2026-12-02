@@ -1,0 +1,26 @@
+{
+  "case_id": "java_agpl_only",
+  "group": "java",
+  "ecosystem": "maven",
+  "workflow": "scan",
+  "files": {
+    "pom.xml": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><modelVersion>4.0.0</modelVersion><groupId>org.bench.fir</groupId><artifactId>fir-rotate</artifactId><version>1.0.0</version><licenses><license><name>AGPL-3.0-only</name></license></licenses><dependencies><dependency><groupId>org.bench.fir</groupId><artifactId>latch</artifactId><version>1.0.0</version></dependency></dependencies></project>\n",
+    "gradle.lockfile": "org.bench.fir:latch:1.0.0=compileClasspath\n",
+    "LICENSE": {
+      "text_ref": "agpl-3.0"
+    }
+  },
+  "subject": {
+    "name": "org.bench.fir:fir-rotate",
+    "ecosystem": "maven",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false,
+  "material": "LICENSE"
+}

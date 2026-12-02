@@ -1,0 +1,25 @@
+{
+  "case_id": "pypi_poetry_prerelease",
+  "group": "pypi",
+  "ecosystem": "pypi",
+  "workflow": "scan",
+  "files": {
+    "pyproject.toml": "[tool.poetry]\nname = \"silk-wheel\"\nversion = \"2.0rc1\"\nlicense = \"Apache-2.0\"\n",
+    "LICENSE": {
+      "text_ref": "apache"
+    }
+  },
+  "subject": {
+    "name": "silk-wheel",
+    "ecosystem": "pypi",
+    "version": "2.0rc1"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": true,
+  "material": "LICENSE"
+}

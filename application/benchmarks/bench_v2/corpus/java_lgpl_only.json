@@ -1,0 +1,26 @@
+{
+  "case_id": "java_lgpl_only",
+  "group": "java",
+  "ecosystem": "maven",
+  "workflow": "scan",
+  "files": {
+    "pom.xml": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><modelVersion>4.0.0</modelVersion><groupId>org.bench.mint</groupId><artifactId>mint-ruler</artifactId><version>1.0.0</version><licenses><license><name>LGPL-2.1-only</name></license></licenses><dependencies><dependency><groupId>org.bench.mint</groupId><artifactId>belt</artifactId><version>1.0.0</version></dependency></dependencies></project>\n",
+    "gradle.lockfile": "org.bench.mint:belt:1.0.0=compileClasspath\n",
+    "LICENSE": {
+      "text_ref": "lgpl-2.1"
+    }
+  },
+  "subject": {
+    "name": "org.bench.mint:mint-ruler",
+    "ecosystem": "maven",
+    "version": "1.0.0"
+  },
+  "usage": {
+    "commercial": true,
+    "distributed": true,
+    "modified": true,
+    "network_service": false
+  },
+  "ablation": false,
+  "material": "LICENSE"
+}
