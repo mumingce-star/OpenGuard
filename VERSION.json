@@ -1,12 +1,12 @@
 {
-  "version": "2.8.0",
+  "version": "2.9.0",
   "release_channel": "local-verified-milestone",
   "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
   "release_tag": null,
   "release_url": null,
   "runtime_scope": "TEST_ONLY",
-  "source_branch": "feat/v2.8-report-v12-sarif",
-  "source_parent_commit": "43b09a76304253179e2d056d70638ad9da55fa42",
+  "source_branch": "feat/v2.9-bench-v2-ollama",
+  "source_parent_commit": "3673e5b0e1cae5498ced441724c40f2538ce8fa2",
   "source_commit_chain": [
     {
       "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
@@ -161,16 +161,32 @@
       "scope": "TASK61C single-line human-readable waiver audit and target-independent internal AND governance"
     },
     {
+      "commit": "fed7b211825974a968187217bfe6f8f5f9a49059",
+      "scope": "v2.7.0 milestone metadata and hash manifest"
+    },
+    {
       "commit": "a610260b6f9b2f08cffe831cc5332b803da14cf0",
       "scope": "Immutable Report V2 1.2 governance observations, offline SARIF 2.1.0 and CI smoke coverage"
     },
     {
       "commit": "43b09a76304253179e2d056d70638ad9da55fa42",
       "scope": "Readable governance summary in both theme styles, permanent contrast checks and rebuilt web assets"
+    },
+    {
+      "commit": "3423b0a7eb671103da862c34bdbec1943d992b9f",
+      "scope": "v2.8.0 milestone metadata and hash manifest"
+    },
+    {
+      "commit": "dd9a57fdb10817fe6d3732b0ffdbd390602e9baf",
+      "scope": "PR #5 merge aligning main with release/v2.8.0"
+    },
+    {
+      "commit": "3673e5b0e1cae5498ced441724c40f2538ce8fa2",
+      "scope": "TASK69A OpenGuard-Bench v2 five-ecosystem offline benchmark and isolated v4 action-plan ablation harness"
     }
   ],
   "code_tree_sha1": {
-    "application": "31299c073b3162b1ac1734fe6972caa2fd852313",
+    "application": "eab371d081626ff1c4c987f7dd3e973938b8f24a",
     "application/backend": "c69a701aac58928d8603be0d901ca553221eedd1",
     "application/frontend": "a52d1c2bb486b8a39162cd34dfe65da33535182e",
     "web": "8d50d650a2f0b46b6334b303f60e1c7a43a352ae",
@@ -184,7 +200,17 @@
     "name": "qwen3:4b-instruct-2507-q4_K_M",
     "manifest_sha256": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
     "weights_included": false,
-    "model_calls_during_task66": 0
+    "model_calls_during_task66": 0,
+    "model_calls_during_task70": 0,
+    "task69b_live_ablation": {
+      "receipt": "output/releases/v2.9-task69b/TASK69B_LIVE_ABLATION_RECEIPT.md",
+      "receipt_sha256": "e62ca4f80236afb26fda5faf1db695eba93f70ccb1fba0b831a6e0b7c04c3546",
+      "raw_result": "output/releases/v2.9-task69b/ablation_live/ablation.json",
+      "raw_result_sha256": "d41fac8a40fa79467ea1d1080961c78bbfc54d2a93313b6471e0ca846c6d0c9f",
+      "live_ollama_calls": 41,
+      "cases": 22,
+      "split": "dev"
+    }
   },
   "lockfile_sha256": {
     "deployment/requirements.lock": "15aa7739d2d387e9763975a87e6e20e7b224a242be0a0aeff257c081f8e23ab0",
@@ -192,21 +218,21 @@
   },
   "source_manifest": "FILE_HASHES.json",
   "validation_reference": "VALIDATION.md",
-  "zip_and_freeze_commit_binding": "The external TASK66 receipt at output/releases/v2.8.0/TASK66_RECEIPT.md binds the local freeze commit, tracked file manifest and deterministic ZIP bytes.",
+  "zip_and_freeze_commit_binding": "The external TASK70 receipt at output/releases/v2.9.0/TASK70_RECEIPT.md binds the local freeze commit, tracked file manifest and deterministic ZIP bytes.",
   "official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
-    "run_id": 46600313333,
-    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/46600313333",
-    "head_sha": "43b09a76304253179e2d056d70638ad9da55fa42",
+    "run_id": 46824267470,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/46824267470",
+    "head_sha": "3673e5b0e1cae5498ced441724c40f2538ce8fa2",
     "conclusion": "SUCCESS",
     "jobs_passed": 4,
     "jobs_total": 4,
     "jobs": {
-      "cross-platform-python-and-selftest (ubuntu-latest)": 142479600715,
-      "docker-build-and-smoke": 142479601055,
-      "cross-platform-python-and-selftest (macos-latest)": 142479601082,
-      "frontend-node-and-build": 142479601288
+      "cross-platform-python-and-selftest (macos-latest)": 143265332562,
+      "docker-build-and-smoke": 143265333286,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 143265333322,
+      "frontend-node-and-build": 143265333375
     }
   }
 }

@@ -1,6 +1,6 @@
-# OpenGuard v2.8.0 资源与第三方归属
+# OpenGuard v2.9.0 资源与第三方归属
 
-本里程碑的产品与测试树继承自 `43b09a76304253179e2d056d70638ad9da55fa42`。完整版本链、树摘要及锁文件身份见 [VERSION.json](VERSION.json)，配套文件摘要见 [FILE_HASHES.json](FILE_HASHES.json)。
+本里程碑的产品与测试树继承自 `3673e5b0e1cae5498ced441724c40f2538ce8fa2`。完整版本链、树摘要及锁文件身份见 [VERSION.json](VERSION.json)，配套文件摘要见 [FILE_HASHES.json](FILE_HASHES.json)。
 
 ## 自有代码及第三方组件
 
@@ -16,7 +16,7 @@
 
 ## Web 产物清单
 
-这 8 个文件来自 TASK65 最终工程提交 `43b09a76` 的产品配置构建，共 1,307,734 字节，超过 500 kB 的 JS chunk 为 0。TASK66 官方 CI 另用 Vite 默认配置构建，见 [VALIDATION.md](VALIDATION.md)。
+这 8 个文件来自 TASK65 最终工程提交 `43b09a76` 的产品配置构建，共 1,307,734 字节，超过 500 kB 的 JS chunk 为 0。TASK70 官方 CI 另用 Vite 默认配置构建，见 [VALIDATION.md](VALIDATION.md)。
 
 | 包内路径 | 字节 | SHA-256 |
 | --- | ---: | --- |
@@ -41,6 +41,17 @@
 | `deployment/requirements.lock` | `15aa7739d2d387e9763975a87e6e20e7b224a242be0a0aeff257c081f8e23ab0` |
 | `application/rules/license-obligations.yaml` | `103461f4d3a1d09482b6deeb0cf76b8f689243a0935ce8b3d604c908edb782c3` |
 | `application/benchmarks/p6_benchmark_manifest.json` | `622389e049a110e3235b7080582f9a770cdbcaf0ca5d339899003336af2a489e` |
+
+## OpenGuard-Bench v2 契约与语料
+
+基准使用标准库和已锁定的 `jsonschema` 等依赖，v2.9.0 新增第三方依赖为 0。基准运行时从本地校验以下两个固定输入。
+
+| 文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| `application/schemas/bench/v2/manifest.schema.json` | 18,786 | `3d41ddfa6bbdd3400df9e53f31ddac3a5f36f65dabc26e32904840e930a719f2` |
+| `application/benchmarks/bench_v2/manifest.json` | 36,530 | `e87c2b6c329cb91b7142a5eea598c1a7975aaafd3adb507346bb145314f06428` |
+
+`application/benchmarks/bench_v2/corpus/` 中的 41 份只读 JSON 描述各病例的扫描材料和来源。`artifacts/license-texts.json` 保存原文索引，`matching-policy.json` 给出匹配口径，`gold.json` 与 `review.json` 分别记录暂定真值和复核状态。具体来源、分发范围和 SHA-256 以评测清单为准。开发集的 AI 标签仍待人工独立复核。
 
 ## Copyleft 全文测试夹具
 
@@ -75,6 +86,6 @@ Owner 仅批准下表六项继续作为上述固定上游 bundle 的嵌套内容
 
 ## 固定可选模型与数据边界
 
-固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。普通扫描与评估使用本机作业链。TASK50 的结构化输出门禁使用确定性替身，本机 Ollama 真机推理为 `NOT_RUN (LOCAL_OLLAMA_STOPPED)`。
+固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。本包的普通启动、扫描、评估与 TASK70 冷验调用模型 0 次。TASK69B 已在隔离环境使用该固定身份完成 22 个开发病例的真机消融，41 次真实生成均记录在包外 `output/releases/v2.9-task69b/`。TASK50 的结构化输出门禁使用确定性替身。
 
 ZIP 仅包含清单绑定的跟踪文件与清单本身。Git 管理目录、依赖缓存、个人运行数据、账号数据库、私有日志、模型权重及旧界面媒体均排除。测试源码里的合成路径和密钥格式只用于验证拒收。Chrome 截图、评测原始交换、测试记录和临时数据均位于包外。

@@ -1,4 +1,4 @@
-# OpenGuard v2.8.0
+# OpenGuard v2.9.0
 
 OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作台。它从项目输入中发现资源和依赖，关联许可证、声明用途和原文证据，并将研判及报告固定为可复核的版本。
 
@@ -39,7 +39,7 @@ python3.12 openguard.py self-test
 python3.12 openguard.py start
 ```
 
-`verify_package.py` 核对清单中 932 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
+`verify_package.py` 核对清单中 985 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
 
 `self-test` 启动临时回环服务，使用隔离的 `TEST_ONLY` 账户与数据验证 `material-claims/4`、补材引起的 r1→r2 变化、历史 Result 的原字节和评估包下载。TASK54 产品基线的 37 项自检已实测通过。自检证据保存在该包的 `runtime/self-tests/`，服务在命令退出前停止。
 
@@ -100,13 +100,28 @@ docker run --rm --network none --security-opt no-new-privileges openguard:local 
 
 `samples/http-server.bundle` 是固定本地 Git 样例。启动器核对其摘要，并使用该固定离线来源。样例和第三方归属见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。
 
+## OpenGuard-Bench v2 五生态评测
+
+开发者可以用锁定的 CPython 3.12 环境，从包根目录运行下列命令。为两次运行各指定一个包外空目录，示例在包的同级目录保存结果。
+
+```sh
+python3.12 -B application/benchmarks/run_bench_v2.py --output-dir ../bench-v2-results
+python3.12 -B application/benchmarks/ablation_v4.py --mode deterministic-stub --output-dir ../ablation-stub-results
+```
+
+基准清单包含 41 例。主集覆盖 npm、PyPI、Go、Rust、Java 与治理场景，按家族划分为 25 个开发病例与 15 个留出病例，另有 `is-number@7.0.0` 历史对照。运行器先用冻结的 JSON Schema 校验清单及材料身份，再在隔离数据中扫描、归档并导出结果。[清单契约](application/schemas/bench/v2/manifest.schema.json) · [数据集](application/benchmarks/bench_v2/manifest.json)
+
+消融脚本在 `application/benchmarks/` 内运行。A0 使用规则，A1 使用自由提示，A2 只允许模型选择与当前资源绑定的候选引文和行动。实验使用临时扫描和评估记录，用户的 ScanRun 与 Assessment 不参与写入。`--mode deterministic-stub` 可离线检查协议和回退。显式选择 `--mode live-ollama` 时，脚本核对本机回环端点、Ollama 版本与模型摘要。
+
+TASK69B 在 22 个 AI 暂拟标签的开发病例上完成真机对照。A2 首次采纳 19 个 npm/PyPI 病例，另 3 个 Go/Rust/Java 病例回退到 A0，A2 在这三例调用模型 0 次。A1 的 22 份自由输出全部无法评分。该结果适用于这批开发病例。人工双盲复核、留出集真机消融与跨设备复测仍待完成。日常扫描与本版冷验调用模型 0 次，模型权重由使用者另行准备。[实测口径](VALIDATION.md)
+
 ## 可选本地模型
 
 扫描、材料提交、版本复核和报告导出均可独立运行。已自行配置 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M` 时，可用 `python3.12 openguard.py model-check` 核对本机模型身份。包内未附模型权重或模型服务。
 
 用户可以明确选择同一扫描的一项 npm 或 PyPI 资源，发起 `openguard-action-plan/3` 研判。程序从该资源的 `material-claims/4`、已选绑定材料和 B58 版本证据生成候选目录。模型只能选择目录中的引文及行动码，中文核验行动由程序按固定模板渲染。结果单独保存，模型失败、超时或越权时，正式规则结论保持原样。未选择资源的旧请求沿用 `action-plan/2` 路径。
 
-应用默认关闭 `OPENGUARD_P2_AI_V4_PLAN`，包内本地 `TEST_ONLY` 启动器显式提供该能力。关闭时新协议请求会被拒绝。发布门禁使用确定性替身验证该协议，本轮本机 Ollama 实时推理未运行。
+应用默认关闭 `OPENGUARD_P2_AI_V4_PLAN`，包内本地 `TEST_ONLY` 启动器显式提供该能力。关闭时新协议请求会被拒绝。本版冷验使用确定性替身验证协议，TASK69B 的包外真机结果见上文。
 
 ## 使用边界与路线图
 
@@ -114,6 +129,7 @@ docker run --rm --network none --security-opt no-new-privileges openguard:local 
 
 - **v2.7.0** 已交付账户内的组织策略编排与可审计豁免审批流。
 - **v2.8.0** 已实现 Report V2 1.2 不可变治理归档与离线 SARIF 2.1.0 导出。
-- **v2.9.0 规划**为 OpenGuard-Bench v2 大规模评测及本地模型实测消融。**v3.0.0 规划**为开源社区协作与项目治理。
+- **v2.9.0** 已交付 OpenGuard-Bench v2 五生态离线评测底座与本地 Qwen3 4B 的 A0/A1/A2 真机消融实测。
+- **v3.0.0** 规划扩展受控规则、提供 GitHub Action 模板并完善开源社区治理。
 
 OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。第三方组件按各自许可归属，见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。
