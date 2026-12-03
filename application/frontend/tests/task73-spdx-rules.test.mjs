@@ -55,10 +55,30 @@ test('TASK73 scope and exception labels retain backend status, rule ID and safel
   assert.match(html, /PAIR-SOURCE-AVAILABLE/);
   assert.match(html, /&lt;b&gt;需核对实际分发范围&lt;\/b&gt;/);
   assert.ok(!html.includes('<b>需核对实际分发范围</b>'));
-  for (const id of ['COMPAT-SOURCE-AVAILABLE-REVIEW', 'COMPAT-SOURCE-AVAILABLE-DISTRIBUTION',
-    'COMPAT-LLVM-EXCEPTION', 'COMPAT-WITH-EXCEPTION', 'COMPAT-WITH-MODIFIED', 'COMPAT-WITH-OUT-OF-SCOPE']) {
-    assert.match(api.compatibilityRuleLabel(id), /源可用|例外/);
+  const names = {
+    'COMPAT-SOURCE-AVAILABLE-REVIEW': /源可用/,
+    'COMPAT-SOURCE-AVAILABLE-DISTRIBUTION': /源可用/,
+    'COMPAT-ZERO-ATTRIBUTION': /来源/,
+    'COMPAT-CONTENT-SCOPE': /字体或内容/,
+    'COMPAT-EUPL-RECIPROCITY': /互惠/,
+    'COMPAT-LLVM-EXCEPTION': /LLVM 例外/,
+    'COMPAT-WITH-EXCEPTION': /例外/,
+    'COMPAT-WITH-MODIFIED': /修改/,
+    'COMPAT-WITH-OUT-OF-SCOPE': /例外/,
+    'COMPAT-EXPRESSION-LIMIT': /复杂许可组合/,
+    'PAIR-SOURCE-AVAILABLE': /源可用/,
+    'PAIR-WITH-EXCEPTION': /例外/,
+    'PAIR-RECIPROCITY-SCOPE': /互惠/,
+    'PAIR-SELF-INCOMPATIBLE-AND': /合取声明内的许可条款互不兼容/,
+    'PAIR-EXPRESSION-LIMIT': /复杂许可组合/,
+  };
+  for (const [id, expectedLabel] of Object.entries(names)) {
+    assert.match(api.compatibilityRuleLabel(id), expectedLabel);
   }
+  report.pairwise_conflicts[0].rule_id = 'PAIR-SELF-INCOMPATIBLE-AND';
+  const pair = view(api.validateLicenseCompatibility(report, scanId));
+  assert.match(pair, /合取声明内的许可条款互不兼容/);
+  assert.match(pair, /PAIR-SELF-INCOMPATIBLE-AND/);
   assert.equal(api.compatibilityRuleLabel('constructor'), undefined);
   assert.equal(api.compatibilityRuleLabel('FUTURE-RULE'), undefined);
 });

@@ -123,6 +123,7 @@ const ruleLabels = new Map<string, string>([
   ['PAIR-SOURCE-AVAILABLE', '源可用条款的组合边界'],
   ['PAIR-WITH-EXCEPTION', '含例外的许可组合需复核'],
   ['PAIR-RECIPROCITY-SCOPE', '字体、内容或互惠条款的组合需复核'],
+  ['PAIR-SELF-INCOMPATIBLE-AND', '同一合取声明内的许可条款互不兼容'],
   ['PAIR-EXPRESSION-LIMIT', '复杂许可组合需复核'],
 ]);
 
