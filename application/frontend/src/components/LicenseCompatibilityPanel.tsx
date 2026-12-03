@@ -132,9 +132,22 @@ export function compatLoadFailed(state: CompatibilityPanelState, error: string):
   return { ...state, report: null, loading: false, error };
 }
 
+type UsageSource = Scan["declaredUsage"] | "unavailable";
+
+function usageLabel(key: keyof NonNullable<Scan["declaredUsage"]>, calculated: boolean, source: UsageSource) {
+  const effective = calculated ? "是" : "否";
+  if (source === undefined) return effective;
+  if (source === "unavailable") return `声明来源未获取 · 本次按${effective}试算`;
+  const declared = source?.[key];
+  if (declared == null) return calculated ? "用途尚未声明 · 本次按是试算" : "用途尚未声明 · 当前按默认否试算";
+  if (calculated !== declared) return `声明为${declared ? "是" : "否"} · 本次按${effective}试算`;
+  return effective;
+}
+
 export function LicenseCompatibilityView({
   report,
   supportedTargets = defaultTargets,
+  usageSource,
   loading,
   error,
   targetChoice,
@@ -145,6 +158,7 @@ export function LicenseCompatibilityView({
 }: {
   report: LicenseCompatibilityReport | null;
   supportedTargets?: string[];
+  usageSource?: UsageSource;
   loading: boolean;
   error: string | null;
   targetChoice: string;
@@ -213,7 +227,7 @@ export function LicenseCompatibilityView({
               ["network_service", "网络服务"],
             ] as const).map(([key, label]) => (
               <span key={key} className={report.usage[key] ? "is-active" : "is-inactive"}>
-                {label}：{report.usage[key] ? "是" : "否"}
+                {label}：{usageLabel(key, report.usage[key], usageSource)}
               </span>
             ))}
           </div>
@@ -316,7 +330,7 @@ export function LicenseCompatibilityView({
   </section>;
 }
 
-function LiveLicenseCompatibilityPanel({ scanId }: { scanId: string }) {
+function LiveLicenseCompatibilityPanel({ scanId, usageSource }: { scanId: string; usageSource: UsageSource }) {
   const [targetChoice, setTargetChoice] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [panelState, setPanelState] = useState<CompatibilityPanelState>(initialCompatibilityPanelState);
@@ -346,6 +360,7 @@ function LiveLicenseCompatibilityPanel({ scanId }: { scanId: string }) {
   }, [load, targetChoice]);
 
   return <LicenseCompatibilityView
+    usageSource={usageSource}
     report={panelState.report}
     supportedTargets={panelState.supportedTargets}
     loading={panelState.loading}
@@ -363,5 +378,6 @@ export function LicenseCompatibilityPanel({ scan }: { scan: Scan }) {
   return <LiveLicenseCompatibilityPanel
     key={JSON.stringify([scan.id, scan.status, scan.revision, scan.finishedAt])}
     scanId={scan.id}
+    usageSource={scan.declaredUsage === undefined ? "unavailable" : scan.declaredUsage}
   />;
 }

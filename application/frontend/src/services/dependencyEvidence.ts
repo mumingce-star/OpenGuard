@@ -1,3 +1,4 @@
+import { boundedText } from './textBounds';
 import { request } from './scans';
 
 const sources = ['manifest', 'lock', 'sbom', 'unknown'] as const;
@@ -111,11 +112,6 @@ function fields<K extends string>(value: unknown, expected: readonly K[]): Recor
   assertDto(value !== null && typeof value === 'object' && !Array.isArray(value));
   assertDto(Object.keys(value).length === expected.length && expected.every(key => Object.hasOwn(value, key)));
   return value as Record<K, unknown>;
-}
-function boundedText(value: unknown, maximum: number, minimum = 1): value is string {
-  if (typeof value !== 'string' || value.length > maximum * 2) return false;
-  const length = Array.from(value).length;
-  return length >= minimum && length <= maximum;
 }
 function validId(value: unknown, prefix: 'scn_' | 'cmp_' | 'evd_'): value is string {
   return typeof value === 'string' && value.startsWith(prefix) && id.test(value);

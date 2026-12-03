@@ -1,3 +1,4 @@
+import { boundedText } from './textBounds';
 import type { DeclarationSnapshot } from '../types/domain';
 import { request } from './scans';
 import type { Assessment } from './assessments';
@@ -34,7 +35,7 @@ export type IncrementalImpact={mode:'INITIAL_RESULT'|'INCREMENTAL_DERIVED';previ
 export type MaterialClaims={schema_version:'openguard-material-claims/4';rule_version:'mit-apache2-bound-claim/4';view_id:string;result_id:string;result_sha256:string;revision:number;previous_result_id:string|null;binding:Binding;data_scope:'OWNER'|'TEST_ONLY';source_status:'CHECKED'|'NOT_CONFIGURED';source_profile_sha256:string|null;materials:MaterialObservation[];declaration_observations:DeclarationObservation[];source_observations:SourceObservation[];claims:ClaimLink[];advice:PurposeAdvice[];incremental_impact:IncrementalImpact;formal_effect:'none';applicability_review:'NOT_SIGNED';model_calls:0};
 const obj=(v:unknown):v is Record<string,any>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const fields=(v:unknown,names:string)=>obj(v)&&Object.keys(v).sort().join(',')===names.split(' ').sort().join(',');
-const text=(v:unknown):v is string=>typeof v==='string'&&v.length>0&&v.length<=65536;
+const text=(v:unknown):v is string=>boundedText(v, 65536);
 const hash=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
 const id=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9_.:-]{1,200}$/.test(v);
 const list=(v:unknown):v is string[]=>Array.isArray(v)&&v.every(text);
@@ -189,7 +190,7 @@ export async function validateMaterialClaims(v:unknown,result:Result,anchor:Decl
   if(!row||!id(o.source_observation_id)||sourceMap.has(o.source_observation_id)||sourceRows.has(row.subject.resource_id)||v.source_status!=='CHECKED'||o.source_profile_sha256!==v.source_profile_sha256||!hash(o.archive_sha256)||!['ABSENT_COMPLETE','PRESENT_UNREVIEWED','INCOMPLETE','INVALID'].includes(o.notice_status)||!text(o.reason)||!integer(o.member_count)||o.member_count<0||o.member_count>2000||typeof o.enumeration_complete!=='boolean'||!Array.isArray(o.notices)||o.notices.length>20||o.notices.length>o.member_count)return fail();
   const paths=new Set<string>();
   for(const n of o.notices){
-   if(!fields(n,'path bytes sha256 inspection_state')||!text(n.path)||n.path.length>4096||!n.path.startsWith('package/')||n.path.includes('\\')||n.path.split('/').some((x:string)=>!x||x==='.'||x==='..')||paths.has(n.path)||!integer(n.bytes)||n.bytes<0||n.bytes>4194304||!(n.sha256===null||hash(n.sha256))||!['EXTRACTED_UNREVIEWED','UNSUPPORTED_FORMAT','PARSE_FAILED','LIMIT_EXCEEDED','INVALID_TYPE','READ_FAILED'].includes(n.inspection_state))return fail();
+   if(!fields(n,'path bytes sha256 inspection_state')||!text(n.path)||!boundedText(n.path, 4096)||!n.path.startsWith('package/')||n.path.includes('\\')||n.path.split('/').some((x:string)=>!x||x==='.'||x==='..')||paths.has(n.path)||!integer(n.bytes)||n.bytes<0||n.bytes>4194304||!(n.sha256===null||hash(n.sha256))||!['EXTRACTED_UNREVIEWED','UNSUPPORTED_FORMAT','PARSE_FAILED','LIMIT_EXCEEDED','INVALID_TYPE','READ_FAILED'].includes(n.inspection_state))return fail();
    if(['EXTRACTED_UNREVIEWED','UNSUPPORTED_FORMAT','PARSE_FAILED'].includes(n.inspection_state)&&(n.sha256===null||n.bytes>65536))return fail();
    if(n.inspection_state==='EXTRACTED_UNREVIEWED'&&(n.bytes<1||!/^NOTICE(?:\.(?:txt|md|rst))?$/i.test(n.path.split('/').at(-1)!)))return fail();
    paths.add(n.path);

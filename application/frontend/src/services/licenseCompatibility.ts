@@ -1,3 +1,4 @@
+import { boundedText } from './textBounds';
 import { request } from './scans';
 import { validateDependencyEvidenceScanRef, type DependencyEvidenceScanRef } from './dependencyEvidence';
 
@@ -112,6 +113,7 @@ export const defaultTargets = [
 const ruleLabels = new Map<string, string>([
   ['COMPAT-SOURCE-AVAILABLE-DISTRIBUTION', '源可用条款与开源分发目标冲突'],
   ['COMPAT-SOURCE-AVAILABLE-REVIEW', '源可用许可：复核实际使用条件'],
+  ['COMPAT-DEPENDENCY-DECLARATION-REJECTED', '锁文件许可声明未采纳'],
   ['COMPAT-ZERO-ATTRIBUTION', '简化宽松许可：核对来源'],
   ['COMPAT-CONTENT-SCOPE', '字体或内容的适用范围'],
   ['COMPAT-EUPL-RECIPROCITY', 'EUPL 互惠与兼容条款'],
@@ -178,7 +180,7 @@ function isNonNegInt(value: unknown): value is number {
 }
 
 function nonEmptyText(value: unknown, maxLength = 2000): value is string {
-  return typeof value === 'string' && value.length >= 1 && value.length <= maxLength;
+  return boundedText(value, maxLength);
 }
 
 function stringList(value: unknown, maxItems: number, maxLength = 500): string[] {

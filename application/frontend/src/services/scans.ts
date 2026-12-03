@@ -359,6 +359,21 @@ export function declarationSnapshotFromReport(id: string, run: any, resourceItem
   return {scan_id:id,project_revision:run.project.revision,resources:output};
 }
 
+function usageFromProject(project: unknown): Scan["declaredUsage"] {
+  if (!record(project)) return undefined;
+  const usage = project.usage;
+  if (usage == null) return null;
+  if (!record(usage)) return undefined;
+  const fields = ["commercial", "distributed", "modified", "network_service"] as const;
+  const result = { commercial: null, distributed: null, modified: null, network_service: null } as NonNullable<Scan["declaredUsage"]>;
+  for (const key of fields) {
+    const value = usage[key];
+    if (value != null && typeof value !== "boolean") return undefined;
+    result[key] = value ?? null;
+  }
+  return result;
+}
+
 export function adaptApiScan(id: string, statusRaw: unknown, resourceRaw: unknown, riskRaw: unknown, evidenceRaw: unknown[], runRaw: unknown = null, available: ReportFormat[] = [], progressEvents?: Scan["progressEvents"]): Scan {
   const state = object(statusRaw);
   if (state.scan_id !== id || !one(state.status, ["queued", "running", "completed", "partial", "failed", "cancelled"]) || !Number.isInteger(state.progress) || state.progress < 0 || state.progress > 100 || !["queued", "completed", ...stageKeys].includes(state.stage)) throw new Error("后端状态不符合冻结 API 契约。");
@@ -404,7 +419,7 @@ export function adaptApiScan(id: string, statusRaw: unknown, resourceRaw: unknow
   });
   const errors = list(state.errors);
   if (errors.some(e => !text(e.code) || !text(e.message))) throw new Error("后端诊断不符合冻结 API 契约。");
-  return { id, mode: "api", project: run?.project?.name ?? progressEvents?.project_name ?? "扫描任务", revision: typeof run?.project?.revision === "string" ? run.project.revision : null, input: run?.project?.source ?? progressEvents?.source ?? "未提供",
+  return { id, mode: "api", declaredUsage: usageFromProject(run?.project), project: run?.project?.name ?? progressEvents?.project_name ?? "扫描任务", revision: typeof run?.project?.revision === "string" ? run.project.revision : null, input: run?.project?.source ?? progressEvents?.source ?? "未提供",
     // Status is the live source while a scan runs.  A JSON report is only
     // available after it reaches a terminal state, so retain it as a
     // backwards-compatible fallback for older API responses.

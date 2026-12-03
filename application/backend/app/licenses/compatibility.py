@@ -848,6 +848,10 @@ def evaluate_scan_compatibility(
         key=lambda item: (item.ecosystem, item.name, item.version or "", item.id),
     )
 
+    rejected_lock_evidence = {
+        eid for error in run.errors if error.tool == "openguard.npm-lock-license"
+        for eid in error.evidence_ids
+    }
     target_assessments: list[dict] = []
     target_counts = dict.fromkeys(_STATUS_RANK, 0)
     by_canonical_expr: dict[str, list[dict]] = defaultdict(list)
@@ -861,6 +865,9 @@ def evaluate_scan_compatibility(
             if parsed.supported:
                 by_canonical_expr[canonical_expr].append(_component_ref(component))
         verdict = evaluate_target_expression(resolved_target, canonical_expr, flags)
+        if raw_expr is None and rejected_lock_evidence.intersection(component.evidence_ids):
+            verdict = _verdict("UNKNOWN", "COMPAT-DEPENDENCY-DECLARATION-REJECTED",
+                               "锁文件含未能采纳的许可声明，请按诊断与字段证据核对原文。")
         target_counts[verdict["status"]] += 1
         target_assessments.append({
             **_component_ref(component),

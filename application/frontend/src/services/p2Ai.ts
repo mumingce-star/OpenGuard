@@ -1,3 +1,4 @@
+import { boundedText } from './textBounds';
 import type { Assessment } from './assessments';
 import { accountRequestOptions, handleAccountResponse } from './auth';
 import { ApiError } from './scans';
@@ -116,7 +117,7 @@ export function validateBoundPlan(value:unknown,a:Assessment,r:Result,sources:{i
  const seen=new Set<string>();
  for(let index=0;index<actions.length;index++){
   const action=actions[index],binding=d.action_bindings[index],target=targets.get(action?.target_id),refs=action?.source_material_ids??action?.source_candidate_ids,selected=value.plan.actions[index],rule=actionUsageRule(action?.action_kind??'');
-  if(!obj(action)||!obj(binding)||!target||typeof action.text!=='string'||!action.text||action.text.length>600||action.claim_level!=='verification_action_only'
+  if(!obj(action)||!obj(binding)||!target||typeof action.text!=='string'||!action.text||!boundedText(action.text, 600)||action.claim_level!=='verification_action_only'
    ||action.plan_protocol!==planProtocol||action.display_origin!==planOrigin||!id(action.action_kind)||!['license_condition','usage_gap'].includes(action.basis_kind)
    ||!ids(action.basis_ids)||!action.basis_ids.length||!ids(action.usage_fields)||!action.usage_fields.every(k=>usageKeys.includes(k))||!ids(refs)
    ||!c.action_catalog.some(item=>canonical(item)===canonical(binding))||binding.kind!==action.action_kind||binding.target_id!==action.target_id||binding.basis_kind!==action.basis_kind

@@ -332,7 +332,18 @@ def _governance_parts(document: dict) -> Iterator[str]:
     ))
     labels = (("商业使用", "commercial"), ("对外分发", "distributed"), ("已修改", "modified"),
               ("网络服务", "network_service"))
-    yield _dependency_fields((label, "是" if observation["usage"][key] else "否") for label, key in labels)
+    declared_usage = _one_content(document, "formal_assessment").get("usage") or {}
+    def usage_label(key: str) -> str:
+        declared = declared_usage.get(key)
+        calculated = observation["usage"][key]
+        assumed = "是" if calculated else "否"
+        if declared is None:
+            return "未声明（按默认否试算）" if not calculated else "未声明（本次按是试算）"
+        if declared != calculated:
+            return f"声明为{'是' if declared else '否'}（本次按{assumed}试算）"
+        return assumed
+
+    yield _dependency_fields((label, usage_label(key)) for label, key in labels)
     yield "<h3>原始兼容状态统计</h3>"
     yield _dependency_fields((name, compatibility["summary"][name.lower()+"_count"])
                              for name in ("COMPATIBLE", "CONDITIONAL", "REVIEW_REQUIRED", "INCOMPATIBLE", "UNKNOWN"))

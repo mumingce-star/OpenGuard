@@ -145,6 +145,9 @@
           "enum": [
             "pypi",
             "npm",
+            "golang",
+            "cargo",
+            "maven",
             "unknown"
           ],
           "title": "Ecosystem",

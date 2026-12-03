@@ -1,3 +1,4 @@
+import { boundedText } from './textBounds';
 import type { Assessment } from './assessments';
 import { appendDependencyEvidencePage, readDependencyEvidencePage, type DependencyEvidenceFeed } from './dependencyEvidence';
 import { readMaterialClaims, type ClaimDelta, type ClaimState, type MaterialClaims } from './materialClaims';
@@ -90,7 +91,7 @@ const actionTexts = {
 
 const obj = (value: unknown): value is Record<string, any> => !!value && typeof value === 'object' && !Array.isArray(value);
 const keys = (value: unknown, fields: string) => obj(value) && Object.keys(value).sort().join(',') === fields.split(' ').sort().join(',');
-const text = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 65536;
+const text = (value: unknown): value is string => boundedText(value, 65536);
 const id = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,200}$/.test(value);
 const hash = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const ids = (value: unknown): value is string[] => Array.isArray(value) && value.every(id) && new Set(value).size === value.length;

@@ -66,7 +66,8 @@ jobs:
             tests/unit/test_task61_policy_waiver.py \
             tests/unit/test_task65_*.py \
             tests/unit/test_task69_*.py \
-            tests/unit/test_task73_*.py
+            tests/unit/test_task73_*.py \
+            tests/unit/test_task73b_*.py
       - name: Smoke-test the offline headless scan
         run: |
           scan=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json)
@@ -117,7 +118,8 @@ jobs:
             tests/task58-license-compatibility.test.mjs \
             tests/task61-policy-waiver.test.mjs \
             tests/task65-*.test.mjs \
-            tests/task73-spdx-rules.test.mjs
+            tests/task73-spdx-rules.test.mjs \
+            tests/task73b-audit-fixes.test.mjs
       - name: Scanner and deployment configuration tests
         working-directory: application
         run: |

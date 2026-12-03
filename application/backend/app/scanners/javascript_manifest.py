@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any
@@ -218,6 +219,31 @@ def _bounded(value: Any, depth: int = 0) -> None:
             _bounded(item, depth + 1)
 
 
+def validate_npm_lock_bounds(document: Any, validator: Callable[[Any, int], None]) -> None:
+    """Check v2/v3 lock structure, leaving oversized license strings to field-level rejection.
+
+    Dependency discovery never uses the license value. Keeping the original string
+    here lets the license consumer describe its rejection without discarding a
+    complete, file-size-bounded lock or weakening limits on any other field.
+    """
+    if (not isinstance(document, dict) or type(document.get("lockfileVersion")) is not int
+            or document["lockfileVersion"] not in (2, 3)
+            or not isinstance(document.get("packages"), dict)):
+        validator(document, 0)
+        return
+    for key, item in document.items():
+        validator(key, 1)
+        if key != "packages":
+            validator(item, 1)
+            continue
+        for package_path, record in item.items():
+            validator(package_path, 2)
+            if isinstance(record, dict) and isinstance(record.get("license"), str) and len(record["license"]) > 1000:
+                validator({k: v for k, v in record.items() if k != "license"}, 2)
+            else:
+                validator(record, 2)
+
+
 def _load(data: bytes, path: str) -> tuple[dict[str, Any] | None, JavascriptParserDiagnostic | None]:
     if data.startswith(b"\xef\xbb\xbf"):
         return None, _diag("manifest_encoding_invalid", path)
@@ -231,7 +257,10 @@ def _load(data: bytes, path: str) -> tuple[dict[str, Any] | None, JavascriptPars
         return None, _diag("manifest_duplicate_key", path)
     except (TypeError, ValueError, json.JSONDecodeError):
         return None, _diag("manifest_json_invalid", path)
-    _bounded(value)
+    if path.rsplit("/", 1)[-1] == "package-lock.json":
+        validate_npm_lock_bounds(value, _bounded)
+    else:
+        _bounded(value)
     return (value, None) if type(value) is dict else (None, _diag("manifest_field_invalid", path))
 
 

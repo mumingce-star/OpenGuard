@@ -1,3 +1,4 @@
+import { boundedText } from './textBounds';
 import { ApiError, request } from './scans';
 import type { Assessment } from './assessments';
 
@@ -17,7 +18,7 @@ const text = (v: unknown): v is string => typeof v === 'string' && !!v;
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(text);
 function fail(): never { throw new Error('整改任务响应不符合冻结 Task API 契约。'); }
 export function validateTask(v: unknown, scanId: string, assessmentId: string): RemediationTask {
-  if (!record(v) || v.schema_version !== '1.0' || !text(v.task_id) || v.scan_id !== scanId || !record(v.assessment_ref) || v.assessment_ref.assessment_id !== assessmentId || v.assessment_ref.scan_id !== scanId || v.assessment_ref.formal !== true || !Number.isInteger(v.assessment_ref.version) || !text(v.assessment_ref.facts_hash) || !text(v.assessment_ref.usage_hash) || !text(v.assessment_ref.rule_version) || !record(v.origin) || !kinds.includes(String(v.origin.kind)) || !text(v.origin.source_pointer) || !v.origin.source_pointer.startsWith('/') || !text(v.origin.source_hash) || !strings(v.resource_ids) || !Array.isArray(v.evidence_refs) || !v.evidence_refs.every(ref => record(ref) && (ref.namespace === 'scan' ? ref.scan_id === scanId && text(ref.evidence_id) : ref.namespace === 'profile_observation' && text(ref.observation_id))) || !text(v.title) || !statuses.includes(v.status as TaskStatus) || typeof v.note !== 'string' || v.note.length > 2000 || (['done', 'dismissed'].includes(String(v.status)) && !v.note.trim()) || !Number.isInteger(v.version) || Number(v.version) < 1 || typeof v.superseded !== 'boolean' || !text(v.created_at) || !text(v.updated_at) || !Number.isFinite(Date.parse(v.updated_at))) fail();
+  if (!record(v) || v.schema_version !== '1.0' || !text(v.task_id) || v.scan_id !== scanId || !record(v.assessment_ref) || v.assessment_ref.assessment_id !== assessmentId || v.assessment_ref.scan_id !== scanId || v.assessment_ref.formal !== true || !Number.isInteger(v.assessment_ref.version) || !text(v.assessment_ref.facts_hash) || !text(v.assessment_ref.usage_hash) || !text(v.assessment_ref.rule_version) || !record(v.origin) || !kinds.includes(String(v.origin.kind)) || !text(v.origin.source_pointer) || !v.origin.source_pointer.startsWith('/') || !text(v.origin.source_hash) || !strings(v.resource_ids) || !Array.isArray(v.evidence_refs) || !v.evidence_refs.every(ref => record(ref) && (ref.namespace === 'scan' ? ref.scan_id === scanId && text(ref.evidence_id) : ref.namespace === 'profile_observation' && text(ref.observation_id))) || !text(v.title) || !statuses.includes(v.status as TaskStatus) || typeof v.note !== 'string' || !boundedText(v.note, 2000, 0) || (['done', 'dismissed'].includes(String(v.status)) && !v.note.trim()) || !Number.isInteger(v.version) || Number(v.version) < 1 || typeof v.superseded !== 'boolean' || !text(v.created_at) || !text(v.updated_at) || !Number.isFinite(Date.parse(v.updated_at))) fail();
   return v as RemediationTask;
 }
 function prefix(scanId: string, assessmentId: string) { return '/scans/' + encodeURIComponent(scanId) + '/assessments/' + encodeURIComponent(assessmentId) + '/remediation-tasks'; }
@@ -45,7 +46,7 @@ export async function deriveTasks(scanId: string, assessment: Assessment & { fac
   return raw.items.map(item => validateTask(item, scanId, assessment.id));
 }
 export async function patchTask(scanId: string, assessmentId: string, task: RemediationTask, changes: { status?: TaskStatus; note?: string }) {
-  if (!('status' in changes || 'note' in changes) || (changes.status && !statuses.includes(changes.status)) || (changes.note !== undefined && changes.note.length > 2000)) throw new Error('任务更新内容无效。');
+  if (!('status' in changes || 'note' in changes) || (changes.status && !statuses.includes(changes.status)) || (changes.note !== undefined && !boundedText(changes.note, 2000, 0))) throw new Error('任务更新内容无效。');
   const raw = await request(prefix(scanId, assessmentId) + '/' + encodeURIComponent(task.task_id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expected_version: task.version, ...changes }) });
   const updated = validateTask(raw, scanId, assessmentId);
   if (updated.task_id !== task.task_id || updated.version <= task.version) fail();

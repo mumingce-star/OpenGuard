@@ -29,7 +29,7 @@ from app.pipeline.worker import PipelineError, PipelinePlan, PipelineStageFailur
 from app.pipeline.ai_assets import AIAssetScan, apply_ai_asset_licenses
 from app.pipeline.external_scans import ExternalScanFacts, merge_external_components, apply_external_licenses
 from app.pipeline.license_rules import apply_license_rules
-from app.pipeline.manifest_licenses import ManifestLicenseBinding, apply_manifest_licenses
+from app.pipeline.manifest_licenses import ManifestLicenseBinding, ManifestLicenseRejection, apply_manifest_licenses
 from app.scanners import (
     JavascriptP0MappingResult,
     JavascriptParseStatus,
@@ -62,6 +62,7 @@ class DependencyConsumerResult:
     manifest_licenses: tuple[ManifestLicenseBinding, ...] = ()
     ai_scan: AIAssetScan | None = None
     dependency_observations: tuple[ObservationMapping, ...] = ()
+    rejected_manifest_licenses: tuple[ManifestLicenseRejection, ...] = ()
 
 
 @dataclass
@@ -364,7 +365,8 @@ def build_dependency_plan(
 
     def normalize(run: ScanRun) -> ScanRun:
         bindings = state.consumer_result.manifest_licenses if state.consumer_result else ()
-        normalized = apply_manifest_licenses(run, bindings)
+        rejected = state.consumer_result.rejected_manifest_licenses if state.consumer_result else ()
+        normalized = apply_manifest_licenses(run, bindings, rejected)
         # The v4 declaration requires the saved license's evidence to be linked
         # from the component too. Root package declarations already link it.
         lock_declarations = {

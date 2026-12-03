@@ -89,7 +89,7 @@ def _consume_dependencies(session: ReadOnlyScanSession, clock: Callable[[], date
     javascript_mapping, root_licenses = collect_root_package(
         session, javascript_mapping, clock(), total_read_budget=READ_LIMITS.total_max_bytes,
     )
-    manifest_licenses = collect_manifest_licenses(
+    manifest_licenses, rejected_licenses = collect_manifest_licenses(
         session, javascript_mapping, clock(), total_read_budget=READ_LIMITS.total_max_bytes,
     )
     ai_scan = collect_ai_assets(session, clock(), total_read_budget=READ_LIMITS.total_max_bytes)
@@ -115,6 +115,7 @@ def _consume_dependencies(session: ReadOnlyScanSession, clock: Callable[[], date
     return DependencyConsumerResult(
         lanes=(LaneResult("python", python_mapping), LaneResult("javascript", javascript_mapping)),
         manifest_licenses=root_licenses + manifest_licenses + python_root_licenses + tuple(observed_root_licenses),
+        rejected_manifest_licenses=rejected_licenses,
         ai_scan=ai_scan,
         dependency_observations=tuple(dependency_observations),
     )

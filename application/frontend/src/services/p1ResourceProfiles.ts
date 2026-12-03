@@ -1,3 +1,4 @@
+import { boundedText } from './textBounds';
 import { ApiError, request } from "./scans";
 import type {
   ProfileEvidenceRef,
@@ -71,7 +72,7 @@ function metadataObservation(value: unknown): ProfileMetadataObservation {
       !text(item.source_url) || !item.source_url.startsWith("https://") ||
       !text(item.fetched_at) || !Number.isFinite(Date.parse(item.fetched_at)) || !item.fetched_at.endsWith("Z") ||
       !text(item.content_hash) || !hash.test(item.content_hash) || !text(item.parser_version) ||
-      typeof item.bounded_excerpt !== "string" || item.bounded_excerpt.length > 1000 ||
+      typeof item.bounded_excerpt !== "string" || !boundedText(item.bounded_excerpt, 1000, 0) ||
       !status(item.verification_status) || !strings(item.coverage_gaps) ||
       item.full_response_replay_available !== false || !Array.isArray(item.fields))
     throw new Error("资源 Profile 的 metadata observation 无效。");

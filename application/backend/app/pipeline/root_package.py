@@ -19,7 +19,7 @@ from packaging.version import Version
 from app.domain.models import Component, Evidence, HashValue, ProducerRef
 from app.ingestion import ReadOnlyScanSession
 from app.licenses import normalize_license, parse_license_expression
-from app.pipeline.manifest_licenses import ManifestLicenseBinding, _bounded, _pairs
+from app.pipeline.manifest_licenses import ManifestLicenseBinding, _bounded, _field_excerpt, _pairs
 from app.scanners import JavascriptP0MappingResult, PythonP0MappingResult
 from app.scanners.dependency_observation_mapper import ObservationMapping
 from app.scanners.javascript_manifest import _exact, _name
@@ -34,13 +34,6 @@ def _supported_root_license(text) -> bool:
         return False
     parsed = parse_license_expression(text)
     return parsed.supported and len(parsed.expression) <= 1000
-
-
-def _field_excerpt(value) -> str | None:
-    # Evidence retains its locator and the full original file digest when the
-    # JSON spelling (including quotes and escapes) exceeds the excerpt budget.
-    excerpt = json.dumps(value, ensure_ascii=False)
-    return excerpt if len(excerpt) <= 1000 else None
 
 
 def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0MappingResult | None,
