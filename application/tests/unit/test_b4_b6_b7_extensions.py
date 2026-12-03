@@ -32,9 +32,9 @@ def test_b4_keeps_unknown_license_pending() -> None:
     assert license_expression.verification_status is VerificationStatus.PENDING
 
 
-def test_b5_ruleset_covers_fifteen_explicit_license_families() -> None:
+def test_b5_ruleset_covers_forty_explicit_license_identifiers() -> None:
     ruleset = load_ruleset()
-    assert len(ruleset.rules) == 15
+    assert len(ruleset.rules) == 40
     assert {"MIT", "Apache-2.0", "GPL-3.0-only", "AGPL-3.0-only", "Unlicense"}.issubset(
         {license_id for rule in ruleset.rules for license_id in rule.license_ids}
     )

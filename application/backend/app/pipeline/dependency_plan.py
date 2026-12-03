@@ -40,7 +40,7 @@ from app.scanners import (
     parse_javascript_manifests,
     parse_python_manifests,
 )
-from app.scanners.dependency_observation_mapper import ObservationMapping
+from app.scanners.dependency_observation_mapper import ObservationMapping, coalesce_go_subjects
 from app.scanners.ecosystem_coordinates import (
     LOCK_FORMATS, LOCK_PRODUCER, MANIFEST_FORMATS, MANIFEST_PRODUCER, MULTI_ECOSYSTEMS, observation_version,
 )
@@ -285,6 +285,7 @@ def build_dependency_plan(
         errors: list[ScanError] = list(state.external.errors) if state.external else []
         if observations:
             errors.extend(_lock_version_conflicts(components, evidence))
+            components = coalesce_go_subjects(components, observations)
         new_gaps = {}
         for mapping in observations:
             if mapping.format not in MANIFEST_FORMATS | LOCK_FORMATS:

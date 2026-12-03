@@ -450,9 +450,9 @@ def _task49_python_roots(run):
         ('[project]\nname="Example_Python.Root"\nversion="1.2.post1"\nlicense={file="LICENSE"}\n',
          "/project", None),
         ('[project]\nname="Example_Python.Root"\nversion="1.2.post1"\nlicense="MIT OR ISC"\n',
-         "/project", None),
+         "/project", "MIT OR ISC"),
         ('[project]\nname="Example_Python.Root"\nversion="1.2.post1"\nlicense="mit"\n',
-         "/project", None),
+         "/project", "MIT"),
         ('[project]\nname="Example_Python.Root"\nversion="1.2.post1"\nlicense="MIT"\ndynamic=["license"]\n',
          "/project", None),
     ],
@@ -474,7 +474,7 @@ def test_task49_python_root_uses_static_exact_identity_and_license(zip_gateway, 
         locators.add(license_path)
         (expression,) = [item for item in run.licenses if item.id == component.license_expression_id]
         assert expression.expression == expected_license
-        assert expression.normalized_ids == [expected_license]
+        assert expression.normalized_ids == (["ISC", "MIT"] if expected_license == "MIT OR ISC" else [expected_license])
         assert expression.evidence_ids == [fields[license_path].id]
     else:
         assert component.license_expression_id is None

@@ -75,7 +75,7 @@ def _root(document: dict, path: str, gaps: list[Gap]) -> RootObservation | None:
     license_text = package.get("license")
     license = None
     if ("license-file" not in package and type(license_text) is str
-            and 1 <= len(license_text) <= 200 and all(32 <= ord(c) <= 126 for c in license_text)):
+            and 1 <= len(license_text) <= 1000):
         license = ("/package/license", license_text)
     return RootObservation(name, version, _purl(name, version),
                            (("/package/name", name), ("/package/version", version)), license)

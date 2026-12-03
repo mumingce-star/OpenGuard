@@ -1,5 +1,5 @@
 {
-  "ruleset_version": "2026.09.2",
+  "ruleset_version": "2026.12.1",
   "rules": [
     {
       "id": "LIC-MIT-NOTICE",
@@ -141,6 +141,131 @@
       "id": "LIC-UNLICENSE-PROVENANCE", "version": "1.0.0", "license_ids": ["Unlicense"], "severity": "info", "title": "Review Unlicense provenance",
       "obligation": {"action": "retain_provenance_record", "trigger": "Verified Unlicense material is included", "description": "Retain source and license evidence for the selected material."},
       "remediation": {"summary": "Record Unlicense provenance", "steps": ["Keep verified license evidence", "Review source-specific notices"]}
+    },
+    {
+      "id": "LIC-GPL-2.0-OR-LATER-REVIEW", "version": "1.0.0", "license_ids": ["GPL-2.0-or-later"], "severity": "high", "title": "Review GPL-2.0-or-later terms",
+      "obligation": {"action": "review_corresponding_source", "trigger": "Covered code is used, modified or conveyed", "description": "Check the chosen version, corresponding-source terms and conveyance notices."},
+      "remediation": {"summary": "Check the evidence and applicable GPL-2.0-or-later requirements", "steps": ["Record the exact applicable license version and usage", "Review source delivery and notices against the verified text"]}
+    },
+    {
+      "id": "LIC-GPL-3.0-OR-LATER-REVIEW", "version": "1.0.0", "license_ids": ["GPL-3.0-or-later"], "severity": "high", "title": "Review GPL-3.0-or-later terms",
+      "obligation": {"action": "review_corresponding_source", "trigger": "Covered code is used, modified or conveyed", "description": "Check the chosen version, corresponding-source terms and conveyance notices."},
+      "remediation": {"summary": "Check the evidence and applicable GPL-3.0-or-later requirements", "steps": ["Record the exact applicable license version and usage", "Review source delivery and notices against the verified text"]}
+    },
+    {
+      "id": "LIC-AGPL-3.0-OR-LATER-REVIEW", "version": "1.0.0", "license_ids": ["AGPL-3.0-or-later"], "severity": "high", "title": "Review AGPL-3.0-or-later terms",
+      "obligation": {"action": "review_network_source_offer", "trigger": "Covered code is used, modified or conveyed", "description": "Check the chosen version, distribution and remote-interaction source-offer terms."},
+      "remediation": {"summary": "Check the evidence and applicable AGPL-3.0-or-later requirements", "steps": ["Record the exact applicable license version and usage", "Review source delivery and notices against the verified text"]}
+    },
+    {
+      "id": "LIC-LGPL-2.1-OR-LATER-REVIEW", "version": "1.0.0", "license_ids": ["LGPL-2.1-or-later"], "severity": "high", "title": "Review LGPL-2.1-or-later terms",
+      "obligation": {"action": "review_library_linking", "trigger": "Covered code is used, modified or conveyed", "description": "Check the chosen version, library changes, relinking and accompanying source and notices."},
+      "remediation": {"summary": "Check the evidence and applicable LGPL-2.1-or-later requirements", "steps": ["Record the exact applicable license version and usage", "Review source delivery and notices against the verified text"]}
+    },
+    {
+      "id": "LIC-LGPL-3.0-ONLY-REVIEW", "version": "1.0.0", "license_ids": ["LGPL-3.0-only"], "severity": "high", "title": "Review LGPL-3.0-only terms",
+      "obligation": {"action": "review_library_linking", "trigger": "Covered code is used, modified or conveyed", "description": "Check the chosen version, library changes, relinking and accompanying source and notices."},
+      "remediation": {"summary": "Check the evidence and applicable LGPL-3.0-only requirements", "steps": ["Record the exact applicable license version and usage", "Review source delivery and notices against the verified text"]}
+    },
+    {
+      "id": "LIC-LGPL-3.0-OR-LATER-REVIEW", "version": "1.0.0", "license_ids": ["LGPL-3.0-or-later"], "severity": "high", "title": "Review LGPL-3.0-or-later terms",
+      "obligation": {"action": "review_library_linking", "trigger": "Covered code is used, modified or conveyed", "description": "Check the chosen version, library changes, relinking and accompanying source and notices."},
+      "remediation": {"summary": "Check the evidence and applicable LGPL-3.0-or-later requirements", "steps": ["Record the exact applicable license version and usage", "Review source delivery and notices against the verified text"]}
+    },
+    {
+      "id": "LIC-CDDL-1.0-FILE-RECIPROCITY", "version": "1.0.0", "license_ids": ["CDDL-1.0"], "severity": "medium", "title": "Review CDDL-1.0 terms",
+      "obligation": {"action": "review_covered_files", "trigger": "Covered files are distributed", "description": "Review availability of source for covered files, including modifications, and preserve applicable notices."},
+      "remediation": {"summary": "Check the evidence and applicable CDDL-1.0 requirements", "steps": ["Identify covered files and changes", "Check source availability and distribution notices"]}
+    },
+    {
+      "id": "LIC-0BSD-PROVENANCE", "version": "1.0.0", "license_ids": ["0BSD"], "severity": "info", "title": "Review 0BSD terms",
+      "obligation": {"action": "retain_provenance_record", "trigger": "Material identified as 0BSD is included", "description": "Verify the source and the short license text. Its grant does not impose redistribution attribution."},
+      "remediation": {"summary": "Check the evidence and applicable 0BSD requirements", "steps": ["Record the source and matching text", "Check the scope and any separate third-party material"]}
+    },
+    {
+      "id": "LIC-MIT-0-PROVENANCE", "version": "1.0.0", "license_ids": ["MIT-0"], "severity": "info", "title": "Review MIT-0 terms",
+      "obligation": {"action": "retain_provenance_record", "trigger": "Material identified as MIT-0 is included", "description": "Verify MIT No Attribution provenance and distinguish it from the notice condition in MIT."},
+      "remediation": {"summary": "Check the evidence and applicable MIT-0 requirements", "steps": ["Record the original grant", "Check which files it covers"]}
+    },
+    {
+      "id": "LIC-ZLIB-ORIGIN", "version": "1.0.0", "license_ids": ["Zlib"], "severity": "low", "title": "Review Zlib terms",
+      "obligation": {"action": "review_origin_and_changes", "trigger": "Source is redistributed or altered", "description": "Preserve the notice in source distributions, avoid misrepresenting origin and plainly mark altered versions."},
+      "remediation": {"summary": "Check the evidence and applicable Zlib requirements", "steps": ["Retain the source notice", "Identify altered versions and describe their origin"]}
+    },
+    {
+      "id": "LIC-BSL-1.0-NOTICE", "version": "1.0.0", "license_ids": ["BSL-1.0"], "severity": "low", "title": "Review BSL-1.0 terms",
+      "obligation": {"action": "retain_license_notice", "trigger": "Boost-licensed software or derivatives are redistributed", "description": "Check retention of copyright notices and the license statement, including the exception for machine-executable object code."},
+      "remediation": {"summary": "Check the evidence and applicable BSL-1.0 requirements", "steps": ["Verify the Boost license text", "Check notices for the chosen delivery form"]}
+    },
+    {
+      "id": "LIC-ARTISTIC-2.0-DISTRIBUTION", "version": "1.0.0", "license_ids": ["Artistic-2.0"], "severity": "medium", "title": "Review Artistic-2.0 terms",
+      "obligation": {"action": "review_modified_distribution", "trigger": "Standard or modified versions are redistributed", "description": "Review the conditions for distributing modified versions alongside the license and original notices."},
+      "remediation": {"summary": "Check the evidence and applicable Artistic-2.0 requirements", "steps": ["Identify standard and modified versions", "Document the distribution option that covers the changes"]}
+    },
+    {
+      "id": "LIC-PYTHON-2.0-NOTICE", "version": "1.0.0", "license_ids": ["Python-2.0"], "severity": "low", "title": "Review Python-2.0 terms",
+      "obligation": {"action": "review_python_notices", "trigger": "Python-licensed code or a derivative is distributed", "description": "Review retention of the license agreements and copyright notices and the summary of changes for derivatives."},
+      "remediation": {"summary": "Check the evidence and applicable Python-2.0 requirements", "steps": ["Identify applicable agreements in the distribution", "Check notices and summarize changes"]}
+    },
+    {
+      "id": "LIC-POSTGRESQL-NOTICE", "version": "1.0.0", "license_ids": ["PostgreSQL"], "severity": "low", "title": "Review PostgreSQL terms",
+      "obligation": {"action": "retain_license_notice", "trigger": "Covered software or documentation is copied", "description": "Check preservation of the copyright, permission and disclaimer notices."},
+      "remediation": {"summary": "Check the evidence and applicable PostgreSQL requirements", "steps": ["Locate the verified text", "Retain the applicable notices in copies"]}
+    },
+    {
+      "id": "LIC-NCSA-NOTICE", "version": "1.0.0", "license_ids": ["NCSA"], "severity": "low", "title": "Review NCSA terms",
+      "obligation": {"action": "retain_license_notice", "trigger": "Source or binaries are redistributed", "description": "Review the source or binary notice and disclaimer requirements and the non-endorsement clause."},
+      "remediation": {"summary": "Check the evidence and applicable NCSA requirements", "steps": ["Check notices for the distribution form", "Review any use of contributor names"]}
+    },
+    {
+      "id": "LIC-UPL-1.0-NOTICE", "version": "1.0.0", "license_ids": ["UPL-1.0"], "severity": "low", "title": "Review UPL-1.0 terms",
+      "obligation": {"action": "retain_license_notice", "trigger": "Covered software is included in a copy or substantial portion", "description": "Review retention of the copyright notice and license or its permitted reference."},
+      "remediation": {"summary": "Check the evidence and applicable UPL-1.0 requirements", "steps": ["Locate source and license evidence", "Check the accompanying notice or reference"]}
+    },
+    {
+      "id": "LIC-BLUEOAK-1.0.0-NOTICE", "version": "1.0.0", "license_ids": ["BlueOak-1.0.0"], "severity": "low", "title": "Review BlueOak-1.0.0 terms",
+      "obligation": {"action": "retain_license_notice", "trigger": "Others receive the software", "description": "Check delivery of the license text or the permitted link with the software."},
+      "remediation": {"summary": "Check the evidence and applicable BlueOak-1.0.0 requirements", "steps": ["Identify the covered material", "Document where recipients receive the license"]}
+    },
+    {
+      "id": "LIC-WTFPL-PROVENANCE", "version": "1.0.0", "license_ids": ["WTFPL"], "severity": "info", "title": "Review WTFPL terms",
+      "obligation": {"action": "retain_provenance_record", "trigger": "Material is declared under WTFPL", "description": "Verify the applicable text and origin, including the license-name condition if the license text itself is changed."},
+      "remediation": {"summary": "Check the evidence and applicable WTFPL requirements", "steps": ["Record the exact license notice", "Check that the grant applies to the distributed files"]}
+    },
+    {
+      "id": "LIC-EPL-1.0-RECIPROCITY", "version": "1.0.0", "license_ids": ["EPL-1.0"], "severity": "medium", "title": "Review EPL-1.0 terms",
+      "obligation": {"action": "review_covered_source", "trigger": "Covered code or contributions are distributed", "description": "Review source availability for the covered program and distinguish separate modules from modifications."},
+      "remediation": {"summary": "Check the evidence and applicable EPL-1.0 requirements", "steps": ["Identify covered source and modifications", "Check source and notice delivery for the selected form"]}
+    },
+    {
+      "id": "LIC-EUPL-1.2-RECIPROCITY", "version": "1.0.0", "license_ids": ["EUPL-1.2"], "severity": "high", "title": "Review EUPL-1.2 terms",
+      "obligation": {"action": "review_reciprocal_compatibility", "trigger": "A covered work is distributed or communicated", "description": "Review source provision, notices, and the specific conditions for any compatible-license route."},
+      "remediation": {"summary": "Check the evidence and applicable EUPL-1.2 requirements", "steps": ["Record the downstream license and intended acts", "Check the compatibility appendix and source provision"]}
+    },
+    {
+      "id": "LIC-OFL-1.1-FONT", "version": "1.0.0", "license_ids": ["OFL-1.1"], "severity": "medium", "title": "Review OFL-1.1 terms",
+      "obligation": {"action": "review_font_distribution", "trigger": "A font is bundled, sold, redistributed or modified", "description": "Review reserved font names, the restriction on selling fonts by themselves, and the license accompanying the font software."},
+      "remediation": {"summary": "Check the evidence and applicable OFL-1.1 requirements", "steps": ["Identify the font and any reserved names", "Review the packaging and names of modified fonts"]}
+    },
+    {
+      "id": "LIC-CC-BY-SA-4.0-SHAREALIKE", "version": "1.0.0", "license_ids": ["CC-BY-SA-4.0"], "severity": "medium", "title": "Review CC-BY-SA-4.0 terms",
+      "obligation": {"action": "review_content_attribution", "trigger": "Licensed material or adaptations are shared", "description": "Review creator attribution, license link, indication of modifications and ShareAlike conditions for adaptations."},
+      "remediation": {"summary": "Check the evidence and applicable CC-BY-SA-4.0 requirements", "steps": ["Identify credited creators and changes", "Check the license of the adaptation"]}
+    },
+    {
+      "id": "LIC-BUSL-1.1-PRODUCTION", "version": "1.0.0", "license_ids": ["BUSL-1.1"], "severity": "high", "title": "Review BUSL-1.1 terms",
+      "obligation": {"action": "review_additional_use_grant", "trigger": "Production use or redistribution is proposed", "description": "Check the licensor-specific Additional Use Grant, Change Date and Change License before relying on production rights."},
+      "remediation": {"summary": "Check the evidence and applicable BUSL-1.1 requirements", "steps": ["Read the terms for this release", "Record permitted production uses and the effective change date"]}
+    },
+    {
+      "id": "LIC-SSPL-1.0-SERVICE", "version": "1.0.0", "license_ids": ["SSPL-1.0"], "severity": "high", "title": "Review SSPL-1.0 terms",
+      "obligation": {"action": "review_service_source", "trigger": "Covered software is distributed or its functionality offered to third parties as a service", "description": "Review distribution terms and the scope of service source code required when offering the program as a service."},
+      "remediation": {"summary": "Check the evidence and applicable SSPL-1.0 requirements", "steps": ["Identify the service and components used to run it", "Review the service-source and redistribution conditions"]}
+    },
+    {
+      "id": "LIC-ELASTIC-2.0-RESTRICTIONS", "version": "1.0.0", "license_ids": ["Elastic-2.0"], "severity": "high", "title": "Review Elastic-2.0 terms",
+      "obligation": {"action": "review_service_restrictions", "trigger": "Software is used, modified, distributed or offered as a service", "description": "Review managed-service restrictions, license-key functionality and retention of licensing notices."},
+      "remediation": {"summary": "Check the evidence and applicable Elastic-2.0 requirements", "steps": ["Document access provided to third parties", "Check restrictions and preserve the required notices"]}
     }
   ]
 }

@@ -175,7 +175,7 @@ def _bounded_matrix(run, licenses):
         expression = _component_license_text(component, licenses)
         if expression:
             parsed = parse_license_expression(expression)
-            if parsed.supported and len(set(parsed.operators)) <= 1:
+            if parsed.supported:
                 expressions.add(canonicalize_compatibility_expression(expression))
                 if len(expressions) > _MAX_MATRIX_LICENSES:
                     raise ReportItemCapacityError("report_generation_capacity_exceeded")

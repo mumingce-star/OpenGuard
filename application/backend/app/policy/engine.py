@@ -6,10 +6,10 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 
 from app.licenses.compatibility import (
-    _evaluate_internal_and_contradiction, canonicalize_compatibility_expression,
+    _SOURCE_AVAILABLE, _evaluate_internal_and_contradiction, _target_bundle, canonicalize_compatibility_expression,
     evaluate_scan_compatibility, evaluate_target_expression,
 )
-from app.licenses.spdx import parse_license_expression
+from app.licenses.spdx import ExpressionBudgetExceeded, canonical_node, obligation_bundles, parse_license_expression
 from app.policy.models import (
     OrganizationPolicyDocument, PolicyEvaluationSummary, WaiverExportBundle,
     canonical_digest, format_utc_iso, parse_utc_iso,
@@ -78,29 +78,47 @@ def _component_choice(item, target, usage, rules, overrides):
     base = _baseline(item)
     expression = item["declared_license"]
     parsed = parse_license_expression(expression) if expression else None
-    supported = bool(parsed and parsed.supported and len(set(parsed.operators)) <= 1)
+    supported = bool(parsed and parsed.tree)
     override = overrides.get((item["ecosystem"], item["name"], item["version"]))
-    if override and (supported or override.decision != "PASS"):
+    if not supported:
+        return override if override and override.decision != "PASS" else base
+    try:
+        bundles = obligation_bundles(canonical_node(parsed.tree))
+    except ExpressionBudgetExceeded:
+        return max((base, override), key=_rank) if override else base
+
+    # An unrecognized exception pairing or unresolved mixed baseline is not a basis for an allowance.
+    new_syntax = "WITH" in parsed.operators or len(set(parsed.operators)) > 1
+    if override and (override.decision != "PASS" or not new_syntax or
+                     (base.decision != "UNKNOWN" and base.rule_id != "COMPAT-WITH-OUT-OF-SCOPE")):
         return override
-    if not supported or not any(term in rules for term in parsed.normalized_ids):
+    if not any(identifier in rules for identifier in parsed.normalized_ids):
         return base
-    terms = []
-    partial = False
-    for term in parsed.normalized_ids:
-        if term in rules:
-            terms.append(rules[term])
+    retain_branch_baseline = new_syntax or target in _SOURCE_AVAILABLE
+    choices = []
+    for bundle in bundles:
+        terms = []
+        partial = False
+        for term in bundle:
+            identifier, _, exception = term.partition(" WITH ")
+            rule = rules.get(identifier)
+            if rule is None or exception:
+                partial = True
+                terms.append(_baseline(evaluate_target_expression(target, term, usage)))
+            if rule:
+                terms.append(rule)
+        if retain_branch_baseline or any(term in _SOURCE_AVAILABLE for term in bundle):
+            # An atomic organization rule does not approve a source-use restriction,
+            # an exception's conditions, or contradictions within a selected branch.
+            terms.append(_baseline(_target_bundle(target, bundle, usage)))
         else:
-            partial = True
-            terms.append(_baseline(evaluate_target_expression(target, term, usage)))
-    if "OR" in parsed.operators:
-        return min(terms, key=_rank)
-    if "AND" in parsed.operators:
-        internal = _evaluate_internal_and_contradiction(parsed.normalized_ids, usage)
-        if internal is not None:
-            terms.append(_baseline(internal))
-    if partial or base.rule_id == "COMPAT-SELF-INCOMPATIBLE-AND":
-        terms.append(base)
-    return max(terms, key=_rank)
+            internal = _evaluate_internal_and_contradiction(bundle, usage)
+            if internal:
+                terms.append(_baseline(internal))
+        if "OR" not in parsed.operators and (partial or base.rule_id == "COMPAT-SELF-INCOMPATIBLE-AND"):
+            terms.append(base)
+        choices.append(max(terms, key=_rank))
+    return min(choices, key=_rank)
 
 
 def _hard_blocks(root_license_checks, diagnostics, skipped_entries):

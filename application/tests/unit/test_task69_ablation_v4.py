@@ -66,10 +66,11 @@ def test_task69_ablation_production_rejections_preserve_a0(offline_result):
     for eco in ("golang", "cargo", "maven"):
         assert per_resource[eco]
         assert all(c["rejection"] == "v4_context_target_mismatch" for c in per_resource[eco])
-    # go.mod and go.sum retain separate resources. The benchmark does not choose one arbitrarily.
+    # The sealed manifest and matching lock now bind the same Go resource.
+    # Go is still outside the production action-plan protocol.
     go, = [r for r in fallback if r["ecosystem"] == "golang"]
-    assert go["subject"] is None and go["A2"]["context_error"] == "no_unique_scanned_subject"
-    assert len({c["resource_id"] for c in per_resource["golang"]}) >= 2
+    assert go["subject"] is not None and go["A2"]["context_error"] == "v4_unsupported_ecosystem"
+    assert [entry["resource_id"] for entry in per_resource["golang"]] == [go["subject"]["resource_id"]]
     assert all(row["A2"]["attempts"] == [] and row["A2"]["output"] == row["A0"]["output"] for row in fallback)
     assert any(row["A2"]["output"]["citations"] for row in rows if row["A2"]["output_origin"] == "validated_plan")
     assert not (ROOT / "runtime").exists()

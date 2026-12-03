@@ -14,7 +14,7 @@ import json
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterator, Mapping, Sequence
 
 from app.domain.models import (
     AIAsset,
@@ -31,6 +31,7 @@ from app.domain.models import (
     VerificationStatus,
 )
 from app.licenses import parse_license_expression
+from app.licenses.spdx import ExpressionNode, Term
 
 
 _NAMESPACE = uuid.UUID("5c8e3f3c-9811-5feb-9ec5-2c6ae7c90c6e")
@@ -171,6 +172,14 @@ def _finding(
     )
 
 
+def _terms(node: ExpressionNode) -> Iterator[Term]:
+    if isinstance(node, Term):
+        yield node
+    else:
+        for child in node.children:
+            yield from _terms(child)
+
+
 def evaluate(
     resource: Component | AIAsset,
     license_expression: LicenseExpression,
@@ -181,8 +190,8 @@ def evaluate(
     """Evaluate one resource/license relationship using verified evidence only.
 
     License normalization is deliberately supplied by B4 through
-    ``normalized_ids``.  This evaluator does not parse SPDX expressions or
-    infer a license from scanner text.
+    ``normalized_ids``.  The parser checks that those identifiers agree with the
+    stored expression and preserves license choices and exception terms.
     """
 
     resource_kind, resource_id = _resource_fields(resource)
@@ -245,7 +254,7 @@ def evaluate(
             resource_kind=resource_kind, resource_id=resource_id, outcome=FindingOutcome.UNKNOWN,
             severity=Severity.INFO, title="No rule for normalized license", rule_id="license-rule-coverage",
             rule_version=selected.version,
-            trigger="No loaded rule matches: " + ", ".join(uncovered_labels),
+            trigger=("No loaded rule matches: " + ", ".join(uncovered_labels))[:1000],
             evidence_ids=source_ids, confidence=0.0,
         ) if uncovered_labels else None
     if "OR" in parsed.operators:
@@ -266,6 +275,19 @@ def evaluate(
     obligations: list[Obligation] = []
     findings: list[RiskFinding] = []
     remediations: list[Remediation] = []
+    if "WITH" in parsed.operators and parsed.tree is not None:
+        # A qualified term has distinct obligations. Unqualified siblings in
+        # the same conjunction still carry their own evidence-backed duties.
+        bare_ids = {term.license_id for term in _terms(parsed.tree) if term.exception is None}
+        matching = [rule for rule in matching if bare_ids.intersection(rule.license_ids)]
+        findings.append(_finding(
+            resource_kind=resource_kind, resource_id=resource_id,
+            outcome=FindingOutcome.REVIEW_REQUIRED, severity=Severity.INFO,
+            title="Review the scope of the declared license exception",
+            rule_id="license-exception-review", rule_version=selected.version,
+            trigger="Verify the exception text, covered material and conditions of use",
+            evidence_ids=source_ids, confidence=0.0,
+        ))
     producer = _producer(selected)
     for rule in matching:
         obligation_id = _id("obl", [license_expression.id, rule.id, rule.version, source_ids])

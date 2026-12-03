@@ -396,7 +396,7 @@ class LicenseExpression(P0Model):
     ID_PREFIX: ClassVar[str] = "lic"
 
     id: str
-    expression: str = Field(min_length=1, max_length=500)
+    expression: str = Field(min_length=1, max_length=1000)
     normalized_ids: list[str] = Field(default_factory=list)
     source_url: str | None = None
     evidence_ids: list[str] = Field(min_length=1)

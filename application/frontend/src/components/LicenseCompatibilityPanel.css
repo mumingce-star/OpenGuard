@@ -5,16 +5,22 @@
 
 .og-compat-target-select {
   display: flex;
-  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0;
   font-size: 12px;
 }
 
+.og-compat-target-select input,
 .og-compat-target-select select {
   min-height: 30px;
   padding: 4px 8px;
+}
+
+.og-compat-target-select input {
+  width: 10rem;
+  max-width: 100%;
 }
 
 .og-compat-message,

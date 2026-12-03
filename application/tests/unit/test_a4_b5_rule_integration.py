@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -60,14 +61,21 @@ def test_verified_license_fact_produces_b5_aggregate_and_ruleset_provenance() ->
     assert result.findings[0].remediation_id == result.remediations[0].id
     assert result.remediations[0].generated_by.name == "openguard-license-rules"
     assert result.summary.finding_counts["review_required"] == 1
-    assert result.provenance.ruleset_version == "2026.09.2"
+    assert result.provenance.ruleset_version == "2026.12.1"
 
 
 def test_imported_ruleset_retains_fifteen_teammate_rules() -> None:
     ruleset = load_ruleset()
 
-    assert ruleset.version == "2026.09.2"
-    assert len(ruleset.rules) == 15
+    assert ruleset.version == "2026.12.1"
+    assert len(ruleset.rules) == 40
+    raw = json.loads((ROOT / "rules/license-obligations.yaml").read_bytes())
+    legacy = json.dumps(raw["rules"][:15], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    assert hashlib.sha256(legacy.encode()).hexdigest() == "c0e2a9cbd7ab9863b7bb27cbcb38313fa27bc287bfc68843ef46877c16a1d0a9"
+    assert len({rule.id for rule in ruleset.rules}) == 40
+    assert {"LIC-MIT-NOTICE", "LIC-APACHE-2.0-NOTICE", "LIC-EPL-2.0-RECIPROCAL"} <= {
+        rule.id for rule in ruleset.rules
+    }
 
 
 def test_pending_license_fact_remains_review_required_for_later_ai_assist() -> None:
@@ -131,7 +139,7 @@ def test_shared_dependency_plan_routes_license_facts_to_b5_adapter() -> None:
 
     assert plan.steps[4].stage is ScanStage.RULES
     assert result.findings[0].rule_id == "LIC-MIT-NOTICE"
-    assert result.provenance.ruleset_version == "2026.09.2"
+    assert result.provenance.ruleset_version == "2026.12.1"
 
 
 def test_shared_license_obligation_is_deduplicated_across_resources() -> None:

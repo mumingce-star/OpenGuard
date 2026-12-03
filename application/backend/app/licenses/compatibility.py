@@ -15,7 +15,9 @@ from app.domain.models import (
     ScanRun,
     _contains_absolute_path_fragment,
 )
-from app.licenses.spdx import _ALIASES, parse_license_expression
+from app.licenses.spdx import (
+    _ALIASES, ExpressionBudgetExceeded, canonical_node, obligation_bundles, parse_license_expression,
+)
 from app.p2.material_claims import COPYLEFT, LICENSE_MATCHES, WEAK_COPYLEFT, _COPYLEFT_DECLARATION_FAMILIES
 from app.p2b.material_claims import parse_claim_material
 
@@ -41,8 +43,6 @@ _STATUS_RANK: dict[str, int] = {
     "REVIEW_REQUIRED": 3,
     "INCOMPATIBLE": 4,
 }
-_PERMISSIVE = frozenset({"MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "Unlicense"})
-_WEAK_COPYLEFT = frozenset({"MPL-2.0", "EPL-2.0", "CDDL-1.0", "LGPL-2.1-only", "LGPL-2.1-or-later", "LGPL-3.0-only", "LGPL-3.0-or-later"})
 _LGPL_21 = frozenset({"LGPL-2.1-only", "LGPL-2.1-or-later"})
 _LGPL_30 = frozenset({"LGPL-3.0-only", "LGPL-3.0-or-later"})
 _GPL_20 = frozenset({"GPL-2.0-only", "GPL-2.0-or-later"})
@@ -50,9 +50,38 @@ _GPL_30 = frozenset({"GPL-3.0-only", "GPL-3.0-or-later"})
 _AGPL_30 = frozenset({"AGPL-3.0-only", "AGPL-3.0-or-later"})
 _GPL_ALL = _GPL_20 | _GPL_30
 _GPL_FAMILY_ALL = _GPL_ALL | _AGPL_30
-_RECIPROCAL_FILE = frozenset({"CDDL-1.0", "EPL-2.0"})
-_CONTENT_LICENSES = frozenset({"CC-BY-4.0", "CC-BY-NC-4.0"})
-_OSI_TARGETS = frozenset(SUPPORTED_SPDX) - _CONTENT_LICENSES
+_RECIPROCAL_FILE = frozenset({"CDDL-1.0", "EPL-2.0", "EPL-1.0"})
+_CONTENT_LICENSES = frozenset({"CC-BY-4.0", "CC-BY-NC-4.0", "CC-BY-SA-4.0"})
+_ZERO_ATTRIBUTION = frozenset({"0BSD", "MIT-0"})
+_PERMISSIVE = _ZERO_ATTRIBUTION | frozenset({"MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "Unlicense",
+                                    "Zlib", "BSL-1.0", "Artistic-2.0", "Python-2.0", "PostgreSQL",
+                                    "NCSA", "UPL-1.0", "BlueOak-1.0.0", "WTFPL"})
+_SOURCE_AVAILABLE = frozenset({"BUSL-1.1", "SSPL-1.0", "Elastic-2.0"})
+_SOURCE_NOTES = {
+    "BUSL-1.1": "核对具体项目的生产用途授权、变更日期和变更后的许可证",
+    "SSPL-1.0": "核对向第三方提供服务时适用的服务源码条款及其范围",
+    "Elastic-2.0": "核对托管服务、许可密钥与声明保留限制",
+}
+_EXCEPTION_BASES = {
+    "LLVM-exception": {"Apache-2.0"},
+    "Classpath-exception-2.0": _GPL_20,
+    "GCC-exception-3.1": _GPL_30,
+    "LGPL-3.0-linking-exception": _LGPL_30,
+    "Autoconf-exception-3.0": _GPL_30,
+    "Font-exception-2.0": _GPL_20,
+}
+_EXCEPTION_SCOPE = {
+    "LLVM-exception": "核对例外所涵盖的编译输出或与 GPLv2 组合情形，保留 LLVM 例外原文及适用的 NOTICE 声明",
+    "Classpath-exception-2.0": "核对与独立模块链接时的例外条件，并分别履行各模块的许可义务",
+    "GCC-exception-3.1": "核对合格编译过程、运行时库和目标代码的例外适用条件",
+    "LGPL-3.0-linking-exception": "核对原文件授予的链接例外与组合作品的使用条件",
+    "Autoconf-exception-3.0": "核对生成配置脚本、受保护宏和软件包分发的具体使用范围",
+    "Font-exception-2.0": "核对字体嵌入文档的具体授权及单独分发字体的义务",
+}
+_WEAK_COPYLEFT = _RECIPROCAL_FILE | _LGPL_21 | _LGPL_30 | {"MPL-2.0"}
+# CC and source-available terms, and SPDX IDs without OSI approval, are separate from OSI targets.
+_OSI_TARGETS = frozenset(SUPPORTED_SPDX) - _CONTENT_LICENSES - _SOURCE_AVAILABLE - {"CC0-1.0", "WTFPL"}
+
 _SENSITIVE = re.compile(r"(?i)(?:(?:api[_-]?key|secret|token|password)\s*[=:]|bearer\s+\S+)")
 _MAX_MATRIX_LICENSES = 30
 _LIMITATIONS = (
@@ -90,17 +119,9 @@ def normalize_target_license(raw: str | None) -> str | None:
 
 
 def canonicalize_compatibility_expression(raw: str) -> str:
-    """Normalize flat single-operator SPDX expressions to an order-independent form."""
+    """Canonical grouping and order for matrix keys and exact waiver identities."""
     parsed = parse_license_expression(raw)
-    if not parsed.supported:
-        return raw
-    op_set = set(parsed.operators)
-    if not op_set:
-        return parsed.normalized_ids[0]
-    if len(op_set) == 1:
-        operator = next(iter(op_set))
-        return f" {operator} ".join(parsed.normalized_ids)
-    return parsed.expression
+    return canonical_node(parsed.tree).text() if parsed.tree else raw
 
 
 def _copyleft_severity(identifier: str | None) -> str | None:
@@ -285,6 +306,35 @@ def _dist_or_review(distributed: bool, *, network: bool = False) -> Compatibilit
     return "INCOMPATIBLE" if (distributed or network) else "REVIEW_REQUIRED"
 
 
+def _exception_verdict(term: str, other: str | None, flags: Mapping[str, bool]) -> dict:
+    identifier, exception = term.split(" WITH ", 1)
+    if identifier not in _EXCEPTION_BASES.get(exception, ()):
+        return _verdict("REVIEW_REQUIRED", "COMPAT-WITH-OUT-OF-SCOPE",
+                        f"尚未建模 {identifier} 与 {exception} 的组合，须按上游声明核实适用性。")
+    scope = _EXCEPTION_SCOPE[exception]
+    if flags["modified"]:
+        return _verdict("REVIEW_REQUIRED", "COMPAT-WITH-MODIFIED",
+                        f"组件已修改，须核实 {exception} 是否继续覆盖修改部分。", obligations=(scope,))
+    if other is None:
+        return _verdict("REVIEW_REQUIRED", "COMPAT-WITH-EXCEPTION",
+                        f"识别到 {exception}，目标许可与例外适用事实仍须核实。", obligations=(scope,))
+    if exception == "LLVM-exception" and other in _GPL_20:
+        return _verdict("CONDITIONAL", "COMPAT-LLVM-EXCEPTION",
+                        "只有 LLVM 例外覆盖此次 GPLv2 组合时，才可依该例外处理 Apache-2.0 条款。", obligations=(scope,))
+    return _verdict("REVIEW_REQUIRED", "COMPAT-WITH-EXCEPTION",
+                    f"已识别 {exception}。须确认实际使用、链接或嵌入方式满足例外原文。", obligations=(scope,))
+
+
+def _source_available(identifier: str, other: str | None, flags: Mapping[str, bool]) -> dict:
+    if flags["distributed"] and other in _OSI_TARGETS:
+        return _verdict("INCOMPATIBLE", "COMPAT-SOURCE-AVAILABLE-DISTRIBUTION",
+                        f"{identifier} 含额外使用或服务条件，当前规则阻断按 {other} 统一对外分发。",
+                        obligations=(_SOURCE_NOTES[identifier],))
+    return _verdict("REVIEW_REQUIRED", "COMPAT-SOURCE-AVAILABLE-REVIEW",
+                    f"{identifier} 属于非 OSI 的源可用许可，实际使用须核对该版本的专门条件。",
+                    obligations=(_SOURCE_NOTES[identifier],))
+
+
 def evaluate_target_pair(target: str, dep: str, usage: Mapping[str, bool | None] | None) -> dict:
     """Evaluate compatibility when incorporating atomic SPDX `dep` into outbound `target`."""
     flags = _usage_flags(usage)
@@ -292,14 +342,34 @@ def evaluate_target_pair(target: str, dep: str, usage: Mapping[str, bool | None]
     distributed = flags["distributed"]
     network_service = flags["network_service"]
 
+    if dep == "CC-BY-NC-4.0" and commercial:
+        return _verdict(
+            "INCOMPATIBLE",
+            "COMPAT-CC-BY-NC-COMMERCIAL",
+            "CC-BY-NC-4.0 禁止商业用途，与当前声明的商业使用冲突。",
+            obligations=("移除或替换为允许商业使用的组件",),
+        )
+    if dep in _SOURCE_AVAILABLE:
+        return _source_available(dep, target, flags)
+    if target in _SOURCE_AVAILABLE:
+        return _verdict("REVIEW_REQUIRED", "COMPAT-SOURCE-AVAILABLE-REVIEW",
+                        f"目标采用源可用许可 {target}，须核查附加条件及上游义务。", obligations=(_SOURCE_NOTES[target],))
+    if " WITH " in dep:
+        return _exception_verdict(dep, target, flags)
+    if dep in _ZERO_ATTRIBUTION:
+        return _verdict("COMPATIBLE", "COMPAT-ZERO-ATTRIBUTION",
+                        f"{dep} 的简化许可允许引入组件。", obligations=("核对上游许可原文、来源与适用版本",))
+    if dep in {"OFL-1.1", "CC-BY-SA-4.0"}:
+        obligation = ("核对字体单独分发、保留字体名称、修改字体的命名和许可文本" if dep == "OFL-1.1"
+                      else "核对署名、变更说明与改编材料的相同方式共享条件")
+        return _verdict("REVIEW_REQUIRED", "COMPAT-CONTENT-SCOPE",
+                        f"{dep} 的字体或内容权利须与代码组合边界单独核查。", obligations=(obligation,))
+    if dep == "EUPL-1.2":
+        return _verdict("REVIEW_REQUIRED", "COMPAT-EUPL-RECIPROCITY",
+                        "EUPL-1.2 的互惠与兼容条款须结合附录、组合方式及目标版本核对。",
+                        obligations=("核对附录列出的兼容许可与派生作品的源码提供条件",))
+
     if dep == "CC-BY-NC-4.0":
-        if commercial:
-            return _verdict(
-                "INCOMPATIBLE",
-                "COMPAT-CC-BY-NC-COMMERCIAL",
-                "CC-BY-NC-4.0 禁止商业用途，与当前声明的商业使用冲突。",
-                obligations=("移除或替换为允许商业使用的组件",),
-            )
         if distributed and target not in {PROPRIETARY, "CC-BY-NC-4.0", "CC-BY-4.0"}:
             return _verdict(
                 "INCOMPATIBLE",
@@ -494,6 +564,10 @@ def evaluate_target_pair(target: str, dep: str, usage: Mapping[str, bool | None]
 
 def _evaluate_target_independent_atomic(dep: str, usage: Mapping[str, bool | None] | None) -> dict | None:
     """Rules that produce INCOMPATIBLE regardless of what outbound target license is chosen."""
+    if dep in _SOURCE_AVAILABLE:
+        return _source_available(dep, None, _usage_flags(usage))
+    if " WITH " in dep:
+        return _exception_verdict(dep, None, _usage_flags(usage))
     if dep == "CC-BY-NC-4.0" and _usage_flags(usage)["commercial"]:
         return _verdict(
             "INCOMPATIBLE",
@@ -526,97 +600,56 @@ def _evaluate_internal_and_contradiction(
     )
 
 
-def evaluate_target_expression(target: str | None, dep_expression: str | None, usage: Mapping[str, bool | None] | None) -> dict:
-    """Evaluate a dependency's raw/normalized expression against outbound target license."""
+def _choice_limit(pairwise: bool = False) -> dict:
+    return _verdict("REVIEW_REQUIRED", "PAIR-EXPRESSION-LIMIT" if pairwise else "COMPAT-EXPRESSION-LIMIT",
+                    "该声明的可选许可组合超过矩阵核查预算，请明确选定的分支并人工复核。")
+
+
+def _target_bundle(target: str | None, bundle: Sequence[str], flags: Mapping[str, bool]) -> dict:
     if target is None:
-        if dep_expression and dep_expression not in {"NONE", "NOASSERTION"}:
-            parsed = parse_license_expression(dep_expression)
-            op_set = set(parsed.operators)
-            if parsed.supported and len(op_set) <= 1:
-                operator = next(iter(op_set), None)
-                if operator is None:
-                    indep = _evaluate_target_independent_atomic(parsed.normalized_ids[0], usage)
-                    if indep is not None:
-                        return indep
-                elif operator == "AND":
-                    indeps = [
-                        verdict
-                        for term in parsed.normalized_ids
-                        if (verdict := _evaluate_target_independent_atomic(term, usage)) is not None
-                    ]
-                    if indeps:
-                        return indeps[0]
-                    internal = _evaluate_internal_and_contradiction(parsed.normalized_ids, usage)
-                    if internal is not None:
-                        return internal
-                elif operator == "OR":
-                    indeps = [_evaluate_target_independent_atomic(term, usage) for term in parsed.normalized_ids]
-                    if all(item is not None for item in indeps):
-                        return indeps[0]  # type: ignore[return-value]
-        return _verdict(
-            "UNKNOWN",
-            "COMPAT-TARGET-UNRESOLVED",
-            "项目目标许可证尚未确立，无法判定目标与依赖的出向兼容性；下表仍会检查依赖间两两冲突与目标无关违约。",
-        )
+        terms = [v for term in bundle if (v := _evaluate_target_independent_atomic(term, flags)) is not None]
+        for verdict in terms:
+            if verdict["status"] == "INCOMPATIBLE":
+                return verdict
+    else:
+        terms = [evaluate_target_pair(target, term, flags) for term in bundle]
+    internal = _evaluate_internal_and_contradiction(bundle, flags)
+    if internal:
+        terms.append(internal)
+    if not terms:
+        return _verdict("UNKNOWN", "COMPAT-TARGET-UNRESOLVED",
+                        "项目目标许可证尚未确立，当前只能检查目标无关的风险。")
+    worst = max(terms, key=lambda v: (_STATUS_RANK[v["status"]], v is internal))
+    obligations = tuple(dict.fromkeys(o for v in terms for o in v["obligations"]))
+    return {**worst, "obligations": list(obligations)}
+
+
+def evaluate_target_expression(target: str | None, dep_expression: str | None, usage: Mapping[str, bool | None] | None) -> dict:
+    """Choose a consistent OR branch and apply every AND term and internal contradiction."""
     if not dep_expression or dep_expression in {"NONE", "NOASSERTION"}:
-        return _verdict("UNKNOWN", "COMPAT-DEPENDENCY-UNDECLARED", "该依赖未声明有效许可证，保守保持 UNKNOWN。")
-
+        if target is None:
+            return _verdict("UNKNOWN", "COMPAT-TARGET-UNRESOLVED", "项目目标许可证尚未确立。")
+        return _verdict("UNKNOWN", "COMPAT-DEPENDENCY-UNDECLARED", "该依赖未声明有效许可证。")
     parsed = parse_license_expression(dep_expression)
-    if not parsed.supported:
-        return _verdict("UNKNOWN", "COMPAT-UNSUPPORTED-EXPRESSION", "依赖许可证不在已收录 SPDX 规则集内，保守保持 UNKNOWN。")
-
-    op_set = set(parsed.operators)
-    if not op_set:
-        return evaluate_target_pair(target, parsed.normalized_ids[0], usage)
-
-    if len(op_set) > 1:
-        return _verdict(
-            "UNKNOWN",
-            "COMPAT-COMPLEX-EXPRESSION",
-            "无括号混用 AND/OR 的复合表达式优先级不明确，保守保持 UNKNOWN。",
-        )
-
-    terms = [evaluate_target_pair(target, term, usage) for term in parsed.normalized_ids]
-    if op_set == {"OR"}:
-        best_idx = min(range(len(terms)), key=lambda idx: _STATUS_RANK[terms[idx]["status"]])
-        best = terms[best_idx]
-        branch = parsed.normalized_ids[best_idx]
-        all_compatible = all(item["status"] == "COMPATIBLE" for item in terms)
-        if best["status"] == "COMPATIBLE" and not all_compatible:
-            return _verdict(
-                "CONDITIONAL",
-                "COMPAT-OR-BRANCH-SELECTED",
-                f"双许可表达式中存在与 {target} 兼容的分支 {branch}，须在项目集成与交付中明确择一适用。",
-                obligations=(f"明确选定 {branch} 分支并履行对应声明义务", *best["obligations"]),
-                chosen_branch=branch,
-            )
-        return _verdict(
-            best["status"],
-            best["rule_id"],
-            f"双许可表达式优先按最优分支 {branch} 判定：{best['rationale']}",
-            obligations=tuple(best["obligations"]),
-            chosen_branch=branch,
-        )
-
-    # Pure AND: every conjunct must be satisfied simultaneously -> worst rank wins, including internal contradictions.
-    worst_idx = max(range(len(terms)), key=lambda idx: _STATUS_RANK[terms[idx]["status"]])
-    worst = terms[worst_idx]
-    obligations = tuple(dict.fromkeys(item for term in terms for item in term["obligations"]))
-    internal = _evaluate_internal_and_contradiction(parsed.normalized_ids, usage)
-    if internal is not None and _STATUS_RANK[internal["status"]] >= _STATUS_RANK[worst["status"]]:
-        merged = tuple(dict.fromkeys((*internal["obligations"], *obligations)))
-        return _verdict(
-            "INCOMPATIBLE",
-            internal["rule_id"],
-            internal["rationale"],
-            obligations=merged,
-        )
-    return _verdict(
-        worst["status"],
-        worst["rule_id"],
-        f"合取许可证（AND）须同时满足全部子项，最严格结论来自 {parsed.normalized_ids[worst_idx]}：{worst['rationale']}",
-        obligations=obligations,
-    )
+    if not parsed.tree:
+        return _verdict("UNKNOWN", "COMPAT-UNSUPPORTED-EXPRESSION", "依赖声明含未收录或无效的许可表达式。")
+    try:
+        bundles = obligation_bundles(canonical_node(parsed.tree))
+    except ExpressionBudgetExceeded:
+        return _choice_limit()
+    flags = _usage_flags(usage)
+    verdicts = [_target_bundle(target, bundle, flags) for bundle in bundles]
+    index = min(range(len(bundles)), key=lambda i: _STATUS_RANK[verdicts[i]["status"]])
+    best = verdicts[index]
+    if "OR" not in parsed.operators or target is None:
+        return best
+    branch = " AND ".join(bundles[index])
+    if best["status"] == "COMPATIBLE" and any(v["status"] != "COMPATIBLE" for v in verdicts):
+        return _verdict("CONDITIONAL", "COMPAT-OR-BRANCH-SELECTED",
+                        f"可选择与 {target} 兼容的分支 {branch}，交付时须明确适用分支。",
+                        obligations=(f"明确选定 {branch} 分支并履行对应声明义务", *best["obligations"]),
+                        chosen_branch=branch)
+    return {**best, "chosen_branch": branch}
 
 
 def _pair_key(a: str, b: str) -> tuple[str, str]:
@@ -632,9 +665,15 @@ def evaluate_pairwise_atomic(lic_a: str, lic_b: str, usage: Mapping[str, bool | 
     first, second = _pair_key(lic_a, lic_b)
     pair = {first, second}
 
-    if first == second:
-        return _verdict("COMPATIBLE", "PAIR-SAME-LICENSE", f"双方均采用 {first}，许可条款一致。")
-
+    if pair & _SOURCE_AVAILABLE:
+        identifier = min(pair & _SOURCE_AVAILABLE)
+        other = second if first == identifier else first
+        verdict = _source_available(identifier, other, flags)
+        return {**verdict, "rule_id": "PAIR-SOURCE-AVAILABLE"}
+    if any(" WITH " in term for term in pair):
+        verdicts = [_exception_verdict(term, other.split(" WITH ", 1)[0], flags)
+                    for term, other in ((first, second), (second, first)) if " WITH " in term]
+        return {**max(verdicts, key=lambda v: (_STATUS_RANK[v["status"]], v["rule_id"])), "rule_id": "PAIR-WITH-EXCEPTION"}
     if "CC-BY-NC-4.0" in pair and bool(pair - {"CC-BY-NC-4.0", "CC-BY-4.0"}):
         other = second if first == "CC-BY-NC-4.0" else first
         if other in _OSI_TARGETS:
@@ -646,6 +685,13 @@ def evaluate_pairwise_atomic(lic_a: str, lic_b: str, usage: Mapping[str, bool | 
                  if status == "INCOMPATIBLE"
                  else "CC-BY-NC-4.0 与 OSI 开源组件共存须人工核实非商业使用且未对外分发。"),
             )
+
+    if pair & {"OFL-1.1", "CC-BY-SA-4.0", "EUPL-1.2"}:
+        return _verdict("REVIEW_REQUIRED", "PAIR-RECIPROCITY-SCOPE",
+                        f"{first} 与 {second} 的字体、内容或互惠范围需要按实际组合方式复核。")
+
+    if first == second:
+        return _verdict("COMPATIBLE", "PAIR-SAME-LICENSE", f"双方均采用 {first}，许可条款一致。")
 
     if pair & _CONTENT_LICENSES:
         if pair & _GPL_20 and "CC-BY-4.0" in pair:
@@ -743,38 +789,35 @@ def evaluate_pairwise_expressions(
     expr_b: str,
     usage: Mapping[str, bool | None] | None,
 ) -> dict:
-    """Symmetric pairwise evaluation over normalized flat AND/OR license expressions."""
-    parsed_a = parse_license_expression(expr_a)
-    parsed_b = parse_license_expression(expr_b)
-    if not parsed_a.supported or not parsed_b.supported:
-        return _verdict("UNKNOWN", "PAIR-UNSUPPORTED-EXPRESSION", "存在未收录 SPDX 标识，无法判定依赖间兼容性。")
-    ops_a = set(parsed_a.operators)
-    ops_b = set(parsed_b.operators)
-    if len(ops_a) > 1 or len(ops_b) > 1:
-        return _verdict("UNKNOWN", "PAIR-COMPLEX-EXPRESSION", "存在未括起的混合 AND/OR 表达式，保守保持 UNKNOWN。")
-
-    op_a = next(iter(ops_a), None)
-    op_b = next(iter(ops_b), None)
-    choices_a = [(lic,) for lic in parsed_a.normalized_ids] if op_a == "OR" else [parsed_a.normalized_ids]
-    choices_b = [(lic,) for lic in parsed_b.normalized_ids] if op_b == "OR" else [parsed_b.normalized_ids]
-
-    combination_verdicts: list[dict] = []
+    """Compare consistent branch choices symmetrically, observing the comparison budget."""
+    parsed_a, parsed_b = (parse_license_expression(raw) for raw in _pair_key(expr_a, expr_b))
+    if not parsed_a.tree or not parsed_b.tree:
+        return _verdict("UNKNOWN", "PAIR-UNSUPPORTED-EXPRESSION", "存在未收录或无效的 SPDX 声明。")
+    try:
+        choices_a, choices_b = (obligation_bundles(canonical_node(node)) for node in (parsed_a.tree, parsed_b.tree))
+    except ExpressionBudgetExceeded:
+        return _choice_limit(True)
+    if sum(map(len, choices_a)) * sum(map(len, choices_b)) > 4096:
+        return _choice_limit(True)
+    verdicts = []
+    cache = {}
+    internal_conflicts = {bundle: conflict for bundle in set(choices_a + choices_b)
+                          if (conflict := _evaluate_internal_and_contradiction(bundle, usage)) is not None}
     for bundle_a in choices_a:
         for bundle_b in choices_b:
-            pair_keys = sorted({_pair_key(x, y) for x in bundle_a for y in bundle_b})
-            cross_verdicts = [evaluate_pairwise_atomic(left, right, usage) for left, right in pair_keys]
-            worst = max(cross_verdicts, key=lambda item: (_STATUS_RANK[item["status"]], item["rule_id"]))
-            combination_verdicts.append(worst)
-
-    chosen = min(combination_verdicts, key=lambda item: (_STATUS_RANK[item["status"]], item["rule_id"]))
-    if (op_a == "OR" or op_b == "OR") and chosen["status"] == "COMPATIBLE":
-        if len({item["status"] for item in combination_verdicts}) > 1:
-            return _verdict(
-                "CONDITIONAL",
-                "PAIR-OR-BRANCH-SELECTION",
-                f"双方含双许可选项，可选择兼容分支完成组合：{chosen['rationale']}",
-            )
-    return chosen
+            pairs = sorted({_pair_key(a, b) for a in bundle_a for b in bundle_b})
+            for key in pairs:
+                if key not in cache:
+                    cache[key] = evaluate_pairwise_atomic(*key, usage)
+            candidates = [cache[key] for key in pairs]
+            for bundle in (bundle_a, bundle_b):
+                if bundle in internal_conflicts:
+                    candidates.append({**internal_conflicts[bundle], "rule_id": "PAIR-SELF-INCOMPATIBLE-AND"})
+            verdicts.append(max(candidates, key=lambda v: (_STATUS_RANK[v["status"]], v["rule_id"])))
+    best = min(verdicts, key=lambda v: (_STATUS_RANK[v["status"]], v["rule_id"]))
+    if best["status"] == "COMPATIBLE" and any(v["status"] != "COMPATIBLE" for v in verdicts):
+        return _verdict("CONDITIONAL", "PAIR-OR-BRANCH-SELECTION", f"应选定相互兼容的许可分支：{best['rationale']}")
+    return best
 
 
 def _component_ref(component: Component) -> dict:
@@ -815,7 +858,7 @@ def evaluate_scan_compatibility(
         if raw_expr:
             parsed = parse_license_expression(raw_expr)
             canonical_expr = canonicalize_compatibility_expression(raw_expr) if parsed.supported else raw_expr
-            if parsed.supported and len(set(parsed.operators)) <= 1:
+            if parsed.supported:
                 by_canonical_expr[canonical_expr].append(_component_ref(component))
         verdict = evaluate_target_expression(resolved_target, canonical_expr, flags)
         target_counts[verdict["status"]] += 1
@@ -855,7 +898,7 @@ def evaluate_scan_compatibility(
     for r, row_lic in enumerate(matrix_licenses):
         for c, col_lic in enumerate(matrix_licenses):
             if r == c:
-                cell = _verdict("COMPATIBLE", "PAIR-SAME-LICENSE", "")
+                cell = evaluate_pairwise_expressions(row_lic, col_lic, flags)
             else:
                 a, b = (row_lic, col_lic) if row_lic <= col_lic else (col_lic, row_lic)
                 cell = pair_cache[(a, b)]

@@ -18,7 +18,7 @@ from packaging.version import Version
 
 from app.domain.models import Component, Evidence, HashValue, ProducerRef
 from app.ingestion import ReadOnlyScanSession
-from app.licenses import normalize_license
+from app.licenses import normalize_license, parse_license_expression
 from app.pipeline.manifest_licenses import ManifestLicenseBinding, _bounded, _pairs
 from app.scanners import JavascriptP0MappingResult, PythonP0MappingResult
 from app.scanners.dependency_observation_mapper import ObservationMapping
@@ -29,17 +29,18 @@ _MAX_FILE = 2 * 1024 * 1024
 _PRODUCER = ProducerRef(type='parser', name='openguard.root-package-manifest', version='1')
 
 
-def _single_standard_license(text, identity_evidence):
-    if (type(text) is not str or not 1 <= len(text) <= 200
-            or any(not 32 <= ord(char) <= 126 for char in text)):
+def _supported_root_license(text) -> bool:
+    if not isinstance(text, str) or not 1 <= len(text) <= 1000:
         return False
-    try:
-        probe = normalize_license(text, identity_evidence)
-    except ValueError:
-        return False
-    # The shared normalizer also handles aliases and compound expressions. Root
-    # declarations only admit one complete canonical identifier.
-    return len(probe.normalized_ids) == 1 and text == probe.expression == probe.normalized_ids[0]
+    parsed = parse_license_expression(text)
+    return parsed.supported and len(parsed.expression) <= 1000
+
+
+def _field_excerpt(value) -> str | None:
+    # Evidence retains its locator and the full original file digest when the
+    # JSON spelling (including quotes and escapes) exceeds the excerpt budget.
+    excerpt = json.dumps(value, ensure_ascii=False)
+    return excerpt if len(excerpt) <= 1000 else None
 
 
 def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0MappingResult | None,
@@ -84,7 +85,7 @@ def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0Mapp
     evidence = []
     def field(name, value):
         item = Evidence(id=identity('evd_', [name, value]), kind='manifest_field',
-            locator='package.json:/' + name, excerpt=json.dumps(value, ensure_ascii=False),
+            locator='package.json:/' + name, excerpt=_field_excerpt(value),
             content_hash=HashValue(algorithm='sha256', value=entry.sha256),
             detected_by='manifest_parser', producer=_PRODUCER, observed_at=observed_at,
             verification_status='pending')
@@ -97,7 +98,7 @@ def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0Mapp
     root_id = identity('cmp_', [name, version, 'root-application'])
     bindings = ()
     text = package.get('license')
-    if _single_standard_license(text, evidence[:1]):
+    if _supported_root_license(text):
         license_evidence = field('license', text)
         expression = normalize_license(text, [license_evidence])
         bindings = (ManifestLicenseBinding(root_id, expression, license_evidence),)
@@ -167,7 +168,7 @@ def collect_python_root_package(session: ReadOnlyScanSession, python_mapping: Py
 
     def field(name, value):
         item = Evidence(id=identity('evd_', [name, value]), kind='manifest_field',
-            locator=f'{path}:{table}/{name}', excerpt=json.dumps(value, ensure_ascii=False),
+            locator=f'{path}:{table}/{name}', excerpt=_field_excerpt(value),
             content_hash=HashValue(algorithm='sha256', value=entry.sha256),
             detected_by='manifest_parser', producer=_PRODUCER, observed_at=observed_at,
             verification_status='pending')
@@ -182,7 +183,7 @@ def collect_python_root_package(session: ReadOnlyScanSession, python_mapping: Py
         declaration = declaration['text']
         license_field = 'license/text'
     bindings = ()
-    if _single_standard_license(declaration, evidence[:1]):
+    if _supported_root_license(declaration):
         license_evidence = field(license_field, declaration)
         expression = normalize_license(declaration, [license_evidence])
         bindings = (ManifestLicenseBinding(root_id, expression, license_evidence),)
@@ -212,7 +213,7 @@ def add_observed_root(mapping: ObservationMapping, *, root_digest: str, observed
     def field(locator, value):
         return Evidence(
             id=identity('evd_', locator, value), kind='manifest_field',
-            locator=f'{mapping.source_path}:{locator}', excerpt=json.dumps(value, ensure_ascii=False),
+            locator=f'{mapping.source_path}:{locator}', excerpt=_field_excerpt(value),
             content_hash=HashValue(algorithm='sha256', value=mapping.source_sha256),
             detected_by='manifest_parser', producer=_PRODUCER, observed_at=observed_at,
             verification_status='pending',
@@ -223,7 +224,7 @@ def add_observed_root(mapping: ObservationMapping, *, root_digest: str, observed
     bindings = ()
     if metadata.license is not None:
         locator, text = metadata.license
-        if _single_standard_license(text, evidence[:1]):
+        if _supported_root_license(text):
             license_evidence = field(locator, text)
             evidence.append(license_evidence)
             bindings = (ManifestLicenseBinding(root_id, normalize_license(text, [license_evidence]), license_evidence),)

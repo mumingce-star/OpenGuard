@@ -3,6 +3,9 @@ import type { Scan } from "../types/domain";
 import { statusLabels } from "../types/domain";
 import {
   compatibilityStatusLabels,
+  compatibilityRuleLabel,
+  defaultTargets,
+  filterCompatibilityTargets,
   compatibilityStatuses,
   readLicenseCompatibility,
   targetSourceLabels,
@@ -16,14 +19,6 @@ import { Empty, Panel } from "./ui";
 import "./LicenseCompatibilityPanel.css";
 
 type StatusFilter = CompatibilityStatus | "";
-
-const defaultTargets = [
-  "PROPRIETARY", "AGPL-3.0-only", "AGPL-3.0-or-later", "Apache-2.0", "BSD-2-Clause",
-  "BSD-3-Clause", "CC-BY-4.0", "CC-BY-NC-4.0", "CC0-1.0", "CDDL-1.0", "EPL-2.0",
-  "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later", "ISC",
-  "LGPL-2.1-only", "LGPL-2.1-or-later", "LGPL-3.0-only", "LGPL-3.0-or-later",
-  "MIT", "MPL-2.0", "Unlicense",
-];
 
 const matrixShortLabels: Record<CompatibilityStatus, string> = {
   COMPATIBLE: "兼容",
@@ -76,7 +71,7 @@ function AssessmentRow({ item, expanded, onToggle }: {
       <span className="og-compat-action">{expanded ? "收起详情" : "查看依据"}</span>
     </button>
     {expanded && <div id={detailId} className="og-compat-detail">
-      <p><strong>规则编号：</strong><code>{item.rule_id}</code></p>
+      <p><strong>{compatibilityRuleLabel(item.rule_id) ?? "规则编号"}</strong> · <code>{item.rule_id}</code></p>
       <p>{item.rationale}</p>
       {item.obligations.length > 0 && <ul className="og-compat-obligations">
         {item.obligations.map(text => <li key={text}>{text}</li>)}
@@ -91,7 +86,7 @@ function PairwiseCard({ conflict }: { conflict: PairwiseConflict }) {
     <header>
       <div>
         <strong><code>{conflict.license_a}</code> ↔ <code>{conflict.license_b}</code></strong>
-        <small> · <code>{conflict.rule_id}</code></small>
+        <small> · {compatibilityRuleLabel(conflict.rule_id)} <code>{conflict.rule_id}</code></small>
       </div>
       <StatusPill status={conflict.status} />
     </header>
@@ -159,7 +154,9 @@ export function LicenseCompatibilityView({
   onRetry: () => void;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const targets = report?.supported_targets ?? supportedTargets;
+  const [targetFilter, setTargetFilter] = useState("");
+  const targets = report?.supported_targets.length ? report.supported_targets : supportedTargets;
+  const visibleTargets = filterCompatibilityTargets(targets, targetFilter, targetChoice);
   const filteredRows = report
     ? (statusFilter ? report.target_assessments.filter(item => item.status === statusFilter) : report.target_assessments)
     : [];
@@ -169,8 +166,14 @@ export function LicenseCompatibilityView({
       title="项目级许可证兼容矩阵"
       caption={report ? `${statusLabels[report.scan_ref.status]} · ${report.rule_version}` : "静态兼容评估"}
       action={
-        <label className="og-field og-compat-target-select">
-          目标发布许可证
+        <div className="og-field og-compat-target-select">
+          <input
+            type="search"
+            aria-label="筛选目标许可证"
+            placeholder="筛选目标许可证"
+            value={targetFilter}
+            onChange={event => setTargetFilter(event.target.value)}
+          />
           <select
             aria-label="目标发布许可证"
             value={targetChoice}
@@ -180,11 +183,12 @@ export function LicenseCompatibilityView({
             }}
           >
             <option value="">自动推导（根包声明）</option>
-            {targets.map(item => <option key={item} value={item}>
+            {visibleTargets.map(item => <option key={item} value={item}>
               {item === "PROPRIETARY" ? "PROPRIETARY（闭源商业）" : item}
             </option>)}
+            {visibleTargets.length === 0 && <option disabled>没有匹配的许可证</option>}
           </select>
-        </label>
+        </div>
       }
     >
       {loading && !report && <p className="og-compat-message" role="status">正在计算许可证兼容矩阵…</p>}
@@ -289,7 +293,7 @@ export function LicenseCompatibilityView({
                           <td
                             key={colLic}
                             className={`is-${cell.status.toLowerCase()}`}
-                            title={`${rowLic} × ${colLic}: ${compatibilityStatusLabels[cell.status]} (${cell.rule_id})`}
+                            title={`${rowLic} × ${colLic}: ${compatibilityStatusLabels[cell.status]} (${compatibilityRuleLabel(cell.rule_id) ?? cell.rule_id})`}
                           >
                             {matrixShortLabels[cell.status]}
                           </td>
