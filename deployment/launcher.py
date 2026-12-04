@@ -669,7 +669,19 @@ def _run_headless_scan(args, raw_scan_args):
             delta["gate"] = {"evaluation_scope": "incremental", "full_triggered": document["policy"]["triggered"],
                              "triggered": policy["triggered"]}
             document.update(baseline_diff=delta, context_warnings=warnings, policy=policy)
-        text = render_report(document, args.format, baseline_report=baseline)
+        if args.format in {"cyclonedx", "spdx"}:
+            from app.headless_scan_sarif import _package_version
+            from app.sbom_export import SbomExportError, export_sbom
+
+            try:
+                text = export_sbom(
+                    case.run, args.format, tool_version=_package_version(ROOT),
+                    scan_mode="single-root" if args.single_root else "monorepo",
+                ).decode("utf-8")
+            except SbomExportError as error:
+                raise HeadlessScanError(error.code) from None
+        else:
+            text = render_report(document, args.format, baseline_report=baseline)
         if args.output is None:
             sys.stdout.write(text)
         else:
@@ -707,7 +719,7 @@ def main(argv=None):
     sub.add_parser('self-test',help='新建隔离TEST_ONLY数据，实际验证扫描、用途、材料和导出；不调用模型')
     scan = sub.add_parser('scan', help='离线扫描本地项目目录或 ZIP')
     scan.add_argument('target')
-    scan.add_argument('--format', choices=('text', 'json', 'markdown', 'sarif'), default='text')
+    scan.add_argument('--format', choices=('text', 'json', 'markdown', 'sarif', 'cyclonedx', 'spdx'), default='text')
     scan.add_argument('--output')
     scan.add_argument('--usage', default='')
     scan.add_argument('--fail-on', default='')

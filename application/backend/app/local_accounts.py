@@ -377,10 +377,10 @@ class LocalAccountGateway:
             return await send({"type": "websocket.close", "code": 1008})
         downstream_send = send
         if scope["path"] == "/api" or scope["path"].startswith("/api/"):
-            compliance_diff = scope["method"] == "GET" and re.fullmatch(
-                r"/api/v1/scans/[^/]+/compliance-diff", scope["path"],
+            private_read = scope["method"] == "GET" and re.fullmatch(
+                r"/api/v1/scans/[^/]+/(?:compliance-diff|sbom)", scope["path"],
             )
-            cache = b"private, no-store" if compliance_diff else b"no-store"
+            cache = b"private, no-store" if private_read else b"no-store"
 
             async def no_cache(message):
                 if message["type"] == "http.response.start":

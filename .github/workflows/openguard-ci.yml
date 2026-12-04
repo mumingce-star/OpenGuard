@@ -69,13 +69,16 @@ jobs:
             tests/unit/test_task73_*.py \
             tests/unit/test_task73b_*.py \
             tests/unit/test_task74_monorepo_and_v4.py \
-            tests/unit/test_task78_baseline_diff.py
+            tests/unit/test_task78_baseline_diff.py \
+            tests/unit/test_task79_sbom_export.py
       - name: Smoke-test the offline headless scan
         run: |
           scan=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json)
           printf '%s\n' "$scan" | python -B -c 'import json, sys; report = json.load(sys.stdin); assert report["schema_version"] == "openguard-cli-scan/3"; assert "license_compatibility" in report; assert report["policy_evaluation"]["mode"] == "none"; assert any(item["name"] == "is-number" for item in report["components"])'
           sarif=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format sarif)
           printf '%s\n' "$sarif" | python -B application/tests/task65_sarif_smoke.py
+          python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format cyclonedx | python -B -c 'import json, sys; bom = json.load(sys.stdin); assert bom["specVersion"] == "1.5" and bom["metadata"]["component"]["name"] == "is-number"'
+          python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format spdx | python -B -c 'import json, sys; bom = json.load(sys.stdin); assert bom["spdxVersion"] == "SPDX-2.3" and any(p["name"] == "is-number" for p in bom["packages"])'
           python -B -c 'from application.benchmarks.bench_v2_contract import load_dataset; data = load_dataset(); print("Bench v2 manifest verified", len(data.sources))'
           test ! -e runtime
       - name: Run the real isolated host self-test
@@ -87,6 +90,7 @@ jobs:
     env:
       TASK37_CAPTURE_TAG: github-ci
       OPENGUARD_TASK78_CAPTURE: ${{ runner.temp }}/task78-compliance-diff.json
+      OPENGUARD_TASK79_CAPTURE: ${{ runner.temp }}/task79-sbom-capture.json
     steps:
       - uses: actions/checkout@v5
         with:
@@ -110,6 +114,12 @@ jobs:
           GIT_ALLOW_PROTOCOL: file
         run: |
           python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task78_baseline_diff.py::test_compliance_diff_gateway_and_capture
+      - name: Generate TASK79 SBOM download evidence
+        env:
+          PYTHONPATH: application/backend:application
+          GIT_ALLOW_PROTOCOL: file
+        run: |
+          python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task79_sbom_export.py::test_sbom_gateway_and_capture
       - name: Set up pnpm and install the frozen frontend dependencies
         working-directory: application/frontend
         run: |
@@ -130,7 +140,8 @@ jobs:
             tests/task73-spdx-rules.test.mjs \
             tests/task73b-audit-fixes.test.mjs \
             tests/task74-monorepo-v4.test.mjs \
-            tests/task78-compliance-diff.test.mjs
+            tests/task78-compliance-diff.test.mjs \
+            tests/task79-sbom-export.test.mjs
       - name: Scanner and deployment configuration tests
         working-directory: application
         run: |
