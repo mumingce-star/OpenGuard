@@ -1,10 +1,12 @@
 """Regression gates for the local scan baseline and the account-local comparison."""
 
+from contextlib import closing
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 from zipfile import ZipFile
@@ -400,6 +402,12 @@ def test_compliance_diff_gateway_and_capture(gateway, tmp_path, monkeypatch):
     registry.replace(running, expected_revision=1)
     assert _checked(_compare(gateway, base, running.id), 409).json()["error"]["code"] == "not_ready"
     _, no_stage = gateway.upload(owner, {k: v for k, v in _npm().items() if k != "LICENSE"}, filename="no-stage.zip")
+    fresh = _checked(_compare(gateway, base, no_stage.run.id), 200).json()
+    assert fresh["target_scan"]["scan_id"] == no_stage.run.id
+    notice_db = gateway.roots[owner["user"]["id"]] / "notice_source.db"
+    with closing(sqlite3.connect(notice_db)) as source, source:
+        deleted = source.execute("DELETE FROM notice_source_zero_candidates WHERE scan_id=?", (no_stage.run.id,))
+        assert deleted.rowcount == 1
     assert _checked(_compare(gateway, base, no_stage.run.id), 503).json()["error"]["code"] == "policy_source_unavailable"
     gateway.logout(owner)
     gateway.register("task78_peer")

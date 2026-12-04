@@ -1,0 +1,37 @@
+# Copy this example into the downstream repository after the v3.0.0 tag is published.
+name: OpenGuard PR gate
+on:
+  pull_request:
+permissions:
+  contents: read
+  # If enabling upload-sarif for a trusted job, grant security-events: write.
+jobs:
+  openguard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: mumingce-star/OpenGuard@v3.0.0
+        id: openguard
+        with:
+          target: '.'
+          usage: distributed
+          fail-on: incompatible,policy
+          # Replace empty paths with the downstream repository's local JSON files.
+          policy: ''
+          waivers: ''
+          baseline: ''
+          sbom-format: both
+          upload-sarif: 'false'
+          summary: 'true'
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.openguard.outputs.report-file != '' }}
+        with:
+          name: openguard-scan
+          path: |
+            ${{ steps.openguard.outputs.report-file }}
+            ${{ steps.openguard.outputs.markdown-file }}
+            ${{ steps.openguard.outputs.sarif-file }}
+            ${{ steps.openguard.outputs.cyclonedx-file }}
+            ${{ steps.openguard.outputs.spdx-file }}

@@ -42,7 +42,7 @@ _BOUND_KEYS = frozenset({
     'collector_schema_version', 'producer', 'producer_version', 'coverage_status',
     'omissions', 'gap_codes', 'bound_at',
 })
-_DDL = (
+_DDL_V1 = (
     'CREATE TABLE notice_source_meta (version INTEGER NOT NULL CHECK(version=1))',
     'CREATE TABLE notice_source_staged (scan_id TEXT PRIMARY KEY NOT NULL, input_json BLOB NOT NULL, '
     'input_hash TEXT NOT NULL, package_bytes BLOB NOT NULL, package_hash TEXT NOT NULL)',
@@ -50,6 +50,15 @@ _DDL = (
     'assessment_version INTEGER NOT NULL, payload BLOB NOT NULL, binding_hash TEXT NOT NULL, '
     'PRIMARY KEY(scan_id,assessment_id,assessment_version))',
 )
+
+_DDL_V2 = (
+    'CREATE TABLE notice_source_meta (version INTEGER NOT NULL CHECK(version=2))',
+    *_DDL_V1[1:],
+    'CREATE TABLE notice_source_zero_candidates (scan_id TEXT PRIMARY KEY NOT NULL, '
+    'payload BLOB NOT NULL, record_hash TEXT NOT NULL)',
+)
+_ZERO_RECORD_LIMIT = 4096
+_ZERO_SCAN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 
 
 class NoticeSourceStoreError(RuntimeError):
@@ -81,6 +90,32 @@ class ValidatedNoticeSourceInput:
     coverage_status: str
     omissions: list[str]
     gap_codes: list[str]
+
+
+@dataclass(frozen=True)
+class ValidatedZeroNoticeCandidates:
+    scan_id: str
+    observed_input_digest: str
+    observed_inventory_digest: str
+    selector_strategy: str = "CZ-S1"
+    candidate_count: int = 0
+
+
+def _zero_admission(value: ValidatedZeroNoticeCandidates | dict) -> dict:
+    if type(value) is ValidatedZeroNoticeCandidates:
+        data = vars(value).copy()
+    elif type(value) is dict:
+        data = value.copy()
+    else:
+        raise NoticeSourceStoreError('invalid_argument')
+    if (data.keys() != ValidatedZeroNoticeCandidates.__dataclass_fields__.keys()
+            or type(data['scan_id']) is not str or not _ZERO_SCAN_ID.fullmatch(data['scan_id'])
+            or type(data['selector_strategy']) is not str or data['selector_strategy'] != "CZ-S1"
+            or type(data['candidate_count']) is not int or data['candidate_count'] != 0
+            or any(type(data[key]) is not str or not _SHA.fullmatch(data[key])
+                   for key in ('observed_input_digest', 'observed_inventory_digest'))):
+        raise NoticeSourceStoreError('invalid_argument')
+    return data
 
 
 @dataclass(frozen=True)
@@ -197,13 +232,17 @@ class NoticeSourceStore:
         return self.path.exists()
 
     @staticmethod
-    def _schema(db: sqlite3.Connection) -> None:
-        expected = sorted((sql.split()[2], sql) for sql in _DDL)
+    def _schema(db: sqlite3.Connection) -> int:
+        version, = db.execute('PRAGMA user_version').fetchone()
+        ddl = {1: _DDL_V1, 2: _DDL_V2}.get(version)
+        if ddl is None:
+            raise NoticeSourceStoreError('storage_unavailable')
+        expected = sorted((sql.split()[2], sql) for sql in ddl)
         actual = db.execute("SELECT name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()
-        if (actual != expected or db.execute('PRAGMA user_version').fetchone() != (1,)
-                or db.execute('SELECT version FROM notice_source_meta').fetchall() != [(1,)]
+        if (actual != expected or db.execute('SELECT version FROM notice_source_meta').fetchall() != [(version,)]
                 or db.execute('PRAGMA quick_check').fetchall() != [('ok',)]):
             raise NoticeSourceStoreError('storage_unavailable')
+        return version
 
     def _connect(self, *, readonly: bool = True) -> sqlite3.Connection | None:
         if not self._guard():
@@ -219,8 +258,11 @@ class NoticeSourceStore:
         db = sqlite3.connect(f"file:{quote(str(self.path), safe='/')}?mode={'ro' if readonly else 'rw'}", uri=True, timeout=1)
         try:
             db.execute('PRAGMA query_only=ON' if readonly else 'PRAGMA foreign_keys=ON')
+            # Keep the schema and its rows in the same read snapshot.
+            db.execute('BEGIN')
             self._schema(db)
             if not readonly:
+                db.rollback()
                 db.execute('PRAGMA synchronous=FULL')
                 page_size = db.execute('PRAGMA page_size').fetchone()[0]
                 db.execute(f'PRAGMA max_page_count={self.max_database_bytes // page_size}')
@@ -240,10 +282,10 @@ class NoticeSourceStore:
             os.close(fd)
             with closing(sqlite3.connect(self.path)) as db, db:
                 db.execute('BEGIN IMMEDIATE')
-                for sql in _DDL:
+                for sql in _DDL_V2:
                     db.execute(sql)
-                db.execute('INSERT INTO notice_source_meta VALUES (1)')
-                db.execute('PRAGMA user_version=1')
+                db.execute('INSERT INTO notice_source_meta VALUES (2)')
+                db.execute('PRAGMA user_version=2')
             with closing(self._connect()):
                 pass
         except (OSError, sqlite3.Error) as error:
@@ -277,6 +319,55 @@ class NoticeSourceStore:
             return data, raw
         except (ValueError, KeyError, TypeError, RecursionError, NoticeSourceStoreError) as error:
             raise NoticeSourceStoreError('storage_unavailable') from error
+
+    @staticmethod
+    def _load_zero_candidates(db: sqlite3.Connection, scan_id: str) -> dict | None:
+        if db.execute('PRAGMA user_version').fetchone() == (1,):
+            return None
+        row = db.execute('SELECT payload,record_hash FROM notice_source_zero_candidates WHERE scan_id=?',
+                         (scan_id,)).fetchone()
+        if row is None:
+            return None
+        try:
+            payload, record_hash = row
+            if (type(payload) is not bytes or not 0 < len(payload) <= _ZERO_RECORD_LIMIT
+                    or type(record_hash) is not str or not _SHA.fullmatch(record_hash)
+                    or _sha(payload) != record_hash):
+                raise ValueError('zero_record_hash')
+            data = _zero_admission(json.loads(payload))
+            if data['scan_id'] != scan_id or canonical_bytes(data) != payload:
+                raise ValueError('zero_record_identity')
+            return data
+        except (ValueError, TypeError, RecursionError, NoticeSourceStoreError) as error:
+            raise NoticeSourceStoreError('storage_unavailable') from error
+
+    def record_zero_candidates(self, value: ValidatedZeroNoticeCandidates) -> ValidatedZeroNoticeCandidates:
+        data = _zero_admission(value)
+        encoded = canonical_bytes(data)
+        scan_id = data['scan_id']
+        try:
+            with closing(self._connect(readonly=False)) as db, db:
+                db.execute('BEGIN IMMEDIATE')
+                version = self._schema(db)
+                if self._load_stage(db, scan_id) is not None:
+                    raise NoticeSourceStoreError('conflict')
+                old = self._load_zero_candidates(db, scan_id)
+                if old is not None:
+                    if old != data:
+                        raise NoticeSourceStoreError('conflict')
+                    return ValidatedZeroNoticeCandidates(**old)
+                self._capacity(db, len(encoded))
+                if version == 1:
+                    db.execute('DROP TABLE notice_source_meta')
+                    db.execute(_DDL_V2[0])
+                    db.execute('INSERT INTO notice_source_meta VALUES (2)')
+                    db.execute(_DDL_V2[-1])
+                    db.execute('PRAGMA user_version=2')
+                db.execute('INSERT INTO notice_source_zero_candidates VALUES (?,?,?)',
+                           (scan_id, encoded, _sha(encoded)))
+                return ValidatedZeroNoticeCandidates(**data)
+        except (OSError, sqlite3.Error) as error:
+            raise self._error(error) from error
 
     @staticmethod
     def _load_bound(db: sqlite3.Connection, scan_id: str, assessment_id: str, assessment_version: int) -> tuple[dict, str] | None:
@@ -314,6 +405,8 @@ class NoticeSourceStore:
         try:
             with closing(self._connect(readonly=False)) as db, db:
                 db.execute('BEGIN IMMEDIATE')
+                if self._load_zero_candidates(db, data['scan_id']) is not None:
+                    raise NoticeSourceStoreError('conflict')
                 old = self._load_stage(db, data['scan_id'])
                 if old is not None:
                     if old != (data, raw):
@@ -542,6 +635,14 @@ class StagedRootLicenseReader:
                 return {}
             with closing(db):
                 saved = self.source_store._load_stage(db, scan_id)
+                zero = self.source_store._load_zero_candidates(db, scan_id)
+            if zero is not None:
+                if saved is not None:
+                    raise NoticeSourceStoreError('storage_unavailable')
+                if expected_inventory_digest is not None and (
+                    zero['observed_input_digest'], zero['observed_inventory_digest']
+                ) == (expected_input_digest, expected_inventory_digest):
+                    return {}
             if saved is None:
                 if require_stage:
                     raise NoticeSourceStoreError('storage_unavailable')

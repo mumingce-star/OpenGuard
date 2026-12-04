@@ -38,6 +38,7 @@ export function ReportGovernanceSummary({ governance }: { governance: ReportGove
       <div><dt>待复核</dt><dd>{report.counts.REVIEW_REQUIRED}</dd></div>
       <div><dt>已豁免</dt><dd>{report.counts.WAIVED}</dd></div>
       <div><dt>冻结策略版本 ID</dt><dd>{governance.governance_provenance.policy_version_id ?? '无'}</dd></div>
+      <div><dt>根许可证原件</dt><dd>{governance.root_license_checks.length ? `已核验 ${governance.root_license_checks.length} 份` : '此归档未记录已核验的根许可证原件'}</dd></div>
     </dl>
   </section>;
 }
@@ -280,6 +281,7 @@ export function ReportV2({ scan, query, open }: {
           <label>目标许可证（可选）<input name="report-target-license" value={targetLicense} maxLength={100}
             disabled={creating} placeholder="例如 Apache-2.0" onChange={event => { setTargetLicense(event.target.value); setCreateError(''); }} /></label>
           <p>留空时优先采用扫描确定的根许可证，缺少目标时可采用策略默认值。创建后将冻结此刻的兼容矩阵、组织策略版本与生效豁免。后续撤回或到期均不影响已保存报告。</p>
+          <p>若受控采集确认 ZIP 没有 NOTICE 或许可证候选，仍可创建 1.2 归档。未采集、损坏或摘要失配的来源仍将拒绝归档。</p>
         </>}
         <p>一并保存 {reportTasks.length} 项当前处理记录。保存报告不会重新扫描或改变评估，也不会合并独立的 P2 Result 与材料摘要。</p>
         <details className="og-v2-notice-create"><summary>高级选项：附加 NOTICE 声明草稿</summary>

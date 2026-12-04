@@ -252,11 +252,20 @@ def test_v12_real_staged_license_scope(open_report_gateway, monkeypatch, relativ
 def test_zero_candidates_without_stage_fail_closed_for_v12_only(open_report_gateway, monkeypatch):
     monkeypatch.setenv(FLAG, "1")
     with open_report_gateway() as harness:
-        session, _, path = _real_scan(harness, {})
+        session, scan_path, path = _real_scan(harness, {})
         db = _db_path(harness, session)
+        assert _report_state(db) == [[], [], []]
+        archive = _checked(_post(harness, session, path, "verified-zero", schema_version="1.2"), 200).json()
+        _, governance = _observation(_downloads(harness, archive))
+        assert governance["root_license_checks"] == []
+        scan_id = scan_path.removesuffix("/status").rsplit("/", 1)[-1]
+        with closing(sqlite3.connect(db.with_name("notice_source.db"))) as source, source:
+            deleted = source.execute("DELETE FROM notice_source_zero_candidates WHERE scan_id=?", (scan_id,))
+            assert deleted.rowcount == 1
+        before = _report_state(db)
         _error(_post(harness, session, path, "missing-proof", schema_version="1.2"),
                503, "upstream_unavailable", "report_governance_source_unavailable")
-        assert _report_state(db) == [[], [], []]
+        assert _report_state(db) == before
         for version in ("1.0", "1.1"):
             old = _checked(_post(harness, session, path, "old-" + version, schema_version=version), 200).json()
             assert old["schema_version"] == version and set(_downloads(harness, old)) == {"html", "json"}

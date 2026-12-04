@@ -1154,7 +1154,7 @@ def create_default_app(
     from app.policy.service import PolicyService
     return create_app(
         registry,
-        policy_service=PolicyService(policy_store, root_license_reader=root_license_reader),
+        policy_service=PolicyService(policy_store, root_license_reader=report_root_license_reader),
         zip_runtime=runtime,
         git_runtime=git_runtime,
         report_store=report_store,

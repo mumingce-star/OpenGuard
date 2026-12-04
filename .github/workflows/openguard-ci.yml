@@ -70,7 +70,8 @@ jobs:
             tests/unit/test_task73b_*.py \
             tests/unit/test_task74_monorepo_and_v4.py \
             tests/unit/test_task78_baseline_diff.py \
-            tests/unit/test_task79_sbom_export.py
+            tests/unit/test_task79_sbom_export.py \
+            tests/unit/test_task80_action_and_zero_candidate.py
       - name: Smoke-test the offline headless scan
         run: |
           scan=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json)
@@ -80,6 +81,14 @@ jobs:
           python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format cyclonedx | python -B -c 'import json, sys; bom = json.load(sys.stdin); assert bom["specVersion"] == "1.5" and bom["metadata"]["component"]["name"] == "is-number"'
           python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format spdx | python -B -c 'import json, sys; bom = json.load(sys.stdin); assert bom["spdxVersion"] == "SPDX-2.3" and any(p["name"] == "is-number" for p in bom["packages"])'
           python -B -c 'from application.benchmarks.bench_v2_contract import load_dataset; data = load_dataset(); print("Bench v2 manifest verified", len(data.sources))'
+          test ! -e runtime
+          action_output=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/openguard-smoke.XXXXXX")
+          trap 'rm -rf -- "$action_output"' EXIT
+          GITHUB_OUTPUT= GITHUB_STEP_SUMMARY= python -B deployment/action_runner.py \
+            --target samples/is-number-7.0.0-derived.zip --sbom-format both --output-dir "$action_output"
+          for file in openguard-report.json openguard-summary.md openguard.sarif openguard.cdx.json openguard.spdx.json; do
+            test -s "$action_output/$file"
+          done
           test ! -e runtime
       - name: Run the real isolated host self-test
         run: python -B openguard.py self-test
@@ -141,14 +150,16 @@ jobs:
             tests/task73b-audit-fixes.test.mjs \
             tests/task74-monorepo-v4.test.mjs \
             tests/task78-compliance-diff.test.mjs \
-            tests/task79-sbom-export.test.mjs
+            tests/task79-sbom-export.test.mjs \
+            tests/task80-zero-candidate-report.test.mjs
       - name: Scanner and deployment configuration tests
         working-directory: application
         run: |
           npm install --prefix "$RUNNER_TEMP/openguard-yaml" --no-save --ignore-scripts yaml@2.9.0
           OPENGUARD_TEST_YAML_PACKAGE_JSON="$RUNNER_TEMP/openguard-yaml/node_modules/yaml/package.json" \
             node --test tests/javascript_imports.test.mjs tests/yarn_classic_lock.test.mjs \
-              tests/pnpm_lock.test.mjs tests/unit/task52-deployment-config.test.mjs
+              tests/pnpm_lock.test.mjs tests/unit/task52-deployment-config.test.mjs \
+              tests/unit/task80-action-config.test.mjs
       - name: Vite production build
         working-directory: application/frontend
         run: pnpm exec vite build

@@ -1,0 +1,139 @@
+name: OpenGuard scan and policy gate
+description: Scan a local project, publish compliance evidence and enforce the configured policy gate.
+inputs:
+  target:
+    description: Local project directory or ZIP to scan.
+    default: '.'
+  usage:
+    description: Comma-separated commercial, distributed, modified or network_service context.
+    default: ''
+  target-license:
+    description: Explicit SPDX target license.
+    default: ''
+  policy:
+    description: Path to a local organization policy JSON file.
+    default: ''
+  waivers:
+    description: Path to a local waiver bundle JSON file.
+    default: ''
+  baseline:
+    description: Path to a previous openguard-cli-scan/3 JSON report.
+    default: ''
+  strict-baseline-context:
+    description: Require exactly matching baseline context (true or false).
+    default: 'false'
+  fail-on:
+    description: Comma-separated conflict, copyleft, partial, incompatible or policy checks.
+    default: ''
+  single-root:
+    description: Restrict manifest discovery to the root (true or false).
+    default: 'false'
+  sbom-format:
+    description: Optional SBOM format (none, cyclonedx, spdx or both).
+    default: 'none'
+  upload-sarif:
+    description: Upload SARIF to GitHub Code Scanning (true or false).
+    default: 'false'
+  sarif-category:
+    description: GitHub Code Scanning category.
+    default: openguard
+  summary:
+    description: Append a sanitized GitHub step summary (true or false).
+    default: 'true'
+  output-dir:
+    description: Artifact directory. Defaults to openguard-action-artifacts under RUNNER_TEMP.
+    default: ''
+  python-executable:
+    description: Absolute path to a trusted preinstalled CPython 3.12 interpreter with the locked dependencies.
+    default: ''
+outputs:
+  exit-code:
+    description: OpenGuard scan gate exit code.
+    value: ${{ steps.openguard-scan.outputs.exit-code }}
+  overall-decision:
+    description: Organization policy decision.
+    value: ${{ steps.openguard-scan.outputs.overall-decision }}
+  report-file:
+    description: JSON report path.
+    value: ${{ steps.openguard-scan.outputs.report-file }}
+  markdown-file:
+    description: Detailed Markdown report path.
+    value: ${{ steps.openguard-scan.outputs.markdown-file }}
+  sarif-file:
+    description: SARIF report path.
+    value: ${{ steps.openguard-scan.outputs.sarif-file }}
+  cyclonedx-file:
+    description: CycloneDX JSON SBOM path, when requested.
+    value: ${{ steps.openguard-scan.outputs.cyclonedx-file }}
+  spdx-file:
+    description: SPDX JSON SBOM path, when requested.
+    value: ${{ steps.openguard-scan.outputs.spdx-file }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      if: ${{ inputs.python-executable == '' }}
+      with:
+        python-version: '3.12'
+    - name: Install OpenGuard locked dependencies
+      if: ${{ inputs.python-executable == '' }}
+      shell: bash
+      env:
+        PIP_NO_INPUT: '1'
+      run: |
+        set -euo pipefail
+        environment="$RUNNER_TEMP/openguard-action-venv"
+        case "$environment" in
+          *$'\r'*|*$'\n'*) printf '%s\n' 'ERROR: invalid_action_environment' >&2; exit 2 ;;
+        esac
+        if ! {
+          python -B -m venv "$environment" &&
+          "$environment/bin/python" -B -m pip install --disable-pip-version-check --only-binary=:all: -r "$GITHUB_ACTION_PATH/deployment/requirements.lock" &&
+          printf '%s\n' "$environment/bin" >> "$GITHUB_PATH"
+        } >/dev/null 2>&1; then
+          printf '%s\n' 'ERROR: action_python_setup_failed' >&2
+          exit 2
+        fi
+    - name: Scan and publish local evidence
+      id: openguard-scan
+      shell: bash
+      env:
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_USAGE: ${{ inputs.usage }}
+        INPUT_TARGET_LICENSE: ${{ inputs.target-license }}
+        INPUT_POLICY: ${{ inputs.policy }}
+        INPUT_WAIVERS: ${{ inputs.waivers }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_STRICT_BASELINE_CONTEXT: ${{ inputs.strict-baseline-context }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SINGLE_ROOT: ${{ inputs.single-root }}
+        INPUT_SBOM_FORMAT: ${{ inputs.sbom-format }}
+        INPUT_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+        INPUT_SARIF_CATEGORY: ${{ inputs.sarif-category }}
+        INPUT_SUMMARY: ${{ inputs.summary }}
+        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
+        INPUT_PYTHON_EXECUTABLE: ${{ inputs.python-executable }}
+      run: |
+        set -euo pipefail
+        if [[ -n "$INPUT_PYTHON_EXECUTABLE" && ( "$INPUT_PYTHON_EXECUTABLE" != /* || ! -f "$INPUT_PYTHON_EXECUTABLE" || ! -x "$INPUT_PYTHON_EXECUTABLE" ) ]]; then
+          printf '%s\n' 'ERROR: invalid_python_executable' >&2
+          exit 2
+        fi
+        export PYTHONPATH="$GITHUB_ACTION_PATH/application/backend:$GITHUB_ACTION_PATH/application"
+        interpreter="${INPUT_PYTHON_EXECUTABLE:-python}"
+        "$interpreter" -B "$GITHUB_ACTION_PATH/deployment/action_runner.py" --defer-gate-exit
+    - uses: github/codeql-action/upload-sarif@v3
+      if: ${{ inputs.upload-sarif == 'true' && steps.openguard-scan.outputs.sarif-file != '' && steps.openguard-scan.outputs.exit-code != '2' }}
+      with:
+        sarif_file: ${{ steps.openguard-scan.outputs.sarif-file }}
+        category: ${{ inputs.sarif-category }}
+    - name: Apply OpenGuard gate
+      if: ${{ always() && steps.openguard-scan.outputs.exit-code != '' && steps.openguard-scan.outputs.exit-code != '0' }}
+      shell: bash
+      env:
+        OG_EXIT_CODE: ${{ steps.openguard-scan.outputs.exit-code }}
+      run: |
+        case "$OG_EXIT_CODE" in
+          1|2) exit "$OG_EXIT_CODE" ;;
+          *) exit 2 ;;
+        esac

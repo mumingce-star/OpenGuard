@@ -29,7 +29,7 @@ from app.notice_source import (
 from app.notice_source.models import Binding, MAX_PACKAGE_BYTES, canonical_json
 from app.persistence import SQLiteScanRunRegistry, ScanRegistryError
 from .notice_source_store import (
-    BoundNoticeSource, NoticeSourceStoreError, ValidatedNoticeSourceInput,
+    BoundNoticeSource, NoticeSourceStoreError, ValidatedNoticeSourceInput, ValidatedZeroNoticeCandidates,
 )
 
 
@@ -73,6 +73,56 @@ class NoticeSourceAdapter:
         self.scan_registry = scan_registry
         self.assessment_store = assessment_store
 
+    def _terminal_scan(self, completed, scan_id: str, expected_registry_revision: int):
+        from app.ingestion.notice_ingestion import validate_completed_ingestion
+        if type(scan_id) is not str or not scan_id or not _positive_int(expected_registry_revision):
+            raise NoticeSourceStoreError("invalid_argument")
+        result = validate_completed_ingestion(completed)
+        stored = self.scan_registry.get(scan_id)
+        if stored is None:
+            raise NoticeSourceStoreError("not_found")
+        run = stored.run
+        if run.status.value not in {"completed", "partial"}:
+            raise NoticeSourceStoreError("not_ready")
+        inventory = result.inventory
+        if (completed.scan_id != scan_id or run.id != scan_id or stored.revision != expected_registry_revision
+                or not _positive_int(stored.revision) or run.provenance.inventory_digest is None
+                or completed.source != run.project.source or completed.source_type != run.project.source_type.value
+                or completed.input_digest != run.provenance.input_digest.value
+                or root_digest_v1(inventory.entries) != inventory.root_digest
+                or inventory.root_digest != run.provenance.inventory_digest.value):
+            raise NoticeSourceStoreError("binding_mismatch")
+        return result, run, stored
+
+    def admit_terminal_zero_candidates(self, completed, *, scan_id: str,
+                                        expected_registry_revision: int) -> ValidatedZeroNoticeCandidates:
+        """Admit an empty selection only from an independently verified inventory."""
+        from app.ingestion.notice_ingestion import NoticeIngestionError
+
+        try:
+            result, run, _ = self._terminal_scan(completed, scan_id, expected_registry_revision)
+            if isinstance(result, GitScanSessionResult) and result.revision != run.project.revision:
+                raise NoticeSourceStoreError("binding_mismatch")
+            selection = select_notice_source_candidates(result.inventory)
+            notice = result.consumer_result.notice
+            if notice is None:
+                raise NoticeSourceStoreError("not_ready")
+            if (notice.collection is not None or notice.selection != selection or selection.candidates != ()
+                    or selection.truncated is not False or selection.omitted_count != 0):
+                raise NoticeSourceStoreError("binding_mismatch")
+            return ValidatedZeroNoticeCandidates(scan_id, completed.input_digest, result.inventory.root_digest)
+        except NoticeIngestionError as error:
+            raise NoticeSourceStoreError("binding_mismatch") from error
+        except ScanRegistryError as error:
+            code = {"registry_invalid_argument": "invalid_argument", "registry_not_found": "not_found"}.get(
+                error.code, "storage_unavailable",
+            )
+            raise NoticeSourceStoreError(code) from error
+        except OSError as error:
+            raise NoticeSourceStoreError("storage_unavailable") from error
+        except (ValueError, TypeError, AttributeError, RecursionError) as error:
+            raise NoticeSourceStoreError("invalid_argument") from error
+
     def admit_terminal_ingestion(self, completed, *, scan_id: str,
                                  expected_registry_revision: int) -> ValidatedNoticeSourceInput:
         """Internal streaming entry; the original bytes entry remains unchanged.
@@ -81,25 +131,10 @@ class NoticeSourceAdapter:
         completion AFTER actual ingestion and all closing boundaries succeeded.
         Replays still use the same A1 package identity, not a new lifecycle key.
         """
-        from app.ingestion.notice_ingestion import validate_completed_ingestion, NoticeIngestionError
-        if type(scan_id) is not str or not scan_id or not _positive_int(expected_registry_revision):
-            raise NoticeSourceStoreError("invalid_argument")
+        from app.ingestion.notice_ingestion import NoticeIngestionError
         try:
-            result = validate_completed_ingestion(completed)
-            stored = self.scan_registry.get(scan_id)
-            if stored is None:
-                raise NoticeSourceStoreError("not_found")
-            run = stored.run
-            if run.status.value not in {"completed", "partial"}:
-                raise NoticeSourceStoreError("not_ready")
+            result, run, stored = self._terminal_scan(completed, scan_id, expected_registry_revision)
             inventory = result.inventory
-            if (completed.scan_id != scan_id or run.id != scan_id or stored.revision != expected_registry_revision
-                    or not _positive_int(stored.revision) or run.provenance.inventory_digest is None
-                    or completed.source != run.project.source or completed.source_type != run.project.source_type.value
-                    or completed.input_digest != run.provenance.input_digest.value
-                    or root_digest_v1(inventory.entries) != inventory.root_digest
-                    or inventory.root_digest != run.provenance.inventory_digest.value):
-                raise NoticeSourceStoreError("binding_mismatch")
             selection = select_notice_source_candidates(inventory)
             notice = result.consumer_result.notice
             if notice is None or notice.collection is None:
