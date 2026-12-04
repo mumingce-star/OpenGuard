@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any
@@ -218,6 +219,31 @@ def _bounded(value: Any, depth: int = 0) -> None:
             _bounded(item, depth + 1)
 
 
+def validate_npm_lock_bounds(document: Any, validator: Callable[[Any, int], None]) -> None:
+    """Check v2/v3 lock structure, leaving oversized license strings to field-level rejection.
+
+    Dependency discovery never uses the license value. Keeping the original string
+    here lets the license consumer describe its rejection without discarding a
+    complete, file-size-bounded lock or weakening limits on any other field.
+    """
+    if (not isinstance(document, dict) or type(document.get("lockfileVersion")) is not int
+            or document["lockfileVersion"] not in (2, 3)
+            or not isinstance(document.get("packages"), dict)):
+        validator(document, 0)
+        return
+    for key, item in document.items():
+        validator(key, 1)
+        if key != "packages":
+            validator(item, 1)
+            continue
+        for package_path, record in item.items():
+            validator(package_path, 2)
+            if isinstance(record, dict) and isinstance(record.get("license"), str) and len(record["license"]) > 1000:
+                validator({k: v for k, v in record.items() if k != "license"}, 2)
+            else:
+                validator(record, 2)
+
+
 def _load(data: bytes, path: str) -> tuple[dict[str, Any] | None, JavascriptParserDiagnostic | None]:
     if data.startswith(b"\xef\xbb\xbf"):
         return None, _diag("manifest_encoding_invalid", path)
@@ -231,7 +257,10 @@ def _load(data: bytes, path: str) -> tuple[dict[str, Any] | None, JavascriptPars
         return None, _diag("manifest_duplicate_key", path)
     except (TypeError, ValueError, json.JSONDecodeError):
         return None, _diag("manifest_json_invalid", path)
-    _bounded(value)
+    if path.rsplit("/", 1)[-1] == "package-lock.json":
+        validate_npm_lock_bounds(value, _bounded)
+    else:
+        _bounded(value)
     return (value, None) if type(value) is dict else (None, _diag("manifest_field_invalid", path))
 
 
@@ -246,13 +275,15 @@ def _candidate(path: str) -> JavascriptManifestKind | None:
     return None
 
 
-def _inventory(session: ReadOnlyScanSession) -> list[tuple[str, int, str, JavascriptManifestKind]]:
+def _inventory(session: ReadOnlyScanSession, discovery_scope=None) -> list[tuple[str, int, str, JavascriptManifestKind]]:
     candidates: list[tuple[str, int, str, JavascriptManifestKind]] = []
     seen: set[str] = set()
     for entry in session.inventory.entries:
         if type(entry.relative_path) is not str or type(entry.size_bytes) is not int or type(entry.sha256) is not str or entry.relative_path in seen or entry.size_bytes < 0 or not re.fullmatch(r"[0-9a-f]{64}", entry.sha256):
             raise _failure("javascript_manifest_parser_failed")
         seen.add(entry.relative_path)
+        if discovery_scope is not None and not discovery_scope.contains(entry.relative_path):
+            continue
         kind = _candidate(entry.relative_path)
         if kind is not None:
             candidates.append((entry.relative_path, entry.size_bytes, entry.sha256, kind))
@@ -266,13 +297,13 @@ def _draft(path: str, field: str, name: str, sha: str, value: str) -> Javascript
     return JavascriptEvidenceDraft(path, _locator(path, field, name), sha, json.dumps(value, ensure_ascii=False, separators=(",", ":")))
 
 
-def parse_javascript_manifests(session: ReadOnlyScanSession) -> JavascriptManifestParseResult:
+def parse_javascript_manifests(session: ReadOnlyScanSession, *, discovery_scope=None) -> JavascriptManifestParseResult:
     """Parse only package.json/package-lock v2/v3 through the sealed capability."""
     try:
         documents: dict[str, tuple[dict[str, Any], str]] = {}
         manifests: list[ParsedJavascriptManifest] = []
         diagnostics: list[JavascriptParserDiagnostic] = []
-        for path, size, sha, kind in _inventory(session):
+        for path, size, sha, kind in _inventory(session, discovery_scope):
             data = session.read_bytes(path, max_bytes=_MAX_FILE)
             if type(data) is not bytes or len(data) != size or hashlib.sha256(data).hexdigest() != sha:
                 raise _failure("javascript_manifest_parser_failed")
@@ -351,11 +382,12 @@ def parse_javascript_manifests(session: ReadOnlyScanSession) -> JavascriptManife
                 evidence.append(JavascriptEvidenceDraft(lock_path, _locator(lock_path, "packages", entry_path, "resolved"), lock_sha, json.dumps(resolved, ensure_ascii=False, separators=(",", ":"))))
             enriched.append(replace(declaration, resolved_version=version or declaration.resolved_version, lock_manifest=lock_path, resolved_url=resolved, evidence=tuple(sorted(evidence, key=lambda item: (item.field_locator.encode("utf-8"), item.content_sha256, item.excerpt.encode("utf-8"))))))
 
-        grouped: dict[str, list[JavascriptDependencyDeclaration]] = {}
+        grouped: dict[tuple[str, str], list[JavascriptDependencyDeclaration]] = {}
         for item in enriched:
-            grouped.setdefault(item.normalized_name, []).append(item)
+            directory = item.source_manifest.rpartition("/")[0] if discovery_scope is not None else ""
+            grouped.setdefault((directory, item.normalized_name), []).append(item)
         merged: list[JavascriptDependencyDeclaration] = []
-        for name, values in grouped.items():
+        for values in grouped.values():
             values.sort(key=lambda item: (_PRIORITY[item.scope], item.requested_spec.encode("utf-8"), item.source_manifest.encode("utf-8")))
             selectors = {item.requested_spec for item in values}
             if len(values) > 1:

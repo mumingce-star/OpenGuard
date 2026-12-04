@@ -647,12 +647,12 @@ def _run_headless_scan(args, raw_scan_args):
             raise HeadlessScanError("invalid_target_license") from error
         policy_document = _read_scan_document(args.policy, MAX_POLICY_FILE_BYTES, load_policy_document, "invalid_policy")
         waiver_bundle = _read_scan_document(args.waivers, MAX_WAIVER_FILE_BYTES, load_waiver_bundle, "invalid_waivers")
-        case = scan_target(Path(args.target), usage=usage, package_root=ROOT)
+        case = scan_target(Path(args.target), usage=usage, package_root=ROOT, single_root=args.single_root)
         document = build_report(
             case.run, input_kind=case.kind, input_name=case.name, input_sha256=case.sha256,
             excluded_dirs=case.excluded_dirs, usage=usage, license_files=case.license_files,
             fail_on=fail_on, skipped_entries=case.skipped_entries, target_license=normalized_target,
-            organization_policy=policy_document, waivers=waiver_bundle,
+            organization_policy=policy_document, waivers=waiver_bundle, single_root=args.single_root,
         )
         text = render_report(document, args.format)
         if args.output is None:
@@ -696,6 +696,7 @@ def main(argv=None):
     scan.add_argument('--output')
     scan.add_argument('--usage', default='')
     scan.add_argument('--fail-on', default='')
+    scan.add_argument('--single-root', action='store_true', help='Scan only manifests at the input root.')
     scan.add_argument('--target-license', default=None)
     scan.add_argument('--policy', metavar='JSON', help='本地组织策略文件')
     scan.add_argument('--waivers', metavar='JSON', help='工作台导出的本地豁免清单')

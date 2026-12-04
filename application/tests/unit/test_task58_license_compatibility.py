@@ -36,14 +36,14 @@ SAMPLE = "samples/is-number-7.0.0-derived.zip"
 
 def test_supported_targets_and_normalization():
     assert SUPPORTED_TARGETS == (PROPRIETARY, *SUPPORTED_SPDX)
-    assert len(SUPPORTED_SPDX) == 22
+    assert len(SUPPORTED_SPDX) == 40
     assert normalize_target_license(None) is None
     assert normalize_target_license("   ") is None
     assert normalize_target_license("proprietary") == PROPRIETARY
     assert normalize_target_license("mit") == "MIT"
     assert normalize_target_license("Apache 2.0") == "Apache-2.0"
     assert normalize_target_license("gpl 2.0 or later") == "GPL-2.0-or-later"
-    for bad in ("MIT OR Apache-2.0", "MIT AND ISC", "WTFPL", "Unknown-1.0"):
+    for bad in ("MIT OR Apache-2.0", "MIT AND ISC", "Custom-Proprietary-1.0", "Unknown-1.0"):
         with pytest.raises(ValueError, match="invalid_target_license"):
             normalize_target_license(bad)
 
@@ -89,10 +89,10 @@ def test_compound_or_and_unknown_target_expressions():
     assert conjunction["status"] == "INCOMPATIBLE"
 
     mixed = evaluate_target_expression("MIT", "MIT AND Apache-2.0 OR ISC", {"distributed": True})
-    assert mixed["status"] == "UNKNOWN"
-    assert mixed["rule_id"] == "COMPAT-COMPLEX-EXPRESSION"
+    assert mixed["status"] == "COMPATIBLE"
+    assert mixed["chosen_branch"] == "Apache-2.0 AND MIT"
 
-    unrecognized = evaluate_target_expression("MIT", "WTFPL", {"distributed": True})
+    unrecognized = evaluate_target_expression("MIT", "Unknown-1.0", {"distributed": True})
     assert unrecognized["status"] == "UNKNOWN"
 
     no_target = evaluate_target_expression(None, "MIT", {"distributed": True})

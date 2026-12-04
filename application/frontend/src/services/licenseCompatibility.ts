@@ -1,3 +1,4 @@
+import { boundedText } from './textBounds';
 import { request } from './scans';
 import { validateDependencyEvidenceScanRef, type DependencyEvidenceScanRef } from './dependencyEvidence';
 
@@ -99,6 +100,44 @@ export type LicenseCompatibilityReport = {
   limitations: string[];
 };
 
+export const defaultTargets = [
+  'PROPRIETARY', '0BSD', 'AGPL-3.0-only', 'AGPL-3.0-or-later', 'Apache-2.0', 'Artistic-2.0',
+  'BSD-2-Clause', 'BSD-3-Clause', 'BSL-1.0', 'BUSL-1.1', 'BlueOak-1.0.0', 'CC-BY-4.0',
+  'CC-BY-NC-4.0', 'CC-BY-SA-4.0', 'CC0-1.0', 'CDDL-1.0', 'EPL-1.0', 'EPL-2.0',
+  'EUPL-1.2', 'Elastic-2.0', 'GPL-2.0-only', 'GPL-2.0-or-later', 'GPL-3.0-only', 'GPL-3.0-or-later',
+  'ISC', 'LGPL-2.1-only', 'LGPL-2.1-or-later', 'LGPL-3.0-only', 'LGPL-3.0-or-later', 'MIT',
+  'MIT-0', 'MPL-2.0', 'NCSA', 'OFL-1.1', 'PostgreSQL', 'Python-2.0',
+  'SSPL-1.0', 'UPL-1.0', 'Unlicense', 'WTFPL', 'Zlib',
+];
+
+const ruleLabels = new Map<string, string>([
+  ['COMPAT-SOURCE-AVAILABLE-DISTRIBUTION', '源可用条款与开源分发目标冲突'],
+  ['COMPAT-SOURCE-AVAILABLE-REVIEW', '源可用许可：复核实际使用条件'],
+  ['COMPAT-DEPENDENCY-DECLARATION-REJECTED', '锁文件许可声明未采纳'],
+  ['COMPAT-ZERO-ATTRIBUTION', '简化宽松许可：核对来源'],
+  ['COMPAT-CONTENT-SCOPE', '字体或内容的适用范围'],
+  ['COMPAT-EUPL-RECIPROCITY', 'EUPL 互惠与兼容条款'],
+  ['COMPAT-LLVM-EXCEPTION', 'LLVM 例外的分发条件'],
+  ['COMPAT-WITH-EXCEPTION', '复核标准许可例外的适用条件'],
+  ['COMPAT-WITH-MODIFIED', '修改后须复核例外范围'],
+  ['COMPAT-WITH-OUT-OF-SCOPE', '许可与例外的组合需复核'],
+  ['COMPAT-EXPRESSION-LIMIT', '复杂许可组合需复核'],
+  ['PAIR-SOURCE-AVAILABLE', '源可用条款的组合边界'],
+  ['PAIR-WITH-EXCEPTION', '含例外的许可组合需复核'],
+  ['PAIR-RECIPROCITY-SCOPE', '字体、内容或互惠条款的组合需复核'],
+  ['PAIR-SELF-INCOMPATIBLE-AND', '同一合取声明内的许可条款互不兼容'],
+  ['PAIR-EXPRESSION-LIMIT', '复杂许可组合需复核'],
+]);
+
+export function compatibilityRuleLabel(ruleId: string): string | undefined {
+  return ruleLabels.get(ruleId);
+}
+
+export function filterCompatibilityTargets(targets: readonly string[], query: string, selected: string): string[] {
+  const term = query.trim().toLowerCase();
+  return targets.filter(id => id === selected || id.toLowerCase().includes(term));
+}
+
 export const compatibilityStatusLabels: Record<CompatibilityStatus, string> = {
   COMPATIBLE: '兼容',
   CONDITIONAL: '条件兼容',
@@ -141,7 +180,7 @@ function isNonNegInt(value: unknown): value is number {
 }
 
 function nonEmptyText(value: unknown, maxLength = 2000): value is string {
-  return typeof value === 'string' && value.length >= 1 && value.length <= maxLength;
+  return boundedText(value, maxLength);
 }
 
 function stringList(value: unknown, maxItems: number, maxLength = 500): string[] {
@@ -221,7 +260,7 @@ export function validateLicenseCompatibility(raw: unknown, scanId: string): Lice
       isEnum(row.status, compatibilityStatuses) &&
       nonEmptyText(row.rule_id, 200) &&
       nonEmptyText(row.rationale, 2000) &&
-      (row.chosen_branch === null || nonEmptyText(row.chosen_branch, 100)),
+      (row.chosen_branch === null || nonEmptyText(row.chosen_branch, 1000)),
     );
     stringList(row.obligations, 50, 500);
   }

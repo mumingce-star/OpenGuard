@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 
 from app.domain.models import (
@@ -15,7 +16,7 @@ from app.domain.models import (
     VerificationStatus,
 )
 from app.licenses import normalize_license
-from app.rules import evaluate
+from app.rules import evaluate, load_ruleset
 
 
 _EVIDENCE_ID = "evd_123e4567-e89b-12d3-a456-426614174010"
@@ -74,7 +75,11 @@ def test_and_evaluates_every_covered_branch() -> None:
 
 
 def test_partial_and_coverage_is_reported_without_hiding_matched_rules() -> None:
-    _, result = _evaluate("MIT AND CDDL-1.0")
+    evidence = _evidence()
+    expr = normalize_license("MIT AND CDDL-1.0", [evidence])
+    rules = load_ruleset()
+    partial = replace(rules, rules=tuple(rule for rule in rules.rules if "CDDL-1.0" not in rule.license_ids))
+    result = evaluate(_component(expr.id), expr, [evidence], ruleset=partial)
 
     assert {item.rule_id for item in result.findings} == {
         "LIC-MIT-NOTICE",
@@ -135,3 +140,16 @@ def test_verified_unsupported_expression_remains_an_explicit_coverage_unknown() 
     assert not result.obligations and not result.remediations
     assert [item.rule_id for item in result.findings] == ["license-rule-coverage"]
     assert "LicenseRef-Internal" in result.findings[0].trigger
+
+
+def test_exception_review_does_not_apply_a_bare_license_rule_to_a_qualified_term() -> None:
+    _, result = _evaluate("MIT AND (Apache-2.0 WITH LLVM-exception)")
+    assert {item.rule_id for item in result.findings} == {"LIC-MIT-NOTICE", "license-exception-review"}
+    assert [item.rule_id for item in result.obligations] == ["LIC-MIT-NOTICE"]
+    assert all(item.evidence_ids == [_EVIDENCE_ID] for item in result.findings)
+
+
+def test_exception_in_a_disjunction_still_requires_a_choice() -> None:
+    _, result = _evaluate("MIT OR Apache-2.0 WITH LLVM-exception")
+    assert [item.rule_id for item in result.findings] == ["license-choice-required"]
+    assert not result.obligations and not result.remediations

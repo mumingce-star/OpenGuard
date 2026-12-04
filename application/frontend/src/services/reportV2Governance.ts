@@ -1,4 +1,4 @@
-import { validateDependencyEvidenceScanRef, type DependencyEvidenceScanRef } from './dependencyEvidence';
+import { relativePath, validateDependencyEvidenceScanRef, type DependencyEvidenceScanRef } from './dependencyEvidence';
 import { validateLicenseCompatibility, type LicenseCompatibilityReport } from './licenseCompatibility';
 import { decodePolicyEvaluation, type PolicyEvaluation } from './policyGovernance';
 
@@ -74,7 +74,8 @@ export function validateReportGovernance(input: unknown, scan: DependencyEvidenc
   valid(Array.isArray(input.root_license_checks));
   for (const check of input.root_license_checks) {
     fields(check, ['file_path', 'sha256', 'text_license', 'copyleft_family', 'root_package_id', 'declared_license', 'spdx_text_conflict', 'support_state']);
-    valid(typeof check.file_path === 'string' && /^(?:license(?:\.txt|\.md)?|copying(?:\.txt)?)$/i.test(check.file_path) &&
+    valid(relativePath(check.file_path) && check.file_path.split('/').length <= 5 &&
+      /^(?:license(?:\.txt|\.md)?|copying(?:\.txt)?)$/i.test(check.file_path.split('/').at(-1) ?? '') &&
       hash(check.sha256) && text(check.text_license) && rootTextLicenses.includes(check.text_license) && typeof check.spdx_text_conflict === 'boolean' &&
       check.support_state === 'UNKNOWN' && [check.root_package_id, check.declared_license, check.copyleft_family].every(v => v === null || text(v)));
   }

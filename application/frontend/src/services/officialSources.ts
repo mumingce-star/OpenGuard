@@ -1,3 +1,4 @@
+import { boundedText } from './textBounds';
 import type { Assessment } from './assessments';
 import { accountAuthEnabled, accountRequestOptions, handleAccountResponse } from './auth';
 import { ApiError } from './scans';
@@ -107,7 +108,7 @@ export function validateLocalActions(v:unknown,a:Assessment,r:Result,c:OfficialC
  }
  const codes=['CHECK_EXACT_SOURCE_SCOPE','CHECK_MODIFIED_FILES','CHECK_PLANNED_DELIVERY','CHECK_SERVICE_DELIVERY_BOUNDARY'];
  if(new Set(v.actions.map((action:any)=>action.code)).size!==v.actions.length)return fail();
- for(const action of v.actions)if(!obj(action)||!codes.includes(action.code)||typeof action.text!=='string'||!action.text.startsWith('核对')||action.text.length>300
+ for(const action of v.actions)if(!obj(action)||!codes.includes(action.code)||typeof action.text!=='string'||!action.text.startsWith('核对')||!boundedText(action.text, 300)
   ||action.claim_level!=='verification_action_only'||!ids(action.source_material_ids)||!action.source_material_ids.length||!action.source_material_ids.every((mid:string)=>mids.includes(mid))
   ||!Array.isArray(action.clause_indices)||!action.clause_indices.length||!action.clause_indices.every((n:unknown)=>count(n)&&n<v.clauses.length&&action.source_material_ids.includes(v.clauses[n].material_id))
   ||!ids(action.usage_fields)||!action.usage_fields.every((key:string)=>Object.prototype.hasOwnProperty.call(r.usage,key)&&r.usage[key as keyof Result['usage']]===true))return fail();

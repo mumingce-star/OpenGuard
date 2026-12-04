@@ -18,8 +18,8 @@ from packaging.version import Version
 
 from app.domain.models import Component, Evidence, HashValue, ProducerRef
 from app.ingestion import ReadOnlyScanSession
-from app.licenses import normalize_license
-from app.pipeline.manifest_licenses import ManifestLicenseBinding, _bounded, _pairs
+from app.licenses import normalize_license, parse_license_expression
+from app.pipeline.manifest_licenses import ManifestLicenseBinding, _bounded, _field_excerpt, _pairs
 from app.scanners import JavascriptP0MappingResult, PythonP0MappingResult
 from app.scanners.dependency_observation_mapper import ObservationMapping
 from app.scanners.javascript_manifest import _exact, _name
@@ -29,21 +29,16 @@ _MAX_FILE = 2 * 1024 * 1024
 _PRODUCER = ProducerRef(type='parser', name='openguard.root-package-manifest', version='1')
 
 
-def _single_standard_license(text, identity_evidence):
-    if (type(text) is not str or not 1 <= len(text) <= 200
-            or any(not 32 <= ord(char) <= 126 for char in text)):
+def _supported_root_license(text) -> bool:
+    if not isinstance(text, str) or not 1 <= len(text) <= 1000:
         return False
-    try:
-        probe = normalize_license(text, identity_evidence)
-    except ValueError:
-        return False
-    # The shared normalizer also handles aliases and compound expressions. Root
-    # declarations only admit one complete canonical identifier.
-    return len(probe.normalized_ids) == 1 and text == probe.expression == probe.normalized_ids[0]
+    parsed = parse_license_expression(text)
+    return parsed.supported and len(parsed.expression) <= 1000
 
 
 def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0MappingResult | None,
-                         observed_at: datetime, *, total_read_budget: int):
+                         observed_at: datetime, *, total_read_budget: int, path: str = "package.json",
+                         discovery_scope=None):
     """Return enriched mapping plus zero/one license binding; fail closed on input.
 
     All bytes come from the existing lifecycle-bound descriptor capability. The
@@ -52,16 +47,17 @@ def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0Mapp
     """
     if mapping is None:
         return mapping, ()
-    inventory = {e.relative_path: e for e in session.inventory.entries}
-    entry = inventory.get('package.json')
+    inventory = {e.relative_path: e for e in session.inventory.entries
+                 if discovery_scope is None or discovery_scope.contains(e.relative_path)}
+    entry = inventory.get(path)
     if entry is None or not 0 < entry.size_bytes <= _MAX_FILE:
         return mapping, ()
     reserve = sum(e.size_bytes for e in inventory.values()) + sum(
         e.size_bytes for p, e in inventory.items() if p.rsplit('/', 1)[-1] == 'package-lock.json')
-    if reserve + entry.size_bytes > total_read_budget:
+    if reserve + entry.size_bytes > total_read_budget or entry.size_bytes > session.remaining_read_bytes:
         return mapping, ()
     try:
-        raw = session.read_bytes('package.json', max_bytes=_MAX_FILE)
+        raw = session.read_bytes(path, max_bytes=_MAX_FILE)
         if (type(raw) is not bytes or len(raw) != entry.size_bytes
                 or hashlib.sha256(raw).hexdigest() != entry.sha256):
             return mapping, ()
@@ -78,13 +74,13 @@ def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0Mapp
 
     def identity(prefix, fields):
         return prefix + str(uuid.uuid5(_NAMESPACE, json.dumps(
-            [session.inventory.root_digest, 'package.json', entry.sha256, *fields],
+            [session.inventory.root_digest, path, entry.sha256, *fields],
             ensure_ascii=False, sort_keys=True, separators=(',', ':'))))
 
     evidence = []
     def field(name, value):
         item = Evidence(id=identity('evd_', [name, value]), kind='manifest_field',
-            locator='package.json:/' + name, excerpt=json.dumps(value, ensure_ascii=False),
+            locator=path + ':/' + name, excerpt=_field_excerpt(value),
             content_hash=HashValue(algorithm='sha256', value=entry.sha256),
             detected_by='manifest_parser', producer=_PRODUCER, observed_at=observed_at,
             verification_status='pending')
@@ -97,7 +93,7 @@ def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0Mapp
     root_id = identity('cmp_', [name, version, 'root-application'])
     bindings = ()
     text = package.get('license')
-    if _single_standard_license(text, evidence[:1]):
+    if _supported_root_license(text):
         license_evidence = field('license', text)
         expression = normalize_license(text, [license_evidence])
         bindings = (ManifestLicenseBinding(root_id, expression, license_evidence),)
@@ -111,11 +107,10 @@ def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0Mapp
 
 
 def collect_python_root_package(session: ReadOnlyScanSession, python_mapping: PythonP0MappingResult | None,
-                                observed_at: datetime, *, total_read_budget: int):
+                                observed_at: datetime, *, total_read_budget: int, path: str = "pyproject.toml"):
     """Map one sealed static PyPI root within the caller's reserved read budget."""
     if python_mapping is None:
         return python_mapping, ()
-    path = 'pyproject.toml'
     entry = next((item for item in session.inventory.entries if item.relative_path == path), None)
     if entry is None or not 0 < entry.size_bytes <= min(_MAX_FILE, total_read_budget, session.remaining_read_bytes):
         return python_mapping, ()
@@ -167,7 +162,7 @@ def collect_python_root_package(session: ReadOnlyScanSession, python_mapping: Py
 
     def field(name, value):
         item = Evidence(id=identity('evd_', [name, value]), kind='manifest_field',
-            locator=f'{path}:{table}/{name}', excerpt=json.dumps(value, ensure_ascii=False),
+            locator=f'{path}:{table}/{name}', excerpt=_field_excerpt(value),
             content_hash=HashValue(algorithm='sha256', value=entry.sha256),
             detected_by='manifest_parser', producer=_PRODUCER, observed_at=observed_at,
             verification_status='pending')
@@ -182,7 +177,7 @@ def collect_python_root_package(session: ReadOnlyScanSession, python_mapping: Py
         declaration = declaration['text']
         license_field = 'license/text'
     bindings = ()
-    if _single_standard_license(declaration, evidence[:1]):
+    if _supported_root_license(declaration):
         license_evidence = field(license_field, declaration)
         expression = normalize_license(declaration, [license_evidence])
         bindings = (ManifestLicenseBinding(root_id, expression, license_evidence),)
@@ -197,10 +192,11 @@ def collect_python_root_package(session: ReadOnlyScanSession, python_mapping: Py
 _OBSERVED_ROOTS = {"Cargo.toml": "cargo", "pom.xml": "maven"}
 
 
-def add_observed_root(mapping: ObservationMapping, *, root_digest: str, observed_at: datetime):
+def add_observed_root(mapping: ObservationMapping, *, root_digest: str, observed_at: datetime, allow_nested_root=False):
     """Attach a root from the same sealed manifest read as its dependencies."""
     metadata = mapping.root
-    ecosystem = _OBSERVED_ROOTS.get(mapping.source_path)
+    path = mapping.source_path.rpartition("/")[2] if allow_nested_root else mapping.source_path
+    ecosystem = _OBSERVED_ROOTS.get(path)
     if metadata is None or ecosystem is None:
         return mapping, ()
 
@@ -212,7 +208,7 @@ def add_observed_root(mapping: ObservationMapping, *, root_digest: str, observed
     def field(locator, value):
         return Evidence(
             id=identity('evd_', locator, value), kind='manifest_field',
-            locator=f'{mapping.source_path}:{locator}', excerpt=json.dumps(value, ensure_ascii=False),
+            locator=f'{mapping.source_path}:{locator}', excerpt=_field_excerpt(value),
             content_hash=HashValue(algorithm='sha256', value=mapping.source_sha256),
             detected_by='manifest_parser', producer=_PRODUCER, observed_at=observed_at,
             verification_status='pending',
@@ -223,7 +219,7 @@ def add_observed_root(mapping: ObservationMapping, *, root_digest: str, observed
     bindings = ()
     if metadata.license is not None:
         locator, text = metadata.license
-        if _single_standard_license(text, evidence[:1]):
+        if _supported_root_license(text):
             license_evidence = field(locator, text)
             evidence.append(license_evidence)
             bindings = (ManifestLicenseBinding(root_id, normalize_license(text, [license_evidence]), license_evidence),)

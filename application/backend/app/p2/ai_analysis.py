@@ -273,7 +273,7 @@ class P2AnalysisService:
         return value
 
     def _v4_input(self, sid, aid, body):
-        from .v4_action_plan import ANALYSIS_PROTOCOL, build_context
+        from .v4_action_plan import ANALYSIS_PROTOCOL, V4_ECOSYSTEMS, build_context
 
         version = body.binding.assessment_version
         result = self._result(sid, aid, body.result_id, version)
@@ -285,7 +285,7 @@ class P2AnalysisService:
         row = next((r for r in result['resources'] if r['subject'] == subject), None)
         if binding != result['binding']:
             raise P2Error('p2_ai_binding_conflict', 409)
-        if (not isinstance(resource, Component) or resource.ecosystem not in {'npm', 'pypi'}
+        if (not isinstance(resource, Component) or resource.ecosystem not in V4_ECOSYSTEMS
                 or resource.version != subject['version'] or row is None):
             raise P2Error('p2_ai_subject_binding_conflict', 409)
         parent = result['previous_result_id']

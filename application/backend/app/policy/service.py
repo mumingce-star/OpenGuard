@@ -1,6 +1,8 @@
 """Build the policy overlay from one immutable scan revision and one governance snapshot."""
 from __future__ import annotations
 
+from app.scanners.monorepo_discovery import scoped_root_paths
+
 from app.api.service import ApiError
 from app.domain.models import ComponentType, SourceType
 from app.licenses.compatibility import build_root_license_checks, normalize_target_license
@@ -33,7 +35,7 @@ class PolicyService:
                                reason="policy_source_unavailable") from exc
             if files:
                 roots = [c for c in run.components if c.component_type is ComponentType.APPLICATION]
-                checks, _ = build_root_license_checks(files, roots, {x.id: x for x in run.licenses})
+                checks, _ = build_root_license_checks(files, roots, {x.id: x for x in run.licenses}, manifest_paths=scoped_root_paths(run))
         elif run.project.source_type == SourceType.ZIP:
             raise ApiError(status_code=503, code="policy_source_unavailable",
                            message="Required scan evidence reader is unavailable.", reason="policy_source_unavailable")

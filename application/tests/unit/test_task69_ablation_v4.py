@@ -41,7 +41,7 @@ def test_task69_ablation_honest_denominators_and_real_contexts(offline_result):
     assert report["execution_mode"] == "DETERMINISTIC_STUB_OFFLINE_ONLY"
     assert report["reportable_as_live_ablation"] is False and report["live_ollama_calls"] == 0 and report["model"] is None
     stats = report["summary"]
-    assert stats["A2"]["eligible"] >= 15 and stats["A2"]["ineligible"] >= 3
+    assert stats["A2"]["eligible"] == 22 and stats["A2"]["ineligible"] == 0
     assert len({r["case_id"] for r in report["cases"]}) == sum(report["ecosystems"].values())
     assert len(report["ecosystems"]) >= 5 and report["split"] == "dev"
     for name in ("A0", "A2"):
@@ -58,21 +58,23 @@ def test_task69_ablation_production_rejections_preserve_a0(offline_result):
     for row in denied:
         assert row["A2"]["output"] == row["A0"]["output"]
         assert len(row["A2"]["attempts"]) == 1 and row["A2"]["attempts"][0]["state"] == "semantic_rejected"
-    fallback = [row for row in rows if not row["A2"]["protocol_eligible"]]
-    rejected = [row for row in fallback if row["A2"]["context_error"] == "v4_unsupported_ecosystem"]
-    assert {row["ecosystem"] for row in fallback} >= {"golang", "cargo", "maven"}
-    assert all(row["A2"]["production_context_error"] == "v4_context_target_mismatch" for row in rejected)
-    per_resource = {r["ecosystem"]: r["A2"]["context_scope_checks"] for r in fallback}
-    for eco in ("golang", "cargo", "maven"):
-        assert per_resource[eco]
-        assert all(c["rejection"] == "v4_context_target_mismatch" for c in per_resource[eco])
-    # go.mod and go.sum retain separate resources. The benchmark does not choose one arbitrarily.
-    go, = [r for r in fallback if r["ecosystem"] == "golang"]
-    assert go["subject"] is None and go["A2"]["context_error"] == "no_unique_scanned_subject"
-    assert len({c["resource_id"] for c in per_resource["golang"]}) >= 2
-    assert all(row["A2"]["attempts"] == [] and row["A2"]["output"] == row["A0"]["output"] for row in fallback)
+    assert len(rows) == 22 and all(row["A2"]["protocol_eligible"] for row in rows)
+    assert {row["ecosystem"] for row in rows} == {"npm", "pypi", "golang", "cargo", "maven"}
+    assert not any(row["A2"]["context_error"] == "v4_unsupported_ecosystem" for row in rows)
     assert any(row["A2"]["output"]["citations"] for row in rows if row["A2"]["output_origin"] == "validated_plan")
     assert not (ROOT / "runtime").exists()
+
+
+def test_task69_v4_rejects_unknown_ecosystem_before_context_selection():
+    from types import SimpleNamespace
+
+    from app.p2.v4_action_plan import build_context
+
+    run = SimpleNamespace(id="test-only")
+    view = {"schema_version": "openguard-material-claims/4", "binding": {"scan_id": run.id},
+            "data_scope": "TEST_ONLY", "formal_effect": "none"}
+    with pytest.raises(ValueError, match="^v4_context_target_mismatch$"):
+        build_context(run, view, SimpleNamespace(ecosystem="unknown"), [], usage={})
 
 
 def test_task69_auditor_checks_original_utf8_ranges_and_basis():

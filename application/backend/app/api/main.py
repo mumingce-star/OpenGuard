@@ -991,6 +991,8 @@ def create_default_app(
         report_v2_store.initialize()
         notice_source_store = NoticeSourceStore(data_dir / "notice_source.db")
         notice_source_store.initialize()
+        from app.scanners.monorepo_discovery import root_license_directories, scoped_root_paths
+
         staged_root_reader = StagedRootLicenseReader(notice_source_store)
         def root_license_reader(run, *, require_stage=False):
             return staged_root_reader.read_root_license_files(
@@ -998,6 +1000,7 @@ def create_default_app(
                 expected_input_digest=run.provenance.input_digest.value,
                 expected_inventory_digest=run.provenance.inventory_digest.value if run.provenance.inventory_digest else None,
                 require_stage=require_stage,
+                directories=root_license_directories(scoped_root_paths(run)),
             )
 
         def report_root_license_reader(run):

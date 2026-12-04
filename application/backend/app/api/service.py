@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.scanners.monorepo_discovery import scoped_root_paths
+
 import hashlib
 import hmac
 import json
@@ -471,7 +473,7 @@ class ScanApiService:
             if license_files:
                 roots = [component for component in run.components if component.component_type is ComponentType.APPLICATION]
                 licenses = {item.id: item for item in run.licenses}
-                root_checks, _ = build_root_license_checks(license_files, roots, licenses)
+                root_checks, _ = build_root_license_checks(license_files, roots, licenses, manifest_paths=scoped_root_paths(run))
         payload = evaluate_scan_compatibility(
             run, usage=usage, target_license=normalized_target, root_license_checks=root_checks,
         )

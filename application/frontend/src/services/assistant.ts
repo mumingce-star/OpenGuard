@@ -1,3 +1,4 @@
+import { boundedText } from './textBounds';
 /** Independent account-scoped assistant. Event reads never start a generation. */
 import { ApiError, request } from './scans';
 import { accountRequestOptions, handleAccountResponse } from './auth';
@@ -23,7 +24,7 @@ export function sameProject(a:ProjectRef|null,b:ProjectRef|null){return a===null
 export function validateConversation(v:unknown):Conversation {if(!obj(v)||!id(v.id)||typeof v.title!=='string'||!date(v.created_at)||!date(v.updated_at))return fail();if(v.context!==null)validateProjectRef(v.context);return v as Conversation;}
 function validateLimits(v:unknown):Limits {if(!obj(v)||v.total_call_limit!==null||!['max_requests_per_minute','concurrent','request_timeout_seconds','max_question_chars','project_max_question_chars'].every(k=>natural(v[k])&&v[k]>0))return fail();return v as Limits;}
 export function validateMessage(v:unknown,context:ProjectRef|null,basis:ChatBasis[]=[]):Message {
- if(!obj(v)||!id(v.id)||!id(v.request_id)||!['user','assistant'].includes(v.role)||typeof v.text!=='string'||v.text.length>300000||!['pending','streaming','completed','stopped','failed'].includes(v.status)||!date(v.created_at)||!(v.error_code===null||typeof v.error_code==='string')||!Array.isArray(v.citations))return fail();
+ if(!obj(v)||!id(v.id)||!id(v.request_id)||!['user','assistant'].includes(v.role)||typeof v.text!=='string'||!boundedText(v.text, 300000, 0)||!['pending','streaming','completed','stopped','failed'].includes(v.status)||!date(v.created_at)||!(v.error_code===null||typeof v.error_code==='string')||!Array.isArray(v.citations))return fail();
  if(v.status==='completed'&&v.role==='assistant'&&(!v.text.trim()||v.error_code!==null))return fail();
  for(const c of v.citations){if(!obj(c)||!id(c.basis_id)||typeof c.quote!=='string'||!c.quote.trim()||typeof c.label!=='string'||typeof c.verification_state!=='string')return fail();if(context){const e=basis.find(e=>e.basis_id===c.basis_id);if(!e||!e.quote.includes(c.quote)||e.label!==c.label||e.verification_state!==c.verification_state)return fail();}}
  if(context&&v.role==='assistant'){

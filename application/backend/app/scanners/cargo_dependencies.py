@@ -64,8 +64,8 @@ def _purl(name: str, version: str) -> str:
     return f"pkg:cargo/{quote(name, safe='')}@{quote(version, safe='')}"
 
 
-def _root(document: dict, path: str, gaps: list[Gap]) -> RootObservation | None:
-    if path != "Cargo.toml" or "package" not in document:
+def _root(document: dict, path: str, gaps: list[Gap], *, allow_nested_root: bool) -> RootObservation | None:
+    if (path != "Cargo.toml" and not allow_nested_root) or "package" not in document:
         return None
     package = document["package"]
     if type(package) is not dict or not valid_cargo_name(package.get("name")) or not valid_cargo_version(package.get("version")):
@@ -75,13 +75,13 @@ def _root(document: dict, path: str, gaps: list[Gap]) -> RootObservation | None:
     license_text = package.get("license")
     license = None
     if ("license-file" not in package and type(license_text) is str
-            and 1 <= len(license_text) <= 200 and all(32 <= ord(c) <= 126 for c in license_text)):
+            and 1 <= len(license_text) <= 1000):
         license = ("/package/license", license_text)
     return RootObservation(name, version, _purl(name, version),
                            (("/package/name", name), ("/package/version", version)), license)
 
 
-def parse_cargo_toml(raw: bytes, *, path: str = "Cargo.toml") -> DependencyObservations:
+def parse_cargo_toml(raw: bytes, *, path: str = "Cargo.toml", allow_nested_root: bool = False) -> DependencyObservations:
     data, digest = _load(raw, path, toml=True)
     nodes: list[Node] = []
     gaps: list[Gap] = []
@@ -131,7 +131,7 @@ def parse_cargo_toml(raw: bytes, *, path: str = "Cargo.toml") -> DependencyObser
             version = None if require_non_registry else exact_cargo_dependency_version(excerpt)
             nodes.append(Node(f"cargo-toml:{section}:{index}", name, version,
                               _purl(name, version) if version is not None else None, locator, "manifest", excerpt))
-    root = _root(data, path, gaps)
+    root = _root(data, path, gaps, allow_nested_root=allow_nested_root)
     result = _result("cargo-toml/1", path, digest, nodes, [], gaps)
     return replace(result, root=root)
 

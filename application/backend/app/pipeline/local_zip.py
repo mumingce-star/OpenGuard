@@ -36,6 +36,7 @@ from app.scanners import (
     parse_python_manifests,
 )
 from app.scanners.dependency_observation_mapper import collect_dependency_observations
+from app.scanners.monorepo_discovery import discover
 
 
 class _DigestingReader:
@@ -63,12 +64,14 @@ def _budget_after_notice(session: ReadOnlyScanSession) -> int:
     return remaining
 
 
-def _consume_dependencies(session: ReadOnlyScanSession, clock: Callable[[], datetime]) -> DependencyConsumerResult:
+def _consume_dependencies(session: ReadOnlyScanSession, clock: Callable[[], datetime], *, single_root=False) -> DependencyConsumerResult:
     """Keep the established local-ZIP monkeypatch seam for implementation tests."""
 
+    scope = discover(session.inventory, single_root=single_root)
+    parser_scope = {} if all("/" not in item.relative_path for item in session.inventory.entries) else {"discovery_scope": scope}
     try:
         python_mapping = map_python_manifest_result(
-            parse_python_manifests(session),
+            parse_python_manifests(session, **parser_scope),
             root_digest=session.inventory.root_digest,
             observed_at=clock(),
         )
@@ -78,45 +81,60 @@ def _consume_dependencies(session: ReadOnlyScanSession, clock: Callable[[], date
         python_mapping = None
     try:
         javascript_mapping = map_javascript_manifest_result(
-            parse_javascript_manifests(session),
+            parse_javascript_manifests(session, **parser_scope),
             root_digest=session.inventory.root_digest,
             observed_at=clock(),
+            **parser_scope,
         )
         if type(javascript_mapping) is not JavascriptP0MappingResult:
             raise TypeError
     except Exception:
         javascript_mapping = None
-    javascript_mapping, root_licenses = collect_root_package(
-        session, javascript_mapping, clock(), total_read_budget=READ_LIMITS.total_max_bytes,
-    )
-    manifest_licenses = collect_manifest_licenses(
-        session, javascript_mapping, clock(), total_read_budget=READ_LIMITS.total_max_bytes,
+    root_licenses = []
+    python_paths = {item.relative_path: item.size_bytes for item in session.inventory.entries
+                    if item.relative_path.rpartition("/")[2] == "pyproject.toml" and scope.contains(item.relative_path)}
+    for directory in scope.directories:
+        path = f"{directory}/package.json" if directory else "package.json"
+        javascript_mapping, bindings = collect_root_package(
+            session, javascript_mapping, clock(), path=path, discovery_scope=scope,
+            total_read_budget=READ_LIMITS.total_max_bytes,
+        )
+        root_licenses.extend(bindings)
+    manifest_licenses, rejected_licenses = collect_manifest_licenses(
+        session, javascript_mapping, clock(), total_read_budget=READ_LIMITS.total_max_bytes, discovery_scope=scope,
     )
     ai_scan = collect_ai_assets(session, clock(), total_read_budget=READ_LIMITS.total_max_bytes)
     dependency_budget = _budget_after_notice(session)
     notice_reserve = session.remaining_read_bytes - dependency_budget
-    python_root_reserve = next((entry.size_bytes for entry in session.inventory.entries
-                                if entry.relative_path == 'pyproject.toml' and 0 < entry.size_bytes <= 2 * 1024 * 1024), 0)
+    python_root_reserve = sum(size for size in python_paths.values() if 0 < size <= 2 * 1024 * 1024)
     observation_time = clock()
     observations = collect_dependency_observations(
         session, observation_time, remaining_budget=dependency_budget,
         reserve_for_existing_root=python_root_reserve if python_mapping is not None else 0,
+        discovery_scope=scope,
     )
     dependency_observations, observed_root_licenses = [], []
     for mapping in observations:
-        observed, bindings = add_observed_root(mapping, root_digest=session.inventory.root_digest, observed_at=observation_time)
+        observed, bindings = add_observed_root(
+            mapping, root_digest=session.inventory.root_digest, observed_at=observation_time, allow_nested_root=True,
+        )
         dependency_observations.append(observed)
         observed_root_licenses.extend(bindings)
     # Root enrichment is additional to the established scans. Leave all earlier
     # reads and the later NOTICE consumer at their original priority.
-    python_mapping, python_root_licenses = collect_python_root_package(
-        session, python_mapping, clock(), total_read_budget=session.remaining_read_bytes - notice_reserve,
-    )
+    for path in python_paths:
+        python_mapping, bindings = collect_python_root_package(
+            session, python_mapping, clock(), path=path,
+            total_read_budget=session.remaining_read_bytes - notice_reserve,
+        )
+        root_licenses.extend(bindings)
     return DependencyConsumerResult(
         lanes=(LaneResult("python", python_mapping), LaneResult("javascript", javascript_mapping)),
-        manifest_licenses=root_licenses + manifest_licenses + python_root_licenses + tuple(observed_root_licenses),
+        manifest_licenses=tuple(root_licenses) + manifest_licenses + tuple(observed_root_licenses),
+        rejected_manifest_licenses=rejected_licenses,
         ai_scan=ai_scan,
         dependency_observations=tuple(dependency_observations),
+        discovery=scope,
     )
 
 
@@ -131,6 +149,7 @@ def build_local_zip_dependency_plan(
     external_scanners: bool = False,
     notice_lifecycle=None,
     upload_root: Path | None = None,
+    single_root: bool = False,
 ) -> PipelinePlan:
     """Build one explicit plan for one queued ZIP ScanRun."""
 
@@ -175,14 +194,14 @@ def build_local_zip_dependency_plan(
                 wrapper_owns_close = True
                 completed = complete_zip_ingestion(service, archive_path=archive_path, upload_root=upload_root,
                     scan_id=run.id, expected_input_digest=run.provenance.input_digest.value,
-                    dependency_consumer=lambda session: _consume_dependencies(session, clock),
+                    dependency_consumer=lambda session: _consume_dependencies(session, clock, single_root=single_root),
                     notice_consumer=notice_lifecycle.collect, read_limits=READ_LIMITS, **options)
                 result = completed.result
             else:
                 with raw:
                     service = ZipIngestionService(workspace_root)
                     reader = _DigestingReader(raw)
-                    result = service.ingest_with_consumer(reader, lambda session: _consume_dependencies(session, clock),
+                    result = service.ingest_with_consumer(reader, lambda session: _consume_dependencies(session, clock, single_root=single_root),
                         read_limits=READ_LIMITS, **options)
         except Exception:
             failed = True

@@ -323,7 +323,7 @@ class WaiverScopeBinding(P1Model):
     def _validate_declared_license(cls, value: str) -> str:
         checked = validate_safe_text(value, max_length=1000, field_name="declared_license").strip()
         parsed = parse_license_expression(checked)
-        if not parsed.supported or len(set(parsed.operators)) > 1:
+        if not parsed.supported:
             raise ValueError("waiver_requires_declared_license")
         canonical = canonicalize_compatibility_expression(checked)
         if len(canonical) > 1000:

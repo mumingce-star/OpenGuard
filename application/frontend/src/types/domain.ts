@@ -62,6 +62,7 @@ export interface Resource {
   evidenceIds: string[];
   provider?: string | null;
   ecosystem?: string | null;
+  manifestPath?: string;
   authorizationStatus?: FactVerification;
   licenseVerification?: FactVerification;
   detectedBy?: string[];
@@ -96,6 +97,8 @@ export interface DeclarationSnapshot {
     evidence: { evidence_id: string; source_sha256: string | null }[];
   }[];
 }
+export type ScanUsageFlags = Record<"commercial" | "distributed" | "modified" | "network_service", boolean | null>;
+
 export interface Scan {
   id: string;
   mode: Mode;
@@ -124,6 +127,8 @@ export interface Scan {
   completeness: "full";
   snapshotVersion: string;
   declarationSnapshot?: DeclarationSnapshot | null;
+  // null is a known omitted declaration; undefined means the source was unavailable.
+  declaredUsage?: ScanUsageFlags | null;
 }
 export interface ScanInput {
   resolveLocalMaterials?: boolean;

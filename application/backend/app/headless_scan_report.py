@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.scanners.monorepo_discovery import DISCOVERY_GAPS, scoped_root_paths
+
 from collections.abc import Mapping
 from html import escape
 import json
@@ -107,10 +109,6 @@ def _copyleft(identifier: str | None) -> str | None:
     return _SEVERITIES.get(_FAMILIES.get(identifier, identifier))
 
 
-def _root_license_observations(license_files, roots, licenses):
-    return build_root_license_checks(license_files, roots, licenses)
-
-
 def build_report(
     run: ScanRun,
     *,
@@ -125,6 +123,7 @@ def build_report(
     target_license: str | None = None,
     organization_policy: OrganizationPolicyDocument | None = None,
     waivers: WaiverExportBundle | None = None,
+    single_root: bool = False,
 ) -> dict:
     """Project the saved dependency facts and apply the caller's exit policy."""
     if run.status not in {ScanStatus.COMPLETED, ScanStatus.PARTIAL} or run.project.root_digest is None:
@@ -134,6 +133,7 @@ def build_report(
     by_evidence = {item.id: item for item in run.evidence}
     licenses = {item.id: item for item in run.licenses}
     components, root_packages, roots, findings = [], [], [], []
+    manifest_paths = scoped_root_paths(run)
     counts = dict.fromkeys(_ECOSYSTEMS, 0)
     for component in sorted(run.components, key=lambda item: (item.ecosystem, item.name, item.version or "", item.id)):
         counts[component.ecosystem] += 1
@@ -148,7 +148,11 @@ def build_report(
         }
         if component.component_type is ComponentType.APPLICATION:
             roots.append(component)
-            root_packages.append({**row, "evidence_ids": list(component.evidence_ids)})
+            root_path = (manifest_paths or {}).get(component.id)
+            root_row = {**row, "evidence_ids": list(component.evidence_ids)}
+            if root_path and "/" in root_path and _safe_path(root_path) is not None:
+                root_row.update(manifest_path=root_path, root_dir=root_path.rpartition("/")[0])
+            root_packages.append(root_row)
             evidence = []
             for identifier in component.evidence_ids:
                 item = by_evidence[identifier]
@@ -177,7 +181,7 @@ def build_report(
                       "status": conflict.status, "declaration": _side(conflict.declaration), "lock": _side(conflict.lock)}
             projected_conflicts[_json_key(record)] = record
     conflicts = [projected_conflicts[key] for key in sorted(projected_conflicts)]
-    root_checks, root_findings = _root_license_observations(license_files, roots, licenses)
+    root_checks, root_findings = build_root_license_checks(license_files, roots, licenses, manifest_paths=manifest_paths)
     findings.extend(root_findings)
     compatibility, policy_compatibility = scan_compatibility_baselines(
         run, usage=usage, normalized_target=normalize_target_license(target_license),
@@ -208,11 +212,15 @@ def build_report(
         "incompatible": incompatible_count > 0,
     }
     triggered = [rule for rule in sorted(set(fail_on)) if matches[rule]]
+    show_mode = single_root or any("root_dir" in row for row in root_packages) or any(
+        item["code"] in DISCOVERY_GAPS for item in diagnostics
+    )
     return {
         "schema_version": SCHEMA_VERSION,
         "input": {"kind": input_kind, "name": _safe_text(input_name, "[redacted]"), "sha256": input_sha256,
                   "root_digest": run.project.root_digest.value,
-                  "excluded_dirs": sorted({name for name in excluded_dirs if _safe_path(name) is not None})},
+                  "excluded_dirs": sorted({name for name in excluded_dirs if _safe_path(name) is not None}),
+                  **({"scan_mode": "single-root" if single_root else "monorepo"} if show_mode else {})},
         "scan": {"status": "partial" if partial else "completed",
                  "usage": {k: bool(usage.get(k)) for k in ("commercial", "distributed", "modified", "network_service")},
                  "component_count": len(components), "root_package_count": len(root_packages),
@@ -282,7 +290,8 @@ def _sections(document: dict) -> list[tuple[str, tuple[str, ...], list[tuple]]]:
             (row["waiver_id"], "IGNORED", row["reason_code"]) for row in evaluation["ignored_waivers"]
         ]),
         ("Root packages", ("Name", "Version", "Ecosystem", "SPDX"), [
-            (row["name"], row["version"], row["ecosystem"], row["declared_license"])
+            (f'{row["name"]} ({row["manifest_path"]})' if "manifest_path" in row else row["name"],
+             row["version"], row["ecosystem"], row["declared_license"])
             for row in document["root_packages"]
         ]),
         ("Root license evidence", ("File", "SHA-256", "Text profile", "Declared SPDX", "Conflict", "Support"), [

@@ -64,7 +64,7 @@ class TargetAssessment(CompatibilityComponentRef):
     rule_id: Text
     rationale: Text
     obligations: list[str]
-    chosen_branch: str | None = Field(default=None, max_length=100)
+    chosen_branch: LicenseExprText | None = None
 
 
 class PairwiseConflict(P1Model):

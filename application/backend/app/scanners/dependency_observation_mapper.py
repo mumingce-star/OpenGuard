@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
@@ -18,7 +19,7 @@ from app.domain.models import (
 from app.ingestion import ReadOnlyScanSession
 from app.ingestion.inventory import Inventory, InventoryEntry
 from .dependency_observations import MAX_BYTES, Edge, Gap, RootObservation, read_dependency_observations, relative_path
-from .ecosystem_coordinates import MANIFEST_FORMATS, MULTI_ECOSYSTEMS
+from .ecosystem_coordinates import MANIFEST_FORMATS, MULTI_ECOSYSTEMS, exact_purl
 
 _NAMESPACE = uuid.UUID("1e91b3a5-47bb-45aa-aeb1-b06f837f92ef")
 _MULTI_FORMATS = {
@@ -58,6 +59,52 @@ class ObservationMapping:
     root: RootObservation | None = None
 
 
+_GO_SUBJECT_SOURCES = {
+    "go-mod": "manifest", "go-sum": "lock",
+    "cyclonedx-json": "sbom", "cyclonedx-xml": "sbom",
+    "spdx-json": "sbom", "spdx-tag-value": "sbom",
+}
+
+
+def coalesce_go_subjects(components: list[Component], documents: tuple[ObservationMapping, ...]) -> list[Component]:
+    """Anchor compatible sealed observations to the require entry in their own module directory.
+
+    The underlying document-specific nodes, graph edges and original evidence remain
+    intact. Only the component list of a newly built scan uses the shared identity.
+    """
+    groups: dict[tuple[str, str], list[tuple[str, Component]]] = defaultdict(list)
+    uncertain_dirs = set()
+    for doc in documents:
+        source = _GO_SUBJECT_SOURCES.get(doc.format)
+        if source is None:
+            continue
+        directory = doc.source_path.rpartition("/")[0]
+        # Absent SBOM edges do not affect package identity. Unverified locations,
+        # inconsistent PURLs, replacements and malformed documents can affect it.
+        if any(gap.code != "dependency_graph_not_provided" for gap in doc.gaps):
+            uncertain_dirs.add(directory)
+        for item in doc.components:
+            if item.ecosystem == "golang" or (source == "sbom" and item.ecosystem == "unknown"):
+                groups[directory, item.name].append((source, item))
+
+    anchors = {}
+    absorbed = set()
+    for (directory, name), rows in groups.items():
+        sources = {source for source, _ in rows}
+        if directory in uncertain_dirs or "manifest" not in sources or len(rows) < 2 or len(rows) != len(sources):
+            continue
+        anchor = next(item for source, item in rows if source == "manifest")
+        coordinate = ("golang", name, anchor.version)
+        if any(item.ecosystem != "golang" or item.version != anchor.version
+               or exact_purl(item.purl) != coordinate or item.license_expression_id is not None
+               for _, item in rows):
+            continue
+        ids = sorted({eid for _, item in rows for eid in item.evidence_ids})
+        anchors[anchor.id] = anchor.model_copy(update={"evidence_ids": ids})
+        absorbed.update(item.id for _, item in rows if item.id != anchor.id)
+    return [anchors.get(item.id, item) for item in components if item.id not in absorbed]
+
+
 @dataclass(frozen=True)
 class _SealedDocument:
     inventory: Inventory
@@ -89,6 +136,7 @@ def collect_dependency_observations(
     *,
     remaining_budget: int,
     reserve_for_existing_root: int = 0,
+    discovery_scope=None,
 ) -> tuple[ObservationMapping, ...]:
     """Read recognized documents after the existing dependency lanes."""
     available = min(remaining_budget, session.remaining_read_bytes)
@@ -99,6 +147,8 @@ def collect_dependency_observations(
     entries = sorted(inventory.entries, key=lambda item: (
         item.relative_path.rsplit("/", 1)[-1] in _MULTI_FORMATS, item.relative_path))
     for entry in entries:
+        if discovery_scope is not None and not discovery_scope.contains(entry.relative_path):
+            continue
         name = entry.relative_path.rsplit("/", 1)[-1]
         format = _FORMATS_BY_NAME.get(name)
         if format is None:
@@ -128,7 +178,10 @@ def collect_dependency_observations(
             path = entry.relative_path
             document = _SealedDocument(Inventory((entry,), inventory.root_digest), raw_by_path[path])
             try:
-                mapping = map_sealed_dependency_document(document, path, format=format, observed_at=observed_at)
+                mapping = map_sealed_dependency_document(
+                    document, path, format=format, observed_at=observed_at,
+                    allow_nested_root=discovery_scope is not None,
+                )
             except ValueError as error:
                 if format not in _MULTI_FORMATS.values():
                     continue
@@ -145,14 +198,14 @@ def collect_dependency_observations(
 
 
 def map_sealed_dependency_document(session, path: str, *, format: str,
-                                   observed_at: datetime) -> ObservationMapping:
+                                   observed_at: datetime, allow_nested_root: bool = False) -> ObservationMapping:
     root = session.inventory.root_digest
     if type(root) is not str or not re.fullmatch(r"[0-9a-f]{64}", root):
         raise ValueError("invalid_root_digest")
     if (type(observed_at) is not datetime or observed_at.tzinfo is None
             or observed_at.utcoffset() != timezone.utc.utcoffset(observed_at)):
         raise ValueError("observation_time_not_utc")
-    result = read_dependency_observations(session, path, format=format)
+    result = read_dependency_observations(session, path, format=format, allow_nested_root=allow_nested_root)
     def identifier(prefix, key):
         material = json.dumps([root, path, result.source_sha256, result.format, key], separators=(",", ":"))
         return f"{prefix}_{uuid.uuid5(_NAMESPACE, material)}"

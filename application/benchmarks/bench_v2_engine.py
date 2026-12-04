@@ -306,7 +306,7 @@ def observe(dataset,case_id,directory):
             except ValueError as exc:
                 context_producer_error = str(exc)
                 scope_checks.append({"resource_id":resource.id,"ecosystem":resource.ecosystem,"rejection":str(exc)})
-                context_error=("v4_unsupported_ecosystem" if resource.ecosystem not in {"npm","pypi"} and
+                context_error=("v4_unsupported_ecosystem" if resource.ecosystem not in {"npm","pypi","golang","cargo","maven"} and
                                context_producer_error=="v4_context_target_mismatch" else context_producer_error)
         policy=decisions=waivers=None
         if source["workflow"]=="waiver":

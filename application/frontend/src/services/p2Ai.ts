@@ -1,9 +1,10 @@
+import { boundedText } from './textBounds';
 import type { Assessment } from './assessments';
 import { accountRequestOptions, handleAccountResponse } from './auth';
 import { ApiError } from './scans';
 import { sameBinding, validateBinding, type Binding, type Result, type Subject } from './p2';
 import type { Scan } from '../types/domain';
-import { validateV4Plan, v4AnalysisProtocol, verifyV4PlanAnchor, verifyV4PlanHashes, type V4PlanEnvelope } from './p2AiV4';
+import { isV4Ecosystem, validateV4Plan, v4AnalysisProtocol, verifyV4PlanAnchor, verifyV4PlanHashes, type V4PlanEnvelope } from './p2AiV4';
 
 export { v4AnalysisProtocol } from './p2AiV4';
 
@@ -116,7 +117,7 @@ export function validateBoundPlan(value:unknown,a:Assessment,r:Result,sources:{i
  const seen=new Set<string>();
  for(let index=0;index<actions.length;index++){
   const action=actions[index],binding=d.action_bindings[index],target=targets.get(action?.target_id),refs=action?.source_material_ids??action?.source_candidate_ids,selected=value.plan.actions[index],rule=actionUsageRule(action?.action_kind??'');
-  if(!obj(action)||!obj(binding)||!target||typeof action.text!=='string'||!action.text||action.text.length>600||action.claim_level!=='verification_action_only'
+  if(!obj(action)||!obj(binding)||!target||typeof action.text!=='string'||!action.text||!boundedText(action.text, 600)||action.claim_level!=='verification_action_only'
    ||action.plan_protocol!==planProtocol||action.display_origin!==planOrigin||!id(action.action_kind)||!['license_condition','usage_gap'].includes(action.basis_kind)
    ||!ids(action.basis_ids)||!action.basis_ids.length||!ids(action.usage_fields)||!action.usage_fields.every(k=>usageKeys.includes(k))||!ids(refs)
    ||!c.action_catalog.some(item=>canonical(item)===canonical(binding))||binding.kind!==action.action_kind||binding.target_id!==action.target_id||binding.basis_kind!==action.basis_kind
@@ -266,7 +267,7 @@ export async function submitAiAnalysis(a:Assessment,r:Result,body:AiRequest,perm
   ||!validSelection(r,body.material_ids,body.subject)||body.previous_result_id!==null&&body.previous_result_id!==r.previous_result_id)return fail();
  if(body.subject!==undefined&&(body.previous_result_id!==r.previous_result_id||scan?.id!==a.scan_id
    ||!scan.declarationSnapshot||!scan.resources.some(resource=>resource.id===body.subject?.resource_id
-    &&resource.version===body.subject.version&&['npm','pypi'].includes(resource.ecosystem??''))))return fail();
+    &&resource.version===body.subject.version&&isV4Ecosystem(resource.ecosystem))))return fail();
  const row:AiPending={body,serialized:JSON.stringify(body),state:'sent'};pending.set(scope(r),row);let dispatched=false;
  try{
   const value=validateAiAnalysis(await transport(prefix(a),'POST',row.serialized,undefined,permit,()=>{dispatched=true;}),a,r);

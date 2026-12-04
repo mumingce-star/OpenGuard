@@ -2,6 +2,7 @@ import type { DeclarationSnapshot } from '../types/domain';
 import type { Scan, Mode, Handling, ScanInput, ReportFormat, ResourceType, RiskGrouping, FactVerification } from "../types/domain";
 import { createSnapshot, type Scenario } from "../mocks/data";
 import { validateGithub, validateZip } from "./model";
+import { relativePath } from "./dependencyEvidence";
 import { parseProgressEvents } from "./progressEvents";
 import { accountAuthEnabled, accountRequestOptions, handleAccountResponse } from './auth';
 export const defaultMode: Mode =
@@ -359,6 +360,21 @@ export function declarationSnapshotFromReport(id: string, run: any, resourceItem
   return {scan_id:id,project_revision:run.project.revision,resources:output};
 }
 
+function usageFromProject(project: unknown): Scan["declaredUsage"] {
+  if (!record(project)) return undefined;
+  const usage = project.usage;
+  if (usage == null) return null;
+  if (!record(usage)) return undefined;
+  const fields = ["commercial", "distributed", "modified", "network_service"] as const;
+  const result = { commercial: null, distributed: null, modified: null, network_service: null } as NonNullable<Scan["declaredUsage"]>;
+  for (const key of fields) {
+    const value = usage[key];
+    if (value != null && typeof value !== "boolean") return undefined;
+    result[key] = value ?? null;
+  }
+  return result;
+}
+
 export function adaptApiScan(id: string, statusRaw: unknown, resourceRaw: unknown, riskRaw: unknown, evidenceRaw: unknown[], runRaw: unknown = null, available: ReportFormat[] = [], progressEvents?: Scan["progressEvents"]): Scan {
   const state = object(statusRaw);
   if (state.scan_id !== id || !one(state.status, ["queued", "running", "completed", "partial", "failed", "cancelled"]) || !Number.isInteger(state.progress) || state.progress < 0 || state.progress > 100 || !["queued", "completed", ...stageKeys].includes(state.stage)) throw new Error("后端状态不符合冻结 API 契约。");
@@ -366,6 +382,7 @@ export function adaptApiScan(id: string, statusRaw: unknown, resourceRaw: unknow
   if (run && (run.id !== id || run.status !== state.status)) throw new Error("报告与当前任务不一致。");
   const licenses = run ? list(run.licenses) : [];
   const remediations = run ? list(run.remediations) : [];
+  const runEvidence = new Map((Array.isArray(run?.evidence) ? list(run.evidence) : []).map(entry => [entry.id, entry]));
   const resources: Scan["resources"] = collection(resourceRaw).map(w => {
     const r = object(w.resource), lic = licenses.find(l => l.id === r.license_expression_id);
     if (!text(r.id) || !text(r.name) || !strings(r.evidence_ids) || !["component", "ai_asset"].includes(w.kind)) throw new Error("后端资源不符合冻结 API 契约。");
@@ -376,7 +393,18 @@ export function adaptApiScan(id: string, statusRaw: unknown, resourceRaw: unknow
     if (r.confidence !== undefined && (typeof r.confidence !== "number" || !Number.isFinite(r.confidence) || r.confidence < 0 || r.confidence > 1)) throw new Error("后端资源置信度不符合冻结 API 契约。");
     const licenseVerification = factStatus(lic?.verification_status);
     const authorizationStatus = w.kind === "ai_asset" ? factStatus(r.authorization_status) : "unknown";
+    const rootPaths = new Set<string>();
+    if (w.kind === "component" && r.component_type === "application") {
+      for (const id of r.evidence_ids) {
+        const ref = runEvidence.get(id);
+        if (ref?.producer?.name !== "openguard.root-package-manifest" || typeof ref.locator !== "string") continue;
+        const path = ref.locator.split(":")[0];
+        if (relativePath(path)) rootPaths.add(path);
+      }
+    }
+    const manifestPath = rootPaths.size === 1 ? rootPaths.values().next().value : undefined;
     return { id: r.id, name: r.name, type, version: r.version ?? null, origin: r.source_url ?? r.purl ?? null,
+      ...(manifestPath ? { manifestPath } : {}),
       provider: w.kind === "ai_asset" && typeof r.provider === "string" ? r.provider : null,
       ecosystem: w.kind === "component" && typeof r.ecosystem === "string" ? r.ecosystem : null,
       authorizationStatus, licenseVerification,
@@ -404,7 +432,7 @@ export function adaptApiScan(id: string, statusRaw: unknown, resourceRaw: unknow
   });
   const errors = list(state.errors);
   if (errors.some(e => !text(e.code) || !text(e.message))) throw new Error("后端诊断不符合冻结 API 契约。");
-  return { id, mode: "api", project: run?.project?.name ?? progressEvents?.project_name ?? "扫描任务", revision: typeof run?.project?.revision === "string" ? run.project.revision : null, input: run?.project?.source ?? progressEvents?.source ?? "未提供",
+  return { id, mode: "api", declaredUsage: usageFromProject(run?.project), project: run?.project?.name ?? progressEvents?.project_name ?? "扫描任务", revision: typeof run?.project?.revision === "string" ? run.project.revision : null, input: run?.project?.source ?? progressEvents?.source ?? "未提供",
     // Status is the live source while a scan runs.  A JSON report is only
     // available after it reaches a terminal state, so retain it as a
     // backwards-compatible fallback for older API responses.

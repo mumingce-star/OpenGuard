@@ -145,6 +145,9 @@
           "enum": [
             "pypi",
             "npm",
+            "golang",
+            "cargo",
+            "maven",
             "unknown"
           ],
           "title": "Ecosystem",
@@ -392,7 +395,7 @@
           "type": "string"
         },
         "expression": {
-          "maxLength": 500,
+          "maxLength": 1000,
           "minLength": 1,
           "title": "Expression",
           "type": "string"

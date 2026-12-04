@@ -14,6 +14,7 @@ import re
 import sqlite3
 import stat
 import threading
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,6 +39,12 @@ _ALLOWED = {
     ScanStatus.FAILED: frozenset(),
     ScanStatus.CANCELLED: frozenset(),
 }
+# Canonical UTC seconds can have no fraction. Compare six digits without
+# converting to SQLite datetime/REAL and losing sub-millisecond precision.
+_CREATED_AT_SORT_KEY = (
+    "(substr(created_at, 1, 19) || '.' || "
+    "substr(substr(rtrim(created_at, 'Z'), 21) || '000000', 1, 6) || 'Z')"
+)
 _METADATA_COLUMNS = (
     (0, "schema_name", "TEXT", 1, None, 0),
     (1, "schema_version", "INTEGER", 1, None, 0),
@@ -77,6 +84,10 @@ class ScanRegistryError(RuntimeError):
 
 def _fail(code: str) -> None:
     raise ScanRegistryError(code) from None
+
+
+def _is_busy(error: sqlite3.Error) -> bool:
+    return (getattr(error, "sqlite_errorcode", 0) & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
 def _reject_constant(_: str) -> None:
@@ -201,25 +212,34 @@ class SQLiteScanRunRegistry:
             with self._state_lock:
                 self._active -= 1
 
-    def _connect(self, *, readonly: bool = False) -> sqlite3.Connection:
+    def _connect(
+        self, *, readonly: bool = False, initializing: bool = False, timeout_ms: int | None = None,
+    ) -> sqlite3.Connection:
+        timeout = self._busy_timeout_ms if timeout_ms is None else timeout_ms
+        connection = None
         try:
             # Non-creating, SQL query-only reads: mode=rw permits SQLite's
             # normal WAL coordination/close lifecycle, unlike mode=ro.
             # URI encoding preserves literal filename characters.
             target = self._database_path.absolute().as_uri() + "?mode=rw" if readonly else os.fspath(self._database_path)
-            connection = sqlite3.connect(target, timeout=self._busy_timeout_ms / 1000, isolation_level=None, uri=readonly)
+            connection = sqlite3.connect(target, timeout=timeout / 1000, isolation_level=None, uri=readonly)
             if readonly:
                 connection.execute("PRAGMA query_only = ON")
             else:
-                connection.execute("PRAGMA journal_mode = WAL")
+                if not initializing:
+                    connection.execute("PRAGMA journal_mode = WAL")
                 connection.execute("PRAGMA synchronous = FULL")
             connection.execute("PRAGMA foreign_keys = ON")
             connection.execute("PRAGMA trusted_schema = OFF")
-            connection.execute(f"PRAGMA busy_timeout = {self._busy_timeout_ms}")
+            connection.execute(f"PRAGMA busy_timeout = {timeout}")
             return connection
         except sqlite3.OperationalError as error:
+            if connection is not None:
+                connection.close()
             self._sqlite_failure(error)
         except (sqlite3.Error, OSError):
+            if connection is not None:
+                connection.close()
             _fail("registry_io_failed")
         raise AssertionError("unreachable")
 
@@ -237,31 +257,64 @@ class SQLiteScanRunRegistry:
             is_empty = self._database_path.stat().st_size == 0
         except OSError:
             _fail("registry_io_failed")
-        connection = self._connect(readonly=not is_empty)
+        deadline = time.monotonic() + self._busy_timeout_ms / 1000
+        while True:
+            try:
+                self._open_schema(is_empty, deadline)
+                return
+            except ScanRegistryError as error:
+                # Reopen if a concurrent creator's journal transition briefly
+                # prevents even a query-only schema check.
+                wait = deadline - time.monotonic()
+                if error.code != "registry_busy" or wait <= 0:
+                    raise
+                time.sleep(min(0.01, wait))
+
+    def _open_schema(self, is_empty: bool, deadline: float) -> None:
+        timeout_ms = max(0, int((deadline - time.monotonic()) * 1000))
+        connection = self._connect(readonly=not is_empty, initializing=is_empty, timeout_ms=timeout_ms)
         try:
+            created = False
             if is_empty:
+                # Do not publish a WAL header before creating the schema. A
+                # racing opener that observes a nonempty file only verifies it.
                 connection.execute("BEGIN IMMEDIATE")
-                connection.execute("CREATE TABLE registry_metadata (schema_name TEXT NOT NULL, schema_version INTEGER NOT NULL)")
-                connection.execute("CREATE TABLE scan_runs (scan_id TEXT PRIMARY KEY, revision INTEGER NOT NULL CHECK (revision >= 1), idempotency_key TEXT UNIQUE NULL, idempotency_fingerprint TEXT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL, contract_version TEXT NOT NULL, run_json BLOB NOT NULL)")
-                connection.execute("INSERT INTO registry_metadata (schema_name, schema_version) VALUES (?, ?)", (REGISTRY_STORAGE_SCHEMA, REGISTRY_STORAGE_VERSION))
-                connection.execute("PRAGMA user_version = 1")
-                connection.execute("COMMIT")
+                obj = connection.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
+                version = connection.execute("PRAGMA user_version").fetchone()
+                if obj is None and version == (0,):
+                    connection.execute("CREATE TABLE registry_metadata (schema_name TEXT NOT NULL, schema_version INTEGER NOT NULL)")
+                    connection.execute("CREATE TABLE scan_runs (scan_id TEXT PRIMARY KEY, revision INTEGER NOT NULL CHECK (revision >= 1), idempotency_key TEXT UNIQUE NULL, idempotency_fingerprint TEXT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL, contract_version TEXT NOT NULL, run_json BLOB NOT NULL)")
+                    connection.execute("INSERT INTO registry_metadata (schema_name, schema_version) VALUES (?, ?)", (REGISTRY_STORAGE_SCHEMA, REGISTRY_STORAGE_VERSION))
+                    connection.execute("PRAGMA user_version = 1")
+                    connection.execute("COMMIT")
+                    created = True
+                else:
+                    # Check the winner's metadata under the write lock before
+                    # returning to the usual query-only open/validation path.
+                    self._verify_schema(connection)
+                    connection.execute("ROLLBACK")
+                    connection.execute("PRAGMA query_only = ON")
             self._verify_schema(connection)
-        except ScanRegistryError:
-            try:
-                connection.execute("ROLLBACK")
-            except sqlite3.Error:
-                pass
-            raise
+            if created:
+                # Only the creator changes the journal mode. SQLite can
+                # return BUSY here before the configured timeout expires.
+                while True:
+                    remaining = max(0, int((deadline - time.monotonic()) * 1000))
+                    connection.execute(f"PRAGMA busy_timeout = {remaining}")
+                    try:
+                        connection.execute("PRAGMA journal_mode = WAL")
+                        break
+                    except sqlite3.OperationalError as error:
+                        wait = deadline - time.monotonic()
+                        if not _is_busy(error) or wait <= 0:
+                            raise
+                        time.sleep(min(0.01, wait))
         except sqlite3.OperationalError as error:
-            try:
-                connection.execute("ROLLBACK")
-            except sqlite3.Error:
-                pass
             self._sqlite_failure(error)
         except sqlite3.DatabaseError:
             _fail("registry_schema_unsupported")
         finally:
+            # Closing also rolls back an interrupted bootstrap transaction.
             connection.close()
 
     @staticmethod
@@ -274,7 +327,9 @@ class SQLiteScanRunRegistry:
             indexes = tuple(connection.execute("PRAGMA index_list(scan_runs)").fetchall())
             table_sql = connection.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'scan_runs'").fetchone()
             objects = tuple(connection.execute("SELECT type, name, tbl_name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").fetchall())
-        except sqlite3.DatabaseError:
+        except sqlite3.DatabaseError as error:
+            if _is_busy(error):
+                _fail("registry_busy")
             _fail("registry_schema_unsupported")
         if (
             version != (REGISTRY_STORAGE_VERSION,)
@@ -296,7 +351,9 @@ class SQLiteScanRunRegistry:
             escaped = index[1].replace('"', '""')
             try:
                 columns = tuple(row[2] for row in connection.execute(f'PRAGMA index_info("{escaped}")').fetchall())
-            except sqlite3.DatabaseError:
+            except sqlite3.DatabaseError as error:
+                if _is_busy(error):
+                    _fail("registry_busy")
                 _fail("registry_schema_unsupported")
             index_columns.add(columns)
         if index_columns != {("scan_id",), ("idempotency_key",)}:
@@ -491,17 +548,20 @@ class SQLiteScanRunRegistry:
             try:
                 self._verify_schema(connection)
                 parameters: tuple[Any, ...]
+                select = "SELECT scan_id, revision, idempotency_key, idempotency_fingerprint, created_at, status, contract_version, run_json FROM scan_runs"
+                time_key = _CREATED_AT_SORT_KEY
+                order = f" ORDER BY {time_key} DESC, scan_id ASC LIMIT ?"
                 if after_scan_id is None:
-                    query = "SELECT scan_id, revision, idempotency_key, idempotency_fingerprint, created_at, status, contract_version, run_json FROM scan_runs ORDER BY created_at DESC, scan_id ASC LIMIT ?"
+                    query = select + order
                     parameters = (limit + 1,)
                 else:
                     anchor_id = _validate_scan_id(after_scan_id)
-                    anchor = connection.execute("SELECT scan_id, revision, idempotency_key, idempotency_fingerprint, created_at, status, contract_version, run_json FROM scan_runs WHERE scan_id = ?", (anchor_id,)).fetchone()
+                    anchor = connection.execute(select + " WHERE scan_id = ?", (anchor_id,)).fetchone()
                     if anchor is None:
                         _fail("registry_not_found")
                     anchor_stored = self._row_to_stored(anchor)
-                    created = anchor_stored.run.created_at.isoformat().replace("+00:00", "Z")
-                    query = "SELECT scan_id, revision, idempotency_key, idempotency_fingerprint, created_at, status, contract_version, run_json FROM scan_runs WHERE created_at < ? OR (created_at = ? AND scan_id > ?) ORDER BY created_at DESC, scan_id ASC LIMIT ?"
+                    created = anchor_stored.run.created_at.isoformat(timespec="microseconds").replace("+00:00", "Z")
+                    query = select + f" WHERE {time_key} < ? OR ({time_key} = ? AND scan_id > ?)" + order
                     parameters = (created, created, anchor_id, limit + 1)
                 rows = connection.execute(query, parameters).fetchall()
                 items = tuple(self._row_to_stored(row) for row in rows[:limit])

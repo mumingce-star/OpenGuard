@@ -8,6 +8,7 @@ from app.p2b._resource_roles import assess_resource_roles
 from app.p2b.candidates import EXACT_VERSION
 from app.p2b.material_claims import parse_claim_material
 from app.scanners.ecosystem_coordinates import exact_purl
+from app.scanners.monorepo_discovery import safe_manifest_path, uses_scoped_projection
 from .contract import P2Error, digest, strict_json
 from .material_claims_contract import COPYLEFT_TEXT_LICENSES, MATERIAL_TEXT_LICENSES, MaterialClaims, RULE_VERSION, SCHEMA_VERSION
 from .preliminary import CONDITIONS, LIMITATIONS, load_sources
@@ -84,7 +85,7 @@ def _unknown_role():
     return {'role': 'unknown', 'state': 'unknown', 'evidence_ids': []}
 
 
-def _dependency_role(resource, refs, diagnostics):
+def _dependency_role(resource, refs, diagnostics, *, scoped=False):
     """Use only the declaration finding over the resource's saved evidence closure."""
     token = resource.name.replace('~', '~0').replace('/', '~1')
     manifest_fields = {f'/{field}/{token}' for field in (
@@ -105,7 +106,8 @@ def _dependency_role(resource, refs, diagnostics):
                 return field in {lock_field, f'/packages/{lock_token}/resolved'}
             return path.rsplit('/', 1)[-1] == 'package.json' and field in manifest_fields
         return ((producer == 'openguard-python-manifest-parser' and entry.kind.value == 'manifest_field')
-                or (producer in {'openguard.dependency-observations.lock', 'openguard.dependency-observations.sbom'}
+                or ((producer in {'openguard.dependency-observations.lock', 'openguard.dependency-observations.sbom'}
+                     or (scoped and producer == 'openguard.dependency-observations.manifest'))
                     and entry.kind.value in {'manifest_field', 'file'}))
 
     refs = tuple(entry for entry in refs if dependency_ref(entry))
@@ -148,7 +150,7 @@ def _dependency_role(resource, refs, diagnostics):
             'evidence_ids': sorted({e.evidence_id for e in declared.evidence if e.present})}
 
 
-def root_package_evidence_ids(resource, evidence_by_id) -> list[str]:
+def root_package_evidence_ids(resource, evidence_by_id, *, allow_nested=False) -> list[str]:
     """Find a hash-bound name and version written by one root manifest."""
     kind = getattr(resource, 'component_type', None)
     if getattr(kind, 'value', kind) != 'application':
@@ -166,6 +168,9 @@ def root_package_evidence_ids(resource, evidence_by_id) -> list[str]:
             return []
     if ecosystem in {'cargo', 'maven'} and exact_purl(resource.purl) != (ecosystem, resource.name, resource.version):
         return []
+    if allow_nested and ecosystem == 'npm' and (not resource.version or
+            resource.purl != f"pkg:npm/{resource.name.replace('@', '%40', 1)}@{resource.version}"):
+        return []
     fields = {'name': resource.name, 'version': resource.version}
     if ecosystem == 'maven':
         group, _, artifact = resource.name.partition(':')
@@ -178,7 +183,13 @@ def root_package_evidence_ids(resource, evidence_by_id) -> list[str]:
                 or evidence.producer.name != 'openguard.root-package-manifest' or evidence.producer.version != '1'):
             continue
         location, _, field = evidence.locator.rpartition('/')
-        if location not in locations or field not in fields:
+        canonical_location = location
+        if allow_nested:
+            path, _, selector = location.partition(':')
+            if not safe_manifest_path(path, ecosystem):
+                continue
+            canonical_location = path.rpartition('/')[2] + ':' + selector
+        if canonical_location not in locations or field not in fields:
             continue
         try:
             value = strict_json(evidence.excerpt or '')
@@ -215,6 +226,7 @@ def evidence_context(run, resources, result):
             for eid in error.evidence_ids:
                 diagnostics.setdefault(eid, set()).add(error.code)
     declarations, roles = {}, {}
+    scoped = uses_scoped_projection(run)
     for row in result['resources']:
         rid = row['subject']['resource_id']; resource = resources[rid]
         row_ids = set(row['evidence_ids'])
@@ -234,9 +246,11 @@ def evidence_context(run, resources, result):
             continue
         if kind != 'application':
             refs = tuple(evidence[eid] for eid in resource.evidence_ids if valid(eid))
-            roles[rid] = _dependency_role(resource, refs, diagnostics)
+            roles[rid] = _dependency_role(resource, refs, diagnostics, scoped=scoped)
             continue
-        ids = root_package_evidence_ids(resource, {eid: evidence[eid] for eid in resource.evidence_ids if valid(eid)})
+        ids = root_package_evidence_ids(
+            resource, {eid: evidence[eid] for eid in resource.evidence_ids if valid(eid)}, allow_nested=scoped,
+        )
         if ids:
             roles[rid] = {'role': 'root_package', 'state': 'inferred',
                           'evidence_ids': ids}

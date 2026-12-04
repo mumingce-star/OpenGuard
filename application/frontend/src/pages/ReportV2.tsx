@@ -79,6 +79,33 @@ export function ReportV2({ scan, query, open }: {
   const [showCreate, setShowCreate] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const saveSection = useRef<HTMLDetailsElement>(null);
+  const creationContext = useRef({ scanId: scan.id, assessmentId: '', generation: 0 });
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; creationContext.current.generation++; };
+  }, []);
+  function selectAssessment(id: string) {
+    const current = creationContext.current;
+    if (scan.id !== current.scanId || id !== current.assessmentId) {
+      creationContext.current = { scanId: scan.id, assessmentId: id, generation: current.generation + 1 };
+      setCreating(false);
+      setNoticeCreating(false);
+      setNoticeDraft(null);
+    }
+    setCreateAssessmentId(id);
+  }
+  function guardCreation() {
+    const generation = creationContext.current.generation;
+    const section = saveSection.current;
+    return () => {
+      const current = creationContext.current;
+      // React detaches the ref during the unmount commit, before passive cleanup runs.
+      return mounted.current && generation === current.generation &&
+        scan.id === current.scanId && createAssessmentId === current.assessmentId &&
+        (!section || (section === saveSection.current && section.isConnected));
+    };
+  }
   useEffect(() => {
     if (!showCreate || !saveSection.current) return;
     saveSection.current.focus({ preventScroll: true });
@@ -94,13 +121,13 @@ export function ReportV2({ scan, query, open }: {
   }, [scan.id, scan.mode, assessmentId, snapshotId]);
   useEffect(() => { setEntryAssessment(assessmentId); setEntrySnapshot(snapshotId); }, [assessmentId, snapshotId]);
   useEffect(() => {
-    if (scan.mode !== 'api') { setAssessments([]); setCreateAssessmentId(''); setAssessmentLoading(false); return; }
+    if (scan.mode !== 'api') { setAssessments([]); selectAssessment(''); setAssessmentLoading(false); return; }
     const controller = new AbortController();
-    setAssessmentLoading(true); setAssessmentError(''); setCreateAssessmentId(''); setAssessments([]);
+    setAssessmentLoading(true); setAssessmentError(''); selectAssessment(''); setAssessments([]);
     loadReportAssessmentChoices(scan.id, assessmentId, controller.signal).then(value => {
       if (controller.signal.aborted) return;
       setAssessments(value.items);
-      setTaskLoading(!!value.selectedId); setCreateAssessmentId(value.selectedId);
+      setTaskLoading(!!value.selectedId); selectAssessment(value.selectedId);
     }).catch(error => { if (!controller.signal.aborted) setAssessmentError(error instanceof Error ? error.message : 'Formal Assessment 读取失败。'); })
       .finally(() => { if (!controller.signal.aborted) setAssessmentLoading(false); });
     return () => controller.abort();
@@ -117,6 +144,8 @@ export function ReportV2({ scan, query, open }: {
     return () => controller.abort();
   }, [scan.id, scan.mode, createAssessmentId]);
   useEffect(() => {
+    creationContext.current.generation++;
+    setCreating(false); setNoticeCreating(false);
     createKeys.current = {};
     noticeKey.current = crypto.randomUUID();
     setNoticeDraft(null); setNoticeError(''); setCreateError('');
@@ -143,6 +172,7 @@ export function ReportV2({ scan, query, open }: {
   }
   async function create() {
     if (!createAssessmentId || createLoading || creating || loadError) return;
+    const stillCurrent = guardCreation();
     setCreating(true); setCreateError('');
     const scope = reportCreateKeyScope(reportVersion, targetLicense);
     const key = createKeys.current[scope] ?? crypto.randomUUID();
@@ -157,19 +187,22 @@ export function ReportV2({ scan, query, open }: {
         reportVersion === '1.0' ? undefined : reportVersion,
         reportVersion === '1.2' && targetLicense.trim() ? targetLicense.trim() : undefined,
       );
-      open(createAssessmentId, snapshot.snapshot_id);
+      if (stillCurrent()) open(createAssessmentId, snapshot.snapshot_id);
     } catch (error) {
-      setCreateError(error instanceof Error ? error.message : 'Report V2 创建失败。');
-    } finally { setCreating(false); }
+      if (stillCurrent()) setCreateError(error instanceof Error ? error.message : 'Report V2 创建失败。');
+    } finally { if (stillCurrent()) setCreating(false); }
   }
   async function createNotice() {
     if (!createAssessmentId || createLoading || noticeCreating) return;
+    const stillCurrent = guardCreation();
     setNoticeCreating(true); setNoticeError('');
     try {
       const draft = await createNoticeDraft(scan.id, createAssessmentId, noticeKey.current);
+      if (!stillCurrent()) return;
       setNoticeDraft(draft); createKeys.current = {}; noticeKey.current = crypto.randomUUID();
-    } catch (error) { setNoticeError(error instanceof Error ? error.message : 'NOTICE 草稿创建失败。'); }
-    finally { setNoticeCreating(false); }
+    } catch (error) {
+      if (stillCurrent()) setNoticeError(error instanceof Error ? error.message : 'NOTICE 草稿创建失败。');
+    } finally { if (stillCurrent()) setNoticeCreating(false); }
   }
   const p0 = scan.mode === 'api' ? scan.reportFormats ?? [] : [];
   const document = state.document?.snapshot_id === snapshotId &&
@@ -238,7 +271,7 @@ export function ReportV2({ scan, query, open }: {
     <details ref={saveSection} tabIndex={-1} className="og-archive-save" open={showCreate} onToggle={event => setShowCreate(event.currentTarget.open)}><summary>保存新归档</summary>
     <Panel title="创建固定版本报告" caption="保存一份当前评估和处理进度的副本，便于交付、复查或对比。只在你点击保存按钮后创建。">
       {scan.mode !== 'api' ? <p role="status">演示模式不创建正式报告。</p> : <div className="og-v2-create">
-        <label>选择要保存的评估版本<select value={createAssessmentId} disabled={createLoading || creating} onChange={event => { const next = event.target.value; if (next === createAssessmentId) return; setTaskLoading(!!next); setCreateAssessmentId(next); }}><option value="">请选择</option>{assessments.map(item => <option key={item.id} value={item.id}>评估第 {item.version} 版</option>)}</select></label>
+        <label>选择要保存的评估版本<select value={createAssessmentId} disabled={createLoading || creating} onChange={event => { const next = event.target.value; if (next === createAssessmentId) return; setTaskLoading(!!next); selectAssessment(next); }}><option value="">请选择</option>{assessments.map(item => <option key={item.id} value={item.id}>评估第 {item.version} 版</option>)}</select></label>
         <label>报告格式<select name="report-schema-version" value={reportVersion} disabled={creating} onChange={event => {
           const next = event.target.value;
           if ((next === '1.0' || next === '1.1' || next === '1.2') && next !== reportVersion) { setReportVersion(next); setCreateError(''); }

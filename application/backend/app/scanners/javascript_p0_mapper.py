@@ -137,7 +137,7 @@ def _purl(name: str, version: str | None) -> str:
     return f"pkg:npm/{base}" + (f"@{version}" if version else "")
 
 
-def map_javascript_manifest_result(result: JavascriptManifestParseResult, *, root_digest: str, observed_at: datetime) -> JavascriptP0MappingResult:
+def map_javascript_manifest_result(result: JavascriptManifestParseResult, *, root_digest: str, observed_at: datetime, discovery_scope=None) -> JavascriptP0MappingResult:
     """Map parser DTOs without I/O, clocks, npm resolution, or network access."""
     try:
         if type(result) is not JavascriptManifestParseResult or result.schema_version != "b1-javascript-manifest/v1" or type(root_digest) is not str or not _SHA256.fullmatch(root_digest):
@@ -158,6 +158,7 @@ def map_javascript_manifest_result(result: JavascriptManifestParseResult, *, roo
                 or type(manifest.content_sha256) is not str or not _SHA256.fullmatch(manifest.content_sha256)
                 or type(manifest.status) is not JavascriptParseStatus or type(manifest.kind) is not JavascriptManifestKind
                 or _expected_kind(manifest.relative_path) is not manifest.kind
+                or (discovery_scope is not None and not discovery_scope.contains(manifest.relative_path))
             ):
                 raise _error()
             paths[manifest.relative_path] = manifest
@@ -173,17 +174,19 @@ def map_javascript_manifest_result(result: JavascriptManifestParseResult, *, roo
             raise _error()
         evidence_by_id: dict[str, Evidence] = {}
         components: list[Component] = []
-        seen_names: set[str] = set()
+        seen_names: set[tuple[str, str]] = set()
         for declaration in result.dependencies:
             if type(declaration) is not JavascriptDependencyDeclaration or type(declaration.evidence) is not tuple or not declaration.evidence:
                 raise _error()
+            directory = declaration.source_manifest.rpartition("/")[0] if discovery_scope is not None else ""
+            identity = (directory, declaration.normalized_name)
             if (
                 declaration.normalized_name != declaration.declared_name or not _name(declaration.normalized_name)
-                or declaration.normalized_name in seen_names or declaration.source_manifest not in paths
+                or identity in seen_names or declaration.source_manifest not in paths
                 or paths[declaration.source_manifest].kind is not JavascriptManifestKind.PACKAGE_JSON
             ):
                 raise _error()
-            seen_names.add(declaration.normalized_name)
+            seen_names.add(identity)
             if (
                 declaration.lock_manifest is not None
                 and (
@@ -219,6 +222,8 @@ def map_javascript_manifest_result(result: JavascriptManifestParseResult, *, roo
                 for d in result.diagnostics)
             for draft in declaration.evidence:
                 if type(draft) is not JavascriptEvidenceDraft or draft.manifest_path not in paths or not _valid_locator(draft.field_locator, draft.manifest_path) or not _SHA256.fullmatch(draft.content_sha256) or paths[draft.manifest_path].content_sha256 != draft.content_sha256 or type(draft.excerpt) is not str or not draft.excerpt or len(draft.excerpt) > 512 or _SENSITIVE.search(draft.excerpt):
+                    raise _error()
+                if discovery_scope is not None and draft.manifest_path.rpartition("/")[0] != directory:
                     raise _error()
                 tokens = _pointer_tokens(draft.field_locator, draft.manifest_path)
                 if tokens is None:
@@ -279,7 +284,10 @@ def map_javascript_manifest_result(result: JavascriptManifestParseResult, *, roo
             if not has_source_evidence or (not declaration_conflict and ((lock_version is not None and declaration.resolved_version != lock_version) or (lock_url is not None and declaration.resolved_url != lock_url))):
                 raise _error()
             version = declaration.resolved_version
-            component_id = _uuid("cmp", ["javascript-component", root_digest, declaration.normalized_name, declaration.scope.value, declaration.requested_spec, version, declaration.resolved_url])
+            component_key = ["javascript-component", root_digest, declaration.normalized_name, declaration.scope.value, declaration.requested_spec, version, declaration.resolved_url]
+            if directory:
+                component_key.append(directory)
+            component_id = _uuid("cmp", component_key)
             components.append(Component(id=component_id, name=declaration.normalized_name, version=version, ecosystem="npm", component_type=ComponentType.LIBRARY, purl=_purl(declaration.normalized_name, version), source_url=declaration.resolved_url, license_expression_id=None, evidence_ids=sorted(set(ids)), detected_by=[DetectionMethod.MANIFEST_PARSER], confidence=1.0))
         evidence = sorted(evidence_by_id.values(), key=lambda item: (item.locator.encode("utf-8"), item.content_hash.value if item.content_hash else "", (item.excerpt or "").encode("utf-8"), item.id))
         components.sort(key=lambda item: (item.ecosystem.encode("utf-8"), item.name.encode("utf-8"), (item.version or "").encode("utf-8"), (item.purl or "").encode("utf-8"), (item.source_url or "").encode("utf-8"), item.id))
