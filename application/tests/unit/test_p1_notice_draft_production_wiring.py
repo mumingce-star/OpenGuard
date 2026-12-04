@@ -169,8 +169,10 @@ def test_a3_06_11_content_and_no_authority_escalation(factory, state, gap, relat
     item = value['observations'][0]
     if state == 'excerpt':
         text = item['content']['text'][:9]
-        item['content'].update(state=state, text=text, byte_range=[0, len(text.encode())],
-                              truncated=True, retained_bytes_sha256=hashlib.sha256(text.encode()).hexdigest())
+        encoded = text.encode('utf-8')
+        digest = hashlib.sha256(encoded).hexdigest()
+        item['content'].update(state=state, text=text, byte_range=[0, len(encoded)], truncated=True,
+                              retained_bytes_sha256=digest, excerpt_bytes_sha256=digest)
     elif state != 'full':
         item['content'] = dict(state=state, gap_codes=[] if state == 'not_observed' else ['test_read_gap'])
     # Collector-local subject, not a ScanRun component ID (this seed has none).
