@@ -1,6 +1,6 @@
-# OpenGuard v2.9.0 资源与第三方归属
+# OpenGuard v2.10.0 资源与第三方归属
 
-本里程碑的产品与测试树继承自 `3673e5b0e1cae5498ced441724c40f2538ce8fa2`。完整版本链、树摘要及锁文件身份见 [VERSION.json](VERSION.json)，配套文件摘要见 [FILE_HASHES.json](FILE_HASHES.json)。
+本里程碑的产品与测试树继承自 `9f7a105e0e2de5629bae2a15b4ac0317697c3a1e`。完整版本链、树摘要及锁文件身份见 [VERSION.json](VERSION.json)，配套文件摘要见 [FILE_HASHES.json](FILE_HASHES.json)。
 
 ## 自有代码及第三方组件
 
@@ -16,17 +16,17 @@
 
 ## Web 产物清单
 
-这 8 个文件来自 TASK65 最终工程提交 `43b09a76` 的产品配置构建，共 1,307,734 字节，超过 500 kB 的 JS chunk 为 0。TASK70 官方 CI 另用 Vite 默认配置构建，见 [VALIDATION.md](VALIDATION.md)。
+这 8 份预构建文件来自 TASK74，通过同锁离线构建核验，共 1,311,802 B。Web tree 为 `6311b972c6533af42a9a67c443771ba4c006a6dc`。已锁定的 Python 与前端依赖原字节保持，v2.10.0 新增第三方锁依赖为 0。
 
 | 包内路径 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| `web/about.html` | 898 | `44adf795d7169a3363f33caf88a216649a4dbbac16357d9d53fe3491513744fd` |
-| `web/assets/main-AgAVhLK3.css` | 439,989 | `ae51c520dc1bc99bad7b130b148a144d564d8c4d2836db426537ef680e155f1a` |
-| `web/assets/main-BYBmXtM9.js` | 314,187 | `14ae741c8130ad55cbd5f41d5be0cd95a303c6494d25ceb8ad41add1fd470b2e` |
+| `web/about.html` | 898 | `c6a1c9c09090c887e0bd257cc947a6359f00f97f38666394a4afa533a71aad19` |
+| `web/assets/main-C0nWJcEc.css` | 440,074 | `6d6aa4bfd76d8e78f4102ca554c94245ccd987ecad55469889da51c83c09f5b5` |
+| `web/assets/main-sdJDRRzX.js` | 315,582 | `e63ff5db6a2163cae4e9104fcd4ccb0c3904a03314ff768036f8f10c092ecfcc` |
 | `web/assets/p2-workbench-BpK-WfaC.css` | 50,269 | `52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2` |
-| `web/assets/p2-workbench-CfVwJ3uE.js` | 306,079 | `c88666daac686a7339ceba1c5cf5f5db741abb916def20ff901f2e354d5a5b1d` |
+| `web/assets/p2-workbench-_hLFNQIF.js` | 308,667 | `6d2718c7c0f7a1e83df345f65e90d6a01291a0de737e5b91f186385f978b84e6` |
 | `web/assets/react-runtime-YahHAMAi.js` | 189,620 | `c5f08825cdca736a015fe6303f97a64ec1e4511a38b5f2f6f589ecb35e815c65` |
-| `web/index.html` | 898 | `44adf795d7169a3363f33caf88a216649a4dbbac16357d9d53fe3491513744fd` |
+| `web/index.html` | 898 | `c6a1c9c09090c887e0bd257cc947a6359f00f97f38666394a4afa533a71aad19` |
 | `web/third-party-licenses.txt` | 5,794 | `6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53` |
 
 ## 归档契约
@@ -39,7 +39,7 @@
 | --- | --- |
 | `application/frontend/pnpm-lock.yaml` | `357bf1d00f49ffcddcfb13fadf232f79bd864341d210fd8ea324106ee679185f` |
 | `deployment/requirements.lock` | `15aa7739d2d387e9763975a87e6e20e7b224a242be0a0aeff257c081f8e23ab0` |
-| `application/rules/license-obligations.yaml` | `103461f4d3a1d09482b6deeb0cf76b8f689243a0935ce8b3d604c908edb782c3` |
+| `application/rules/license-obligations.yaml` | `e859ed1ad35b08f7c84eda5937ff5759cd1e9165d5447241067153e6d13c1b4a` |
 | `application/benchmarks/p6_benchmark_manifest.json` | `622389e049a110e3235b7080582f9a770cdbcaf0ca5d339899003336af2a489e` |
 
 ## OpenGuard-Bench v2 契约与语料
@@ -84,8 +84,12 @@ Owner 仅批准下表六项继续作为上述固定上游 bundle 的嵌套内容
 | `screenshots/public.png` | 上游文档截图 PNG | 62498 | `4c3aa1b068e8ada2975250cb752182032513f9d7bbbd3c6b1f852cc7cb8f196a` |
 | `screenshots/start.png` | 上游文档截图 PNG | 98522 | `f2408298ef05e3eb8d60589234576ceabf92ed6d0fab71b5badc90c804ef3ad0` |
 
+## v2.10.0 许可规则
+
+[义务规则文件](application/rules/license-obligations.yaml)的规则集为 `2026.12.1`，共 40 条规则，SHA-256 为 `e859ed1ad35b08f7c84eda5937ff5759cd1e9165d5447241067153e6d13c1b4a`。
+
 ## 固定可选模型与数据边界
 
-固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。本包的普通启动、扫描、评估与 TASK70 冷验调用模型 0 次。TASK69B 已在隔离环境使用该固定身份完成 22 个开发病例的真机消融，41 次真实生成均记录在包外 `output/releases/v2.9-task69b/`。TASK50 的结构化输出门禁使用确定性替身。
+固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。本包的普通启动、扫描、评估与 TASK75 冻结和冷验调用模型 0 次。TASK74B 包外真机复消融在固定本机身份下完成 44 次真实生成，22 个开发例的 A2 全部首次采纳。原件位于 `output/releases/v2.10-task74b/ablation_live/ablation.json`，未随包分发。TASK69B 已在隔离环境使用该固定身份完成 22 个开发病例的真机消融，41 次真实生成均记录在包外 `output/releases/v2.9-task69b/`。TASK50 的结构化输出门禁使用确定性替身。
 
 ZIP 仅包含清单绑定的跟踪文件与清单本身。Git 管理目录、依赖缓存、个人运行数据、账号数据库、私有日志、模型权重及旧界面媒体均排除。测试源码里的合成路径和密钥格式只用于验证拒收。Chrome 截图、评测原始交换、测试记录和临时数据均位于包外。

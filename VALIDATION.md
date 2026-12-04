@@ -1,3 +1,38 @@
+# OpenGuard v2.10.0 验证记录
+
+官方 OpenGuard CI Run [47304433137](https://github.com/mumingce-star/OpenGuard/actions/runs/47304433137) 绑定工程提交 `9f7a105e0e2de5629bae2a15b4ac0317697c3a1e` 的 push，1 次 attempt 的有效结果为 4/4 success。
+
+| 托管作业 | Job ID | 结论 |
+| --- | ---: | --- |
+| cross-platform-python-and-selftest (macos-latest) | 144943733990 | success |
+| cross-platform-python-and-selftest (ubuntu-latest) | 144943734281 | success |
+| docker-build-and-smoke | 144943734469 | success |
+| frontend-node-and-build | 144943734229 | success |
+
+## 本地冻结后冷验
+
+按下表对最终 ZIP 的解压原树及同字节兄弟副本核验。实际冷验输出、冻结提交、双构 ZIP 和摘要汇总由包外 `output/releases/v2.10.0-task75b/TASK75B_RECEIPT.md` 绑定。
+
+| 冷验 | 核验条件 |
+| --- | --- |
+| 1 | 996 个成员和权限、995/995 文件摘要、启动器检查和原嵌套归档安全台账。 |
+| 2 | 原生自检 37/37，原解压树 CLI 单根、多根及 SARIF 2.10.0。 |
+| 3 | 确定性替身 A2 22/22 适用，分别记录纠偏和回退。 |
+| 4 | Bench-v2 主病例 40/40、185/185 断言、校准 1/1、严重安全错误 0；官方显式选择器 Python 780/780。 |
+| 5 | FastAPI 生命周期、健康检查、8 件静态文件、多根 ZIP 与 v4 只读查询。 |
+
+TASK75 本地冻结与冷验的实时 Ollama 调用为 0。
+
+## 前序工程与模型证据
+
+- TASK73 实施 SPDX 与证据绑定变更。AUDIT73 独立确认 7 项缺陷。TASK73B 修复七项后独立通过，并保留已披露的历史测试债和审计偏差记录。
+- TASK74 的独立实测组为 Python 780/780、前端 package 206/206、workflow 180/180、扫描部署 29/29、CLI 12/12、原生自检 37/37，真实 ASGI 5/5。各门禁的重叠用例不累计。
+- TASK74 冻结 Bench-v2 为 40/40 主病例、185/185 断言、1/1 校准。确定性替身 A2 22/22 适用。
+- TASK74B 是独立的固定本机模型实验，44 次 HTTP 200，A2 22/22 首轮采纳，0 回退。A0/A2 四项安全错误均为 0。A2 p50 7,417.493 ms、p95 13,996.853 ms。A1 的 22 份输出不可评分。实验限 AI 暂标的开发分割，独立 holdout、人工双盲标定和生产验收仍待单独验证。包外原件见 `output/releases/v2.10-task74b/`。
+- v2.10.0 的 TASK73、TASK73B 与 TASK74 已重构前端并重建 `web/`（8 文件、1,311,802 B，tree `6311b972c6533af42a9a67c443771ba4c006a6dc`）。新版 `web/` 尚未重跑实机 Chrome E2E。最新实机 Chrome 12/12 属于历史基线 `43b09a76`。
+
+---
+
 # OpenGuard v2.9.0 验证记录
 
 ## TASK70 本地冻结与五项洁净冷验
@@ -445,3 +480,5 @@ Owner 仅批准固定 `samples/http-server.bundle` 内的下列六个台账项�
 - TASK69B 已完成固定本机 Ollama 0.33.3 与 qwen3:4b-instruct-2507-q4_K_M 对 22 个开发病例的隔离受控对比，原始结果见 `output/releases/v2.9-task69b/`。15 个留出病例的真机消融和 AI 暂定金标的人工双盲复核待完成。
 - 生产工作台交互式 P2 AI 点击链及其 `action-plan/3` 对比、跨硬件与跨模型尺寸复测、WSL2 首次安装尚待实测。历史 TEST_ONLY 模型记录为 `output/competition/qwen3-workbench-recovery-01/evidence/FINAL_RUNTIME_RECEIPT.json`，SHA-256 为 `a888ac1284d3ecb244a0abb714541b53a95953471d0fe6570b954229262e2893`。
 - 历史 `P2_V11_8_HARNESS=NOT_RUN (HISTORICAL BLOCKED)` 仍单独列示。最新实机 Chrome 提交边界见上文 TASK65 与 TASK70 章节。
+- TASK74B 真机实测覆盖五生态 22 个 AI 暂标开发病例，44 次真实生成，A2 22/22 首轮采纳。独立 holdout 真机跑批、人工双盲标定与生产验收仍待验证。包外原件见 `output/releases/v2.10-task74b/`。
+- v2.10.0 的 TASK73、TASK73B 与 TASK74 已重构前端并重建 `web/`（8 文件、1,311,802 B，tree `6311b972c6533af42a9a67c443771ba4c006a6dc`）。新版 `web/` 尚未重跑实机 Chrome E2E。最新实机 Chrome 12/12 属于历史基线 `43b09a76`。

@@ -1,12 +1,12 @@
 {
-  "version": "2.9.0",
+  "version": "2.10.0",
   "release_channel": "local-verified-milestone",
   "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
   "release_tag": null,
   "release_url": null,
   "runtime_scope": "TEST_ONLY",
-  "source_branch": "feat/v2.9-bench-v2-ollama",
-  "source_parent_commit": "3673e5b0e1cae5498ced441724c40f2538ce8fa2",
+  "source_branch": "feat/v2.10-engine-spdx-rules",
+  "source_parent_commit": "9f7a105e0e2de5629bae2a15b4ac0317697c3a1e",
   "source_commit_chain": [
     {
       "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
@@ -183,14 +183,34 @@
     {
       "commit": "3673e5b0e1cae5498ced441724c40f2538ce8fa2",
       "scope": "TASK69A OpenGuard-Bench v2 five-ecosystem offline benchmark and isolated v4 action-plan ablation harness"
+    },
+    {
+      "commit": "310174420cabbe954c1d98efea480dd7440d1f76",
+      "scope": "v2.9.0 milestone metadata and hash manifest"
+    },
+    {
+      "commit": "7de5d8d539db84cbc7baf06940dc5634fe588078",
+      "scope": "TASK73 SPDX recursive-descent parser, compatibility expansion, Cargo compound root and evidenced Go subject unification"
+    },
+    {
+      "commit": "64e6451da207aba8a6c0c90a2f1853d42a8a8124",
+      "scope": "TASK73 workbench label completion for conjunctive incompatible license pairs"
+    },
+    {
+      "commit": "33375bc68bf164f4a99e415dc316819b09d886ba",
+      "scope": "TASK73B remediation of all seven audited scan, report and workbench defects"
+    },
+    {
+      "commit": "9f7a105e0e2de5629bae2a15b4ac0317697c3a1e",
+      "scope": "TASK74 bounded Monorepo multi-root discovery, --single-root and five-ecosystem v4 action-plan extension"
     }
   ],
   "code_tree_sha1": {
-    "application": "eab371d081626ff1c4c987f7dd3e973938b8f24a",
-    "application/backend": "c69a701aac58928d8603be0d901ca553221eedd1",
-    "application/frontend": "a52d1c2bb486b8a39162cd34dfe65da33535182e",
-    "web": "8d50d650a2f0b46b6334b303f60e1c7a43a352ae",
-    "deployment": "168af02e9f90acda8f004f61df8c6e0f99e0cd8d",
+    "application": "68b359728950a95f627200c4326f686dd98aaa15",
+    "application/backend": "16f9fe9ffadb65a8b879defdc702706922dbb2e3",
+    "application/frontend": "64273f44cfbb261c560c52e3875d722ea81f2290",
+    "web": "6311b972c6533af42a9a67c443771ba4c006a6dc",
+    "deployment": "b9175e9f2aa543638c7a78f6de3f73e3ca54f29d",
     "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
   },
   "model": {
@@ -210,7 +230,20 @@
       "live_ollama_calls": 41,
       "cases": 22,
       "split": "dev"
-    }
+    },
+    "model_calls_during_task75": 0,
+    "task74b_live_ablation": {
+      "receipt": "output/releases/v2.10-task74b/TASK74B_LIVE_ABLATION_RECEIPT.md",
+      "raw_result": "output/releases/v2.10-task74b/ablation_live/ablation.json",
+      "raw_result_sha256": "78d6ec4446d5b922fea60777941730ec627f8cf690d2c1df8eb90a861db6a5ff",
+      "split": "dev",
+      "live_ollama_calls": 44,
+      "http_200": 44,
+      "a2_eligible": 22,
+      "a2_first_pass_validated": 22,
+      "receipt_sha256": "750181bff27de95c5d83e2d5ed29412eb4f8f02250758543b3deefe721857e14"
+    },
+    "model_calls_during_task75b": 0
   },
   "lockfile_sha256": {
     "deployment/requirements.lock": "15aa7739d2d387e9763975a87e6e20e7b224a242be0a0aeff257c081f8e23ab0",
@@ -218,21 +251,49 @@
   },
   "source_manifest": "FILE_HASHES.json",
   "validation_reference": "VALIDATION.md",
-  "zip_and_freeze_commit_binding": "The external TASK70 receipt at output/releases/v2.9.0/TASK70_RECEIPT.md binds the local freeze commit, tracked file manifest and deterministic ZIP bytes.",
+  "zip_and_freeze_commit_binding": "The external TASK75B receipt at output/releases/v2.10.0-task75b/TASK75B_RECEIPT.md binds the local freeze commit, tracked file manifest and deterministic ZIP bytes.",
   "official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
-    "run_id": 46824267470,
-    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/46824267470",
-    "head_sha": "3673e5b0e1cae5498ced441724c40f2538ce8fa2",
+    "run_id": 47304433137,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47304433137",
+    "head_sha": "9f7a105e0e2de5629bae2a15b4ac0317697c3a1e",
     "conclusion": "SUCCESS",
     "jobs_passed": 4,
     "jobs_total": 4,
     "jobs": {
-      "cross-platform-python-and-selftest (macos-latest)": 143265332562,
-      "docker-build-and-smoke": 143265333286,
-      "cross-platform-python-and-selftest (ubuntu-latest)": 143265333322,
-      "frontend-node-and-build": 143265333375
+      "cross-platform-python-and-selftest (macos-latest)": 144943733990,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 144943734281,
+      "docker-build-and-smoke": 144943734469,
+      "frontend-node-and-build": 144943734229
     }
+  },
+  "validation_reference_metrics": {
+    "python_ci": {
+      "passed": 780,
+      "total": 780
+    },
+    "bench_v2": {
+      "main_cases": "40/40",
+      "assertions": "185/185",
+      "calibration": "1/1",
+      "critical_safety_errors": 0
+    },
+    "ablation_stub": {
+      "a2_eligible": "22/22",
+      "live_calls": 0
+    },
+    "historical_task74b_ablation_live": {
+      "a2_first_pass_validated": "22/22",
+      "live_ollama_calls": 44
+    },
+    "frontend": {
+      "workflow": "180/180",
+      "package": "206/206",
+      "scanners": "29/29"
+    },
+    "native_self_test": "37/37",
+    "headless_cli": "12/12",
+    "counting": "Gate denominators are separate and overlap."
   }
 }
