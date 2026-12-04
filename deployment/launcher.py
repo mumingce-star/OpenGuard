@@ -608,6 +608,9 @@ def _read_scan_document(raw_path, limit, loader, error_code):
 
 
 def _run_headless_scan(args, raw_scan_args):
+    if args.strict_baseline_context and args.baseline is None:
+        print("ERROR: invalid_scan_arguments", file=sys.stderr)
+        return 2
     try:
         uses = ("commercial", "distributed", "modified", "network_service")
         selected = _scan_selection(args.usage, set(uses))
@@ -634,6 +637,8 @@ def _run_headless_scan(args, raw_scan_args):
     try:
         use_package_backend()
         from app.headless_scan import HeadlessScanError, scan_target
+        from app.baseline_diff import compare_baselines, incremental_gate
+        from app.baseline_input import MAX_BASELINE_FILE_BYTES, load_baseline_report
         from app.headless_scan_report import build_report, render_report
         from app.licenses.compatibility import normalize_target_license
         from app.policy.models import MAX_POLICY_FILE_BYTES, MAX_WAIVER_FILE_BYTES, load_policy_document, load_waiver_bundle
@@ -647,6 +652,7 @@ def _run_headless_scan(args, raw_scan_args):
             raise HeadlessScanError("invalid_target_license") from error
         policy_document = _read_scan_document(args.policy, MAX_POLICY_FILE_BYTES, load_policy_document, "invalid_policy")
         waiver_bundle = _read_scan_document(args.waivers, MAX_WAIVER_FILE_BYTES, load_waiver_bundle, "invalid_waivers")
+        baseline = _read_scan_document(args.baseline, MAX_BASELINE_FILE_BYTES, load_baseline_report, "invalid_baseline")
         case = scan_target(Path(args.target), usage=usage, package_root=ROOT, single_root=args.single_root)
         document = build_report(
             case.run, input_kind=case.kind, input_name=case.name, input_sha256=case.sha256,
@@ -654,7 +660,16 @@ def _run_headless_scan(args, raw_scan_args):
             fail_on=fail_on, skipped_entries=case.skipped_entries, target_license=normalized_target,
             organization_policy=policy_document, waivers=waiver_bundle, single_root=args.single_root,
         )
-        text = render_report(document, args.format)
+        if baseline is not None:
+            delta = compare_baselines(baseline, document)
+            warnings = delta.pop("context_warnings")
+            if args.strict_baseline_context and warnings:
+                raise HeadlessScanError("baseline_context_mismatch")
+            policy = incremental_gate(baseline, document, delta)
+            delta["gate"] = {"evaluation_scope": "incremental", "full_triggered": document["policy"]["triggered"],
+                             "triggered": policy["triggered"]}
+            document.update(baseline_diff=delta, context_warnings=warnings, policy=policy)
+        text = render_report(document, args.format, baseline_report=baseline)
         if args.output is None:
             sys.stdout.write(text)
         else:
@@ -696,6 +711,8 @@ def main(argv=None):
     scan.add_argument('--output')
     scan.add_argument('--usage', default='')
     scan.add_argument('--fail-on', default='')
+    scan.add_argument('--baseline', metavar='JSON', help='Compare against a previous local scan JSON report.')
+    scan.add_argument('--strict-baseline-context', action='store_true', help='Reject comparisons with different scan contexts.')
     scan.add_argument('--single-root', action='store_true', help='Scan only manifests at the input root.')
     scan.add_argument('--target-license', default=None)
     scan.add_argument('--policy', metavar='JSON', help='本地组织策略文件')

@@ -68,7 +68,8 @@ jobs:
             tests/unit/test_task69_*.py \
             tests/unit/test_task73_*.py \
             tests/unit/test_task73b_*.py \
-            tests/unit/test_task74_monorepo_and_v4.py
+            tests/unit/test_task74_monorepo_and_v4.py \
+            tests/unit/test_task78_baseline_diff.py
       - name: Smoke-test the offline headless scan
         run: |
           scan=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json)
@@ -85,6 +86,7 @@ jobs:
     timeout-minutes: 20
     env:
       TASK37_CAPTURE_TAG: github-ci
+      OPENGUARD_TASK78_CAPTURE: ${{ runner.temp }}/task78-compliance-diff.json
     steps:
       - uses: actions/checkout@v5
         with:
@@ -102,6 +104,12 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: -r deployment/requirements.lock
           python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task37_real_material_chain.py
+      - name: Generate TASK78 compliance comparison evidence
+        env:
+          PYTHONPATH: application/backend:application
+          GIT_ALLOW_PROTOCOL: file
+        run: |
+          python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task78_baseline_diff.py::test_compliance_diff_gateway_and_capture
       - name: Set up pnpm and install the frozen frontend dependencies
         working-directory: application/frontend
         run: |
@@ -121,7 +129,8 @@ jobs:
             tests/task65-*.test.mjs \
             tests/task73-spdx-rules.test.mjs \
             tests/task73b-audit-fixes.test.mjs \
-            tests/task74-monorepo-v4.test.mjs
+            tests/task74-monorepo-v4.test.mjs \
+            tests/task78-compliance-diff.test.mjs
       - name: Scanner and deployment configuration tests
         working-directory: application
         run: |

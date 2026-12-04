@@ -35,7 +35,6 @@ _NUMBER = r"(?:0|[1-9][0-9]*)"
 _PRERELEASE = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][A-Za-z0-9-]*)"
 _VERSION = re.compile(rf"{_NUMBER}\.{_NUMBER}\.{_NUMBER}(?:-{_PRERELEASE}(?:\.{_PRERELEASE})*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
 _DIGEST = re.compile(r"[0-9a-f]{64}")
-_TOKENS = re.compile(r"\b(?:gh[pousr]_[a-zA-Z0-9_]{20,}|github_pat_[a-zA-Z0-9_]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16})\b")
 _SEPARATED_SLASH = re.compile(r"(?<=\S) +/ +(?=\S)")
 
 
@@ -62,7 +61,7 @@ def _text(value, fallback=None):
     candidate = line
     for _ in range(5):
         probe = _SEPARATED_SLASH.sub(" ", candidate)
-        if _safe_text(probe) is None or _TOKENS.search(probe) or re.search(r"(?:^|[ /])\.\.(?:[/ ]|$)", probe):
+        if _safe_text(probe) is None or re.search(r"(?:^|[ /])\.\.(?:[/ ]|$)", probe):
             return fallback
         decoded = unquote(candidate)
         if decoded == candidate:
@@ -72,7 +71,7 @@ def _text(value, fallback=None):
 
 
 def _uri(path):
-    if not isinstance(path, str) or _safe_path(path) is None or _text(path) is None:
+    if not isinstance(path, str) or path == "[redacted]" or _safe_path(path) is None or _text(path) is None:
         return None
     # Treat artifact names as paths, never as URI schemes, authorities or query strings.
     if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", path) or any(
@@ -100,7 +99,7 @@ def _artifact_location(uri):
     return {"uri": uri, "uriBaseId": "%SRCROOT%"}
 
 
-def render_sarif(document: dict) -> str:
+def _collect_findings(document: dict):
     evidence_paths = defaultdict(set)
     file_hashes = defaultdict(set)
     components = {row["id"]: row for row in document["components"]}
@@ -234,6 +233,30 @@ def render_sarif(document: dict) -> str:
     if document["scan"]["status"] == "partial" and not document["diagnostics"]:
         add("OG-SCAN-DIAGNOSTIC", "扫描未完整覆盖输入", properties={"code": "partial_scan"}, level="warning")
 
+    return results, file_hashes
+
+
+def render_sarif(document: dict, *, baseline_report: dict | None = None) -> str:
+    results, file_hashes = _collect_findings(document)
+    compat, evaluation = document["license_compatibility"], document["policy_evaluation"]
+    baseline_properties = {}
+    if "baseline_diff" in document and baseline_report is not None:
+        before, baseline_files = _collect_findings(baseline_report)
+        counts = dict.fromkeys(("new", "unchanged", "absent"), 0)
+        for key, finding in results.items():
+            state = "unchanged" if key in before else "new"
+            finding["baselineState"] = state
+            counts[state] += 1
+        for key in before.keys() - results.keys():
+            finding = before[key]
+            results[key] = {**finding, "baselineState": "absent", "level": "note"}
+            counts["absent"] += 1
+            for location in finding.get("locations", ()):
+                uri = location["physicalLocation"]["artifactLocation"]["uri"]
+                file_hashes.setdefault(uri, baseline_files[uri])
+        baseline_properties = {
+            "baseline_compared": True, "baseline_counts": counts, "context_warnings": document["context_warnings"],
+        }
     rules = []
     for rule in sorted({rule for rule, _ in results}):
         name, description, level, category = _RULES[rule]
@@ -258,6 +281,7 @@ def render_sarif(document: dict) -> str:
         "triggered": document["policy"]["triggered"],
         "root_packages": [{key: c[key] for key in ("name", "version", "ecosystem", "manifest_path", "root_dir") if key in c} for c in document["root_packages"]],
         "component_count": document["scan"]["component_count"],
+        **baseline_properties,
     }
     driver = {"name": "OpenGuard", "informationUri": _TOOL_URI,
               "semanticVersion": _package_version(Path(__file__).resolve().parents[3]), "rules": rules}
