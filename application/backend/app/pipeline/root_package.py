@@ -37,7 +37,8 @@ def _supported_root_license(text) -> bool:
 
 
 def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0MappingResult | None,
-                         observed_at: datetime, *, total_read_budget: int):
+                         observed_at: datetime, *, total_read_budget: int, path: str = "package.json",
+                         discovery_scope=None):
     """Return enriched mapping plus zero/one license binding; fail closed on input.
 
     All bytes come from the existing lifecycle-bound descriptor capability. The
@@ -46,16 +47,17 @@ def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0Mapp
     """
     if mapping is None:
         return mapping, ()
-    inventory = {e.relative_path: e for e in session.inventory.entries}
-    entry = inventory.get('package.json')
+    inventory = {e.relative_path: e for e in session.inventory.entries
+                 if discovery_scope is None or discovery_scope.contains(e.relative_path)}
+    entry = inventory.get(path)
     if entry is None or not 0 < entry.size_bytes <= _MAX_FILE:
         return mapping, ()
     reserve = sum(e.size_bytes for e in inventory.values()) + sum(
         e.size_bytes for p, e in inventory.items() if p.rsplit('/', 1)[-1] == 'package-lock.json')
-    if reserve + entry.size_bytes > total_read_budget:
+    if reserve + entry.size_bytes > total_read_budget or entry.size_bytes > session.remaining_read_bytes:
         return mapping, ()
     try:
-        raw = session.read_bytes('package.json', max_bytes=_MAX_FILE)
+        raw = session.read_bytes(path, max_bytes=_MAX_FILE)
         if (type(raw) is not bytes or len(raw) != entry.size_bytes
                 or hashlib.sha256(raw).hexdigest() != entry.sha256):
             return mapping, ()
@@ -72,13 +74,13 @@ def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0Mapp
 
     def identity(prefix, fields):
         return prefix + str(uuid.uuid5(_NAMESPACE, json.dumps(
-            [session.inventory.root_digest, 'package.json', entry.sha256, *fields],
+            [session.inventory.root_digest, path, entry.sha256, *fields],
             ensure_ascii=False, sort_keys=True, separators=(',', ':'))))
 
     evidence = []
     def field(name, value):
         item = Evidence(id=identity('evd_', [name, value]), kind='manifest_field',
-            locator='package.json:/' + name, excerpt=_field_excerpt(value),
+            locator=path + ':/' + name, excerpt=_field_excerpt(value),
             content_hash=HashValue(algorithm='sha256', value=entry.sha256),
             detected_by='manifest_parser', producer=_PRODUCER, observed_at=observed_at,
             verification_status='pending')
@@ -105,11 +107,10 @@ def collect_root_package(session: ReadOnlyScanSession, mapping: JavascriptP0Mapp
 
 
 def collect_python_root_package(session: ReadOnlyScanSession, python_mapping: PythonP0MappingResult | None,
-                                observed_at: datetime, *, total_read_budget: int):
+                                observed_at: datetime, *, total_read_budget: int, path: str = "pyproject.toml"):
     """Map one sealed static PyPI root within the caller's reserved read budget."""
     if python_mapping is None:
         return python_mapping, ()
-    path = 'pyproject.toml'
     entry = next((item for item in session.inventory.entries if item.relative_path == path), None)
     if entry is None or not 0 < entry.size_bytes <= min(_MAX_FILE, total_read_budget, session.remaining_read_bytes):
         return python_mapping, ()
@@ -191,10 +192,11 @@ def collect_python_root_package(session: ReadOnlyScanSession, python_mapping: Py
 _OBSERVED_ROOTS = {"Cargo.toml": "cargo", "pom.xml": "maven"}
 
 
-def add_observed_root(mapping: ObservationMapping, *, root_digest: str, observed_at: datetime):
+def add_observed_root(mapping: ObservationMapping, *, root_digest: str, observed_at: datetime, allow_nested_root=False):
     """Attach a root from the same sealed manifest read as its dependencies."""
     metadata = mapping.root
-    ecosystem = _OBSERVED_ROOTS.get(mapping.source_path)
+    path = mapping.source_path.rpartition("/")[2] if allow_nested_root else mapping.source_path
+    ecosystem = _OBSERVED_ROOTS.get(path)
     if metadata is None or ecosystem is None:
         return mapping, ()
 

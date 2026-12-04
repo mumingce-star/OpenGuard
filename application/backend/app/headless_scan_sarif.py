@@ -256,7 +256,7 @@ def render_sarif(document: dict) -> str:
         "overall_decision": evaluation["overall_decision"],
         "fail_on": document["policy"]["fail_on"],
         "triggered": document["policy"]["triggered"],
-        "root_packages": [{key: c[key] for key in ("name", "version", "ecosystem")} for c in document["root_packages"]],
+        "root_packages": [{key: c[key] for key in ("name", "version", "ecosystem", "manifest_path", "root_dir") if key in c} for c in document["root_packages"]],
         "component_count": document["scan"]["component_count"],
     }
     driver = {"name": "OpenGuard", "informationUri": _TOOL_URI,

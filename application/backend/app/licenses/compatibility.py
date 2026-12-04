@@ -20,6 +20,9 @@ from app.licenses.spdx import (
 )
 from app.p2.material_claims import COPYLEFT, LICENSE_MATCHES, WEAK_COPYLEFT, _COPYLEFT_DECLARATION_FAMILIES
 from app.p2b.material_claims import parse_claim_material
+from app.scanners.monorepo_discovery import (
+    DISCOVERY_GAPS, ROOT_LICENSE_NAMES, root_license_directories, safe_root_license_path,
+)
 
 SCHEMA_VERSION = "openguard-license-compatibility/1"
 RULE_VERSION = "license-compatibility-matrix/1"
@@ -27,7 +30,6 @@ PROPRIETARY = "PROPRIETARY"
 SUPPORTED_SPDX: tuple[str, ...] = tuple(sorted(set(_ALIASES.values())))
 SUPPORTED_TARGETS: tuple[str, ...] = (PROPRIETARY, *SUPPORTED_SPDX)
 ROOT_LICENSE_LIMIT = 65536
-ROOT_LICENSE_NAMES = frozenset({"license", "license.txt", "license.md", "copying", "copying.txt"})
 _FAMILIES = _COPYLEFT_DECLARATION_FAMILIES
 _SEVERITIES = {
     **{_FAMILIES[identifier]: "strong" for identifier in COPYLEFT},
@@ -132,15 +134,24 @@ def build_root_license_checks(
     license_files: Mapping[str, bytes],
     roots: Iterable[Component],
     licenses: Mapping[str, object],
+    *, manifest_paths: Mapping[str, str] | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """Evaluate root LICENSE/COPYING full-text vs declared root SPDX conflicts."""
     checks: list[dict] = []
     findings: list[dict] = []
     root_list = list(roots)
+    directories = root_license_directories(manifest_paths)
+    by_directory = {}
+    if manifest_paths is not None:
+        for root in root_list:
+            path = manifest_paths.get(root.id)
+            if path is not None:
+                by_directory.setdefault(path.rpartition("/")[0], []).append(root)
     for name, raw in sorted(license_files.items()):
-        if name.casefold() not in ROOT_LICENSE_NAMES or not 0 < len(raw) <= ROOT_LICENSE_LIMIT:
+        if not safe_root_license_path(name, directories) or not 0 < len(raw) <= ROOT_LICENSE_LIMIT:
             continue
-        profile = "LICENSE" if name.casefold().startswith("copying") else name
+        directory, _, basename = name.rpartition("/")
+        profile = "LICENSE" if basename.casefold().startswith("copying") else basename
         matched = parse_claim_material(raw, profile)["text_license"]
         digest = sha256(raw).hexdigest()
         family = matched if matched in _SEVERITIES else None
@@ -151,7 +162,8 @@ def build_root_license_checks(
                 "license_id": matched,
                 "severity": _SEVERITIES[family],
             })
-        for root in root_list or [None]:
+        candidates = root_list if manifest_paths is None else by_directory.get(directory, ())
+        for root in candidates or ([None] if not directory else ()):
             license_ = licenses.get(root.license_expression_id) if (root is not None and root.license_expression_id) else None
             expr = getattr(license_, "expression", None) if license_ is not None else None
             declared = None if (expr is None or expr in {"NONE", "NOASSERTION"}) else _safe_text(expr)
@@ -239,7 +251,7 @@ def resolve_target_license(
         (item for item in run.components if item.component_type is ComponentType.APPLICATION),
         key=lambda item: (item.ecosystem, item.name, item.id),
     )
-    if len(roots) == 1:
+    if len(roots) == 1 and not any(error.code in DISCOVERY_GAPS for error in run.errors):
         root = roots[0]
         raw_expr = _component_license_text(root, licenses)
         if raw_expr:
@@ -267,7 +279,7 @@ def resolve_target_license(
             "gaps": ["target_license_undeclared"],
         }
 
-    if len(roots) > 1:
+    if len(roots) > 1 or any(error.code in DISCOVERY_GAPS for error in run.errors):
         return {
             "license": None,
             "source": "ambiguous_roots",

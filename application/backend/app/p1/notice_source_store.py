@@ -14,6 +14,8 @@ same-process Python or an actor with direct database write access.
 """
 from __future__ import annotations
 
+from app.scanners.monorepo_discovery import safe_root_license_path
+
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -512,7 +514,6 @@ class StagedNoticeSourceReader:
         return self.source_store._read_staged(scan_id)
 
 
-_ROOT_LICENSE_BASENAMES = frozenset({'license', 'license.txt', 'license.md', 'copying', 'copying.txt'})
 _ROOT_LICENSE_LIMIT = 65536
 
 
@@ -529,6 +530,7 @@ class StagedRootLicenseReader:
         expected_input_digest: str,
         expected_inventory_digest: str | None,
         require_stage: bool = False,
+        directories: frozenset[str] = frozenset({""}),
     ) -> dict[str, bytes]:
         if not _text(scan_id):
             raise NoticeSourceStoreError('invalid_argument')
@@ -571,8 +573,7 @@ class StagedRootLicenseReader:
             content = observation.get('content')
             if (
                 type(locator) is not str
-                or '/' in locator
-                or locator.casefold() not in _ROOT_LICENSE_BASENAMES
+                or not safe_root_license_path(locator, directories)
             ):
                 continue
             text = content.get('text') if isinstance(content, dict) and content.get('state') == 'full' else None

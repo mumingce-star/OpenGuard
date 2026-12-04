@@ -9,6 +9,7 @@ from typing import Callable
 
 from app.domain.models import ReportFormat, ScanError, ScanRun, ScanStage, ScanStatus
 from app.persistence import SQLiteScanRunRegistry, ScanRegistryError, StoredScanRun
+from app.scanners.monorepo_discovery import DISCOVERY_GAPS
 from app.work_progress import activate as activate_work_progress, deactivate as deactivate_work_progress, observe as observe_work_progress, finish as finish_work_progress
 
 
@@ -311,5 +312,6 @@ class ScanPipelineWorker:
                 return current
 
         finished_at = self._now(minimum=started_at)
-        completed = self._with_control(current.run, status=ScanStatus.COMPLETED, stage=ScanStage.COMPLETED, progress=100, started_at=started_at, finished_at=finished_at)
+        status = ScanStatus.PARTIAL if any(error.code in DISCOVERY_GAPS for error in current.run.errors) else ScanStatus.COMPLETED
+        completed = self._with_control(current.run, status=status, stage=ScanStage.COMPLETED, progress=100, started_at=started_at, finished_at=finished_at)
         return self._commit_terminal(current, completed)

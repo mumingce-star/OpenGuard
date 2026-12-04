@@ -158,7 +158,7 @@ def _is_candidate(path: str) -> ManifestKind | None:
     return None
 
 
-def _inventory_candidates(session: ReadOnlyScanSession) -> list[tuple[str, int, str, ManifestKind]]:
+def _inventory_candidates(session: ReadOnlyScanSession, discovery_scope=None) -> list[tuple[str, int, str, ManifestKind]]:
     candidates: list[tuple[str, int, str, ManifestKind]] = []
     seen_paths: set[str] = set()
     for entry in session.inventory.entries:
@@ -169,6 +169,8 @@ def _inventory_candidates(session: ReadOnlyScanSession) -> list[tuple[str, int, 
         if entry.relative_path in seen_paths:
             raise _failure("python_manifest_parser_failed")
         seen_paths.add(entry.relative_path)
+        if discovery_scope is not None and not discovery_scope.contains(entry.relative_path):
+            continue
         kind = _is_candidate(entry.relative_path)
         if kind is not None:
             candidates.append((entry.relative_path, entry.size_bytes, entry.sha256, kind))
@@ -450,12 +452,12 @@ def _merge(dependencies: Iterable[PythonDependencyDeclaration], diagnostics: lis
     return tuple(sorted(merged.values(), key=_identity_sort_key))
 
 
-def parse_python_manifests(session: ReadOnlyScanSession) -> PythonManifestParseResult:
+def parse_python_manifests(session: ReadOnlyScanSession, *, discovery_scope=None) -> PythonManifestParseResult:
     """Parse only sealed manifest bytes and return immutable, deterministic DTOs."""
     try:
         if _packaging_version != "26.3" or Requirement is None or canonicalize_name is None:
             raise _failure("python_manifest_parser_unavailable")
-        candidates = _inventory_candidates(session)
+        candidates = _inventory_candidates(session, discovery_scope)
         manifests: list[ParsedManifest] = []
         dependencies: list[PythonDependencyDeclaration] = []
         diagnostics: list[ParserDiagnostic] = []

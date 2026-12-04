@@ -136,6 +136,7 @@ def collect_dependency_observations(
     *,
     remaining_budget: int,
     reserve_for_existing_root: int = 0,
+    discovery_scope=None,
 ) -> tuple[ObservationMapping, ...]:
     """Read recognized documents after the existing dependency lanes."""
     available = min(remaining_budget, session.remaining_read_bytes)
@@ -146,6 +147,8 @@ def collect_dependency_observations(
     entries = sorted(inventory.entries, key=lambda item: (
         item.relative_path.rsplit("/", 1)[-1] in _MULTI_FORMATS, item.relative_path))
     for entry in entries:
+        if discovery_scope is not None and not discovery_scope.contains(entry.relative_path):
+            continue
         name = entry.relative_path.rsplit("/", 1)[-1]
         format = _FORMATS_BY_NAME.get(name)
         if format is None:
@@ -175,7 +178,10 @@ def collect_dependency_observations(
             path = entry.relative_path
             document = _SealedDocument(Inventory((entry,), inventory.root_digest), raw_by_path[path])
             try:
-                mapping = map_sealed_dependency_document(document, path, format=format, observed_at=observed_at)
+                mapping = map_sealed_dependency_document(
+                    document, path, format=format, observed_at=observed_at,
+                    allow_nested_root=discovery_scope is not None,
+                )
             except ValueError as error:
                 if format not in _MULTI_FORMATS.values():
                     continue
@@ -192,14 +198,14 @@ def collect_dependency_observations(
 
 
 def map_sealed_dependency_document(session, path: str, *, format: str,
-                                   observed_at: datetime) -> ObservationMapping:
+                                   observed_at: datetime, allow_nested_root: bool = False) -> ObservationMapping:
     root = session.inventory.root_digest
     if type(root) is not str or not re.fullmatch(r"[0-9a-f]{64}", root):
         raise ValueError("invalid_root_digest")
     if (type(observed_at) is not datetime or observed_at.tzinfo is None
             or observed_at.utcoffset() != timezone.utc.utcoffset(observed_at)):
         raise ValueError("observation_time_not_utc")
-    result = read_dependency_observations(session, path, format=format)
+    result = read_dependency_observations(session, path, format=format, allow_nested_root=allow_nested_root)
     def identifier(prefix, key):
         material = json.dumps([root, path, result.source_sha256, result.format, key], separators=(",", ":"))
         return f"{prefix}_{uuid.uuid5(_NAMESPACE, material)}"

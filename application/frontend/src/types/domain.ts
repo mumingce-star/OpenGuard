@@ -62,6 +62,7 @@ export interface Resource {
   evidenceIds: string[];
   provider?: string | null;
   ecosystem?: string | null;
+  manifestPath?: string;
   authorizationStatus?: FactVerification;
   licenseVerification?: FactVerification;
   detectedBy?: string[];

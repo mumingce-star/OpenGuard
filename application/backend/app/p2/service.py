@@ -15,6 +15,7 @@ from app.domain.models import Component, ComponentType
 from app.p2b.candidates import EXACT_VERSION, USAGE_FIELDS, evaluate_bound_candidate
 from app.p2b.materials import is_exact_material_version, parse_local_material
 from app.persistence.scan_registry import ScanRegistryError
+from app.scanners.monorepo_discovery import DISCOVERY_GAPS, uses_scoped_projection
 from .contract import (ALGORITHM, VERSION, OPTIONS, Answer, Binding, Material, P2Error,
                        Receipt, Result, Summary, canonical, digest, strict_json)
 from .material_claims_contract import MATERIAL_TEXT_LICENSES
@@ -29,26 +30,26 @@ _COVERAGE_ERROR_CODES = frozenset({
     'ai_asset_scan_incomplete', 'external_scan_incomplete', 'scan_incomplete',
     'scanner_timeout', 'scanner_failed', 'zip_ingestion_failed',
     'input_digest_mismatch', 'pipeline_stage_failed', 'report_publish_failed',
-})
+}) | DISCOVERY_GAPS
 
 
 def _id(prefix, value):
     return prefix + digest(value)
 
 
-def _is_python_root(resource, evidence):
+def _is_python_root(resource, evidence, run):
     if (not isinstance(resource, Component) or resource.component_type is not ComponentType.APPLICATION
             or resource.ecosystem != "pypi"):
         return False
     from .material_claims import root_package_evidence_ids
-    return bool(root_package_evidence_ids(resource, evidence))
+    return bool(root_package_evidence_ids(resource, evidence, allow_nested=uses_scoped_projection(run)))
 
 
-def _manifest_bound_version(resource, evidence):
+def _manifest_bound_version(resource, evidence, run):
     if not isinstance(resource, Component) or resource.ecosystem not in {'cargo', 'maven'}:
         return None
     from .material_claims import root_package_evidence_ids
-    return resource.version if root_package_evidence_ids(resource, evidence) else None
+    return resource.version if root_package_evidence_ids(resource, evidence, allow_nested=uses_scoped_projection(run)) else None
 
 
 class P2Service:
@@ -156,9 +157,9 @@ class P2Service:
             gaps.append("evidence_source_hash_missing")
         suggestions = []
         legacy_exact = bool(resource.version and EXACT_VERSION.fullmatch(resource.version))
-        bound = _manifest_bound_version(resource, evidence)
+        bound = _manifest_bound_version(resource, evidence, run)
         if not legacy_exact and bound is None and not (
-            _is_python_root(resource, evidence) and is_exact_material_version(resource.version, allow_pep440=True)
+            _is_python_root(resource, evidence, run) and is_exact_material_version(resource.version, allow_pep440=True)
         ):
             gaps.append("exact_version_missing")
         if scope not in {"runtime_dependency", "project_code"} or kind == "ai_asset":
@@ -513,8 +514,8 @@ class P2Service:
                     parse_local_material(raw, {"scan_id": sid, "object_id": resource.id, "version": resource.version,
                                                "filename": body.filename, "sha256": body.source_sha256, "source": body.source_description},
                                          known_objects={(sid, resource.id): resource.version}, known_materials=history,
-                                         allow_pep440=_is_python_root(resource, evidence),
-                                         manifest_bound_version=_manifest_bound_version(resource, evidence))
+                                         allow_pep440=_is_python_root(resource, evidence, run),
+                                         manifest_bound_version=_manifest_bound_version(resource, evidence, run))
                 except ValueError as exc:
                     code = str(exc)
                     raise P2Error('p2_' + code, 413 if code == 'material_size_limit' else 409 if code in {'duplicate_material', 'material_identity_conflict'} else 422) from exc

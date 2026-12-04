@@ -1,6 +1,8 @@
 """Report V2 1.2's immutable, account-scoped governance observation."""
 from __future__ import annotations
 
+from app.scanners.monorepo_discovery import root_license_directories, safe_root_license_path, scoped_root_paths
+
 from collections import Counter
 from typing import Annotated, Literal
 
@@ -8,7 +10,7 @@ from pydantic import Field, model_validator
 
 from app.domain.models import ComponentType, ScanStatus, SourceType
 from app.licenses.compatibility import (
-    ROOT_LICENSE_LIMIT, ROOT_LICENSE_NAMES, _MAX_MATRIX_LICENSES, _component_license_text,
+    ROOT_LICENSE_LIMIT, _MAX_MATRIX_LICENSES, _component_license_text,
     _component_ref, _usage_flags, build_root_license_checks, canonicalize_compatibility_expression, normalize_target_license,
 )
 from app.licenses.compatibility_models import CompatibilityUsageSummary, LicenseCompatibilityResponse
@@ -195,16 +197,19 @@ def capture_governance(run, scan_ref, assessment_ref, *, policy_store, root_lice
         raise GovernanceSourceError() from exc
     except Exception as exc:
         raise GovernanceSourceError() from exc
-    if (not isinstance(files, dict) or any(type(path) is not str or path.casefold() not in ROOT_LICENSE_NAMES
+    manifest_paths = scoped_root_paths(run)
+    directories = root_license_directories(manifest_paths)
+    if (not isinstance(files, dict) or any(type(path) is not str or not safe_root_license_path(path, directories)
             or type(raw) is not bytes or not 0 < len(raw) <= ROOT_LICENSE_LIMIT for path, raw in files.items())):
         raise GovernanceSourceError()
     if policy_version_id is not None and (policy is None or policy.version_id != policy_version_id):
         raise GovernanceSourceError("policy_version_not_found")
     roots = [c for c in run.components if c.component_type is ComponentType.APPLICATION]
     licenses = {entry.id: entry for entry in run.licenses}
-    _capacity(len(files) * max(1, len(roots)), remaining)
+    if manifest_paths is None:
+        _capacity(len(files) * max(1, len(roots)), remaining)
     _bounded_matrix(run, licenses)
-    checks, _ = build_root_license_checks(files, roots, licenses)
+    checks, _ = build_root_license_checks(files, roots, licenses, manifest_paths=manifest_paths)
     usage = _usage_flags(run.project.usage.model_dump() if run.project.usage else {})
     source = policy.policy if policy else None
     compatibility, scoped = scan_compatibility_baselines(run, usage=usage, normalized_target=target_license,
@@ -254,6 +259,15 @@ def validate_governance_snapshot(content, scan_model, scan_ref, assessment_ref, 
             if any(row[key] != val for key, val in raw_resources[row["resource_id"]].items()):
                 raise ValueError("report_governance_evidence_binding")
     roots = {c.id for c in scan_model.components if c.component_type is ComponentType.APPLICATION}
+    manifest_paths = scoped_root_paths(scan_model)
+    directories = root_license_directories(manifest_paths)
     for check in record.root_license_checks:
-        if check.file_path.casefold() not in ROOT_LICENSE_NAMES or (check.root_package_id not in roots if roots else check.root_package_id is not None):
+        if manifest_paths is None:
+            eligible = roots or {None}
+        else:
+            directory = check.file_path.rpartition("/")[0]
+            eligible = {identifier for identifier, path in manifest_paths.items() if path.rpartition("/")[0] == directory}
+            if not directory and not eligible:
+                eligible = {None}
+        if not safe_root_license_path(check.file_path, directories) or check.root_package_id not in eligible:
             raise ValueError("report_governance_root_binding")

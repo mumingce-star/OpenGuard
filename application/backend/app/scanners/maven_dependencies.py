@@ -152,7 +152,7 @@ def _optional_license(project: ET.Element, namespace: str) -> tuple[str, str] | 
     return None
 
 
-def parse_pom(raw: bytes, *, path: str = "pom.xml") -> DependencyObservations:
+def parse_pom(raw: bytes, *, path: str = "pom.xml", allow_nested_root: bool = False) -> DependencyObservations:
     """Observe direct Maven coordinates without following parents, BOMs or builds."""
     project = _parse_xml(_decode(raw, path))
     if project.tag not in {"project", _MAVEN_NAMESPACE + "project"}:
@@ -192,7 +192,7 @@ def parse_pom(raw: bytes, *, path: str = "pom.xml") -> DependencyObservations:
             return None
 
     root = None
-    if path == "pom.xml":
+    if path == "pom.xml" or allow_nested_root:
         coordinates = tuple(resolve(value, f"{path}:/project/{name}")
                             for name, value in zip(fields, raw_coordinates))
         group, artifact, version = coordinates

@@ -4,7 +4,7 @@ import { accountRequestOptions, handleAccountResponse } from './auth';
 import { ApiError } from './scans';
 import { sameBinding, validateBinding, type Binding, type Result, type Subject } from './p2';
 import type { Scan } from '../types/domain';
-import { validateV4Plan, v4AnalysisProtocol, verifyV4PlanAnchor, verifyV4PlanHashes, type V4PlanEnvelope } from './p2AiV4';
+import { isV4Ecosystem, validateV4Plan, v4AnalysisProtocol, verifyV4PlanAnchor, verifyV4PlanHashes, type V4PlanEnvelope } from './p2AiV4';
 
 export { v4AnalysisProtocol } from './p2AiV4';
 
@@ -267,7 +267,7 @@ export async function submitAiAnalysis(a:Assessment,r:Result,body:AiRequest,perm
   ||!validSelection(r,body.material_ids,body.subject)||body.previous_result_id!==null&&body.previous_result_id!==r.previous_result_id)return fail();
  if(body.subject!==undefined&&(body.previous_result_id!==r.previous_result_id||scan?.id!==a.scan_id
    ||!scan.declarationSnapshot||!scan.resources.some(resource=>resource.id===body.subject?.resource_id
-    &&resource.version===body.subject.version&&['npm','pypi'].includes(resource.ecosystem??''))))return fail();
+    &&resource.version===body.subject.version&&isV4Ecosystem(resource.ecosystem))))return fail();
  const row:AiPending={body,serialized:JSON.stringify(body),state:'sent'};pending.set(scope(r),row);let dispatched=false;
  try{
   const value=validateAiAnalysis(await transport(prefix(a),'POST',row.serialized,undefined,permit,()=>{dispatched=true;}),a,r);

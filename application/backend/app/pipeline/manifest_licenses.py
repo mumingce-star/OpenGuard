@@ -80,11 +80,13 @@ def collect_manifest_licenses(
     observed_at: datetime,
     *,
     total_read_budget: int,
+    discovery_scope=None,
 ) -> tuple[tuple[ManifestLicenseBinding, ...], tuple[ManifestLicenseRejection, ...]]:
     """Read only during A2's callback; never infer a dependency's root license."""
     if mapping is None:
         return (), ()
-    inventory = {item.relative_path: item for item in session.inventory.entries}
+    inventory = {item.relative_path: item for item in session.inventory.entries
+                 if discovery_scope is None or discovery_scope.contains(item.relative_path)}
     # B1 reads each selected manifest once. All inventory bytes are a safe
     # upper bound; reserve every possible lock reread before touching A2.
     # Exceeding the shared budget poisons the session, so skip enrichment.
@@ -93,7 +95,7 @@ def collect_manifest_licenses(
         item.size_bytes for path, item in inventory.items()
         if path.rsplit("/", 1)[-1] == "package-lock.json"
     )
-    if prior_read_bound + lock_read_bound > total_read_budget:
+    if prior_read_bound + lock_read_bound > total_read_budget or lock_read_bound > session.remaining_read_bytes:
         return (), ()
     evidence = {item.id: item for item in mapping.evidence}
     documents: dict[str, dict | None] = {}

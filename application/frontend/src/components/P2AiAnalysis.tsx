@@ -4,6 +4,7 @@ import { usageFields } from '../services/assessments';
 import type { Scan } from '../types/domain';
 import type { Result } from '../services/p2';
 import { aiAnalysisUrl, pendingAiAnalysis, prepareAiAnalysis, readAiAnalysis, readAiIndex, submitAiAnalysis, v4AnalysisProtocol, type P2AiAnalysis as Analysis } from '../services/p2Ai';
+import { isV4Ecosystem } from '../services/p2AiV4';
 import './P2AiAnalysis.css';
 
 type Props={assessment:Assessment;result:Result;scan:Scan;readOnly:boolean;disabled?:boolean;onAddMaterial?:()=>void;automatic?:boolean;automaticAnalysisId?:string|null};
@@ -31,7 +32,7 @@ export function P2AiAnalysis({assessment:a,result:r,scan,readOnly,disabled=false
  const v4Enabled=v4Capability?.scope===scope&&v4Capability.enabled;
  const availableSubjects=r.resources.filter(row=>row.resource_kind==='component').flatMap(row=>{
   const item=scan.resources.find(resource=>resource.id===row.subject.resource_id&&resource.version===row.subject.version);
-  return item&&['npm','pypi'].includes(item.ecosystem??'')?[{row,item}]:[];
+  return item&&isV4Ecosystem(item.ecosystem)?[{row,item}]:[];
  });
  const subject=availableSubjects.find(entry=>entry.row.subject.resource_id===selectedSubject)??availableSubjects[0];
  const allowedMaterials=v4Enabled?(subject?.row.material_ids??[]):r.material_ids;
@@ -110,8 +111,8 @@ export function P2AiAnalysis({assessment:a,result:r,scan,readOnly,disabled=false
    {!automatic&&<>
    {v4Enabled&&<label>本次分析的扫描资源 <select value={subject?.row.subject.resource_id??''} disabled={busy||loading||readOnly||disabled||!!pending}
       onChange={e=>{const id=e.target.value;setSelectedSubject(id);setSelected(availableSubjects.find(entry=>entry.row.subject.resource_id===id)?.row.material_ids.slice(0,4)??[]);}}>
-      {!availableSubjects.length&&<option value="">当前没有可分析的 npm 或 PyPI 资源</option>}
-      {availableSubjects.map(({row,item})=><option key={row.subject.resource_id} value={row.subject.resource_id}>{item.name} @ {item.version??'版本未确定'}</option>)}
+      {!availableSubjects.length&&<option value="">当前没有可分析的 npm、PyPI、Go、Cargo 或 Maven 资源</option>}
+      {availableSubjects.map(({row,item})=><option key={row.subject.resource_id} value={row.subject.resource_id}>{item.name} @ {item.version??'版本未确定'} · {item.ecosystem}{item.manifestPath ? ' · '+item.manifestPath : ''}</option>)}
    </select></label>}
    {v4Enabled&&!scan.declarationSnapshot&&<p className="p2-ai-note">扫描声明依据尚未核对，请重新读取本版扫描后再生成。</p>}
    {v4Enabled&&subject&&!allowedMaterials.length&&<p className="p2-ai-empty">此资源暂无已绑定材料，本次可解释规则结果与待补事项。{onAddMaterial&&<button type="button" disabled={readOnly||disabled} onClick={onAddMaterial}>补充本版材料</button>}</p>}

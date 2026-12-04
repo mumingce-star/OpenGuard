@@ -13,6 +13,7 @@ from .material_claims_contract import COPYLEFT_TEXT_LICENSES, MATERIAL_TEXT_LICE
 PROTOCOL = 'openguard-action-plan/3'
 ANALYSIS_PROTOCOL = 'openguard-qwen-v4-plan/3'
 PROMPT_VERSION = 'p2-v4-structured-plan/1'
+V4_ECOSYSTEMS = frozenset({'npm', 'pypi', 'golang', 'cargo', 'maven'})
 MAX_CONTEXT_BYTES = 20_000
 MAX_QUOTE_BYTES = 300
 MAX_CATALOG_QUOTES = 24
@@ -153,7 +154,7 @@ def build_context(run, view, resource, selected_material_ids, *, usage):
     """Project one exact saved subject and selected quote subset into a safe catalog."""
     if (view['schema_version'] != 'openguard-material-claims/4' or view['binding']['scan_id'] != run.id
             or view['data_scope'] != 'TEST_ONLY' or view['formal_effect'] != 'none'
-            or resource.ecosystem not in {'npm', 'pypi'}
+            or resource.ecosystem not in V4_ECOSYSTEMS
             or not any(item.id == resource.id and item == resource for item in run.components)):
         raise ValueError('v4_context_target_mismatch')
     if (set(usage) != _USAGE_FIELDS or any(value is not None and type(value) is not bool for value in usage.values())

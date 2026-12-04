@@ -9,6 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from urllib.parse import unquote
+from uuid import NAMESPACE_URL, uuid5
 
 from packaging.version import InvalidVersion, Version
 
@@ -16,6 +17,7 @@ from app.domain.models import (
     Component,
     Evidence,
     FindingOutcome,
+    HashValue,
     ProducerRef,
     RunProvenance,
     ScanError,
@@ -41,6 +43,7 @@ from app.scanners import (
     parse_python_manifests,
 )
 from app.scanners.dependency_observation_mapper import ObservationMapping, coalesce_go_subjects
+from app.scanners.monorepo_discovery import DiscoveryScope, PRODUCER as DISCOVERY_PRODUCER
 from app.scanners.ecosystem_coordinates import (
     LOCK_FORMATS, LOCK_PRODUCER, MANIFEST_FORMATS, MANIFEST_PRODUCER, MULTI_ECOSYSTEMS, observation_version,
 )
@@ -63,6 +66,7 @@ class DependencyConsumerResult:
     ai_scan: AIAssetScan | None = None
     dependency_observations: tuple[ObservationMapping, ...] = ()
     rejected_manifest_licenses: tuple[ManifestLicenseRejection, ...] = ()
+    discovery: DiscoveryScope | None = None
 
 
 @dataclass
@@ -279,11 +283,29 @@ def build_dependency_plan(
         lanes = state.consumer_result.lanes
         observations = state.consumer_result.dependency_observations
         mappings = [*(lane.mapping for lane in lanes if lane.mapping is not None), *observations]
-        if not mappings:
+        discovery = state.consumer_result.discovery
+        omitted = discovery.omitted if discovery is not None else ()
+        if not mappings and not omitted:
             fail("dependency_scan_failed", "Dependency scanning failed.")
         components = _deduplicate([item for mapping in mappings for item in mapping.components])
         evidence = _deduplicate([item for mapping in mappings for item in mapping.evidence])
         errors: list[ScanError] = list(state.external.errors) if state.external else []
+        for code, entries in omitted:
+            # Record a sealed inventory observation without claiming to have parsed it.
+            item = entries[0]
+            identity = json.dumps([state.root_digest, code, item.relative_path, item.sha256])
+            coverage = Evidence(
+                id="evd_" + str(uuid5(NAMESPACE_URL, identity)),
+                kind="file", locator=item.relative_path,
+                content_hash=HashValue(algorithm="sha256", value=item.sha256),
+                detected_by="manifest_parser", producer=DISCOVERY_PRODUCER,
+                observed_at=run.started_at or run.created_at, verification_status="pending",
+            )
+            evidence.append(coverage)
+            errors.append(ScanError(
+                code=code, stage=ScanStage.SCAN, recoverable=True, evidence_ids=[coverage.id],
+                message=f"Monorepo discovery omitted {len(entries)} candidate files at the configured limit.",
+            ))
         if observations:
             errors.extend(_lock_version_conflicts(components, evidence))
             components = coalesce_go_subjects(components, observations)
@@ -311,7 +333,7 @@ def build_dependency_plan(
             evidence = _deduplicate(evidence + state.external.evidence)
         components.sort(key=lambda item: (item.ecosystem.encode(), item.name.encode(), (item.version or "").encode(), item.id))
         evidence.sort(key=lambda item: (item.locator.encode(), item.id))
-        if not (components or assets or new_gaps) or not evidence:
+        if not (components or assets or new_gaps or omitted) or not evidence:
             fail("dependency_manifest_not_found", "No dependency manifest was found.")
 
         if ai_scan:
@@ -350,6 +372,8 @@ def build_dependency_plan(
 
         producers = {_producer_key(item.producer): item.producer for item in evidence}
         producers.update({_producer_key(item): item for item in state.ingestion_producers})
+        if discovery is not None:
+            producers[_producer_key(DISCOVERY_PRODUCER)] = DISCOVERY_PRODUCER
         if state.external is not None:
             producers.update({_producer_key(item): item for item in state.external.producers})
         provenance = RunProvenance.model_validate(

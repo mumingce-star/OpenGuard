@@ -27,10 +27,9 @@ from app.security.archive_path import NormalizedArchivePath, normalize_member_pa
 from app.security.errors import IngestionSecurityError
 from app.security.limits import ZipSafetyLimits
 
-_EXCLUDED = frozenset({
-    ".git", "node_modules", "__pycache__", ".venv", "venv", "target", "dist", "build", ".pytest_cache",
-})
-_LICENSE_FILES = frozenset({"license", "license.txt", "license.md", "copying", "copying.txt"})
+from app.scanners.monorepo_discovery import (
+    application_manifest_paths, is_noise_dir, root_license_directories, safe_root_license_path,
+)
 _LICENSE_LIMIT = 65536
 _CHUNK_SIZE = 65536
 _DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -182,7 +181,7 @@ def _capture_directory(
                 capture.skipped += 1
                 continue
             path = _member_path(parts, directory=is_directory, limits=capture.limits)
-            if is_directory and entry.name.casefold() in _EXCLUDED:
+            if is_directory and is_noise_dir(entry.name):
                 capture.excluded.append(path.relative_path)
                 continue
             if path.collision_key in capture.seen_paths:
@@ -252,7 +251,7 @@ def _stage_input(
     return archive, kind, digest, capture
 
 
-def _run_pipeline(archive: Path, scratch: Path, digest: str, usage: dict[str, bool]) -> ScanRun:
+def _run_pipeline(archive: Path, scratch: Path, digest: str, usage: dict[str, bool], *, single_root=False) -> ScanRun:
     def clock() -> datetime:
         return datetime.now(timezone.utc)
 
@@ -266,7 +265,7 @@ def _run_pipeline(archive: Path, scratch: Path, digest: str, usage: dict[str, bo
         )
         accepted, _ = service.commit_zip_scan_candidate(candidate)
         plan = build_local_zip_dependency_plan(
-            archive, workspace, clock=clock, ai_enabled=False, external_scanners=False,
+            archive, workspace, clock=clock, ai_enabled=False, external_scanners=False, single_root=single_root,
         )
         run = ScanPipelineWorker(registry, clock=clock).run(accepted.scan_id, plan).run
     if run.status not in {ScanStatus.COMPLETED, ScanStatus.PARTIAL}:
@@ -278,13 +277,12 @@ def _run_pipeline(archive: Path, scratch: Path, digest: str, usage: dict[str, bo
     return run
 
 
-def _root_licenses(source: zipfile.ZipFile, limits: ZipSafetyLimits) -> dict[str, bytes]:
+def _root_licenses(source: zipfile.ZipFile, limits: ZipSafetyLimits, directories=frozenset({""})) -> dict[str, bytes]:
     """Read only root license members of the same accepted private archive."""
     files: dict[str, bytes] = {}
     for member in preflight_zip(source, limits):
         name = member.path.relative_path
-        if (member.path.is_directory or len(member.path.parts) != 1
-                or name.casefold() not in _LICENSE_FILES
+        if (member.path.is_directory or not safe_root_license_path(name, directories)
                 or not 0 < member.info.file_size <= _LICENSE_LIMIT):
             continue
         with source.open(member.info) as contents:
@@ -295,7 +293,7 @@ def _root_licenses(source: zipfile.ZipFile, limits: ZipSafetyLimits) -> dict[str
     return files
 
 
-def _verified_root_licenses(archive: Path, digest: str, limits: ZipSafetyLimits) -> dict[str, bytes]:
+def _verified_root_licenses(archive: Path, digest: str, limits: ZipSafetyLimits, directories) -> dict[str, bytes]:
     with _open_directory(archive.parent) as parent:
         info = os.stat(archive.name, dir_fd=parent, follow_symlinks=False)
         if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= limits.upload_max_bytes:
@@ -306,10 +304,10 @@ def _verified_root_licenses(archive: Path, digest: str, limits: ZipSafetyLimits)
                     raise HeadlessScanError("input_changed")
                 packed.seek(0)
                 with zipfile.ZipFile(packed, "r") as source:
-                    return _root_licenses(source, limits)
+                    return _root_licenses(source, limits, directories)
 
 
-def scan_target(target: Path, *, usage: dict[str, bool], package_root: Path) -> ScanInput:
+def scan_target(target: Path, *, usage: dict[str, bool], package_root: Path, single_root=False) -> ScanInput:
     """Run a single local scan, then destroy all staging and registry data."""
     absolute = _absolute_path(target)
     package = _absolute_path(package_root)
@@ -326,8 +324,9 @@ def scan_target(target: Path, *, usage: dict[str, bool], package_root: Path) -> 
             scratch = Path(temp)
             protected_package = _directory_identity(os.fstat(package_descriptor))
             archive, kind, digest, capture = _stage_input(absolute, scratch, protected_package, limits)
-            run = _run_pipeline(archive, scratch, digest, usage)
-            licenses = _verified_root_licenses(archive, digest, limits)
+            run = _run_pipeline(archive, scratch, digest, usage, single_root=single_root)
+            dirs = root_license_directories(application_manifest_paths(run))
+            licenses = _verified_root_licenses(archive, digest, limits, dirs)
     except IngestionSecurityError as error:
         raise HeadlessScanError(error.reason) from None
     except (OSError, UnicodeError):

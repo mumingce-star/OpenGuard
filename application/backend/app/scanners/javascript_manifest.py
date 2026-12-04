@@ -275,13 +275,15 @@ def _candidate(path: str) -> JavascriptManifestKind | None:
     return None
 
 
-def _inventory(session: ReadOnlyScanSession) -> list[tuple[str, int, str, JavascriptManifestKind]]:
+def _inventory(session: ReadOnlyScanSession, discovery_scope=None) -> list[tuple[str, int, str, JavascriptManifestKind]]:
     candidates: list[tuple[str, int, str, JavascriptManifestKind]] = []
     seen: set[str] = set()
     for entry in session.inventory.entries:
         if type(entry.relative_path) is not str or type(entry.size_bytes) is not int or type(entry.sha256) is not str or entry.relative_path in seen or entry.size_bytes < 0 or not re.fullmatch(r"[0-9a-f]{64}", entry.sha256):
             raise _failure("javascript_manifest_parser_failed")
         seen.add(entry.relative_path)
+        if discovery_scope is not None and not discovery_scope.contains(entry.relative_path):
+            continue
         kind = _candidate(entry.relative_path)
         if kind is not None:
             candidates.append((entry.relative_path, entry.size_bytes, entry.sha256, kind))
@@ -295,13 +297,13 @@ def _draft(path: str, field: str, name: str, sha: str, value: str) -> Javascript
     return JavascriptEvidenceDraft(path, _locator(path, field, name), sha, json.dumps(value, ensure_ascii=False, separators=(",", ":")))
 
 
-def parse_javascript_manifests(session: ReadOnlyScanSession) -> JavascriptManifestParseResult:
+def parse_javascript_manifests(session: ReadOnlyScanSession, *, discovery_scope=None) -> JavascriptManifestParseResult:
     """Parse only package.json/package-lock v2/v3 through the sealed capability."""
     try:
         documents: dict[str, tuple[dict[str, Any], str]] = {}
         manifests: list[ParsedJavascriptManifest] = []
         diagnostics: list[JavascriptParserDiagnostic] = []
-        for path, size, sha, kind in _inventory(session):
+        for path, size, sha, kind in _inventory(session, discovery_scope):
             data = session.read_bytes(path, max_bytes=_MAX_FILE)
             if type(data) is not bytes or len(data) != size or hashlib.sha256(data).hexdigest() != sha:
                 raise _failure("javascript_manifest_parser_failed")
@@ -380,11 +382,12 @@ def parse_javascript_manifests(session: ReadOnlyScanSession) -> JavascriptManife
                 evidence.append(JavascriptEvidenceDraft(lock_path, _locator(lock_path, "packages", entry_path, "resolved"), lock_sha, json.dumps(resolved, ensure_ascii=False, separators=(",", ":"))))
             enriched.append(replace(declaration, resolved_version=version or declaration.resolved_version, lock_manifest=lock_path, resolved_url=resolved, evidence=tuple(sorted(evidence, key=lambda item: (item.field_locator.encode("utf-8"), item.content_sha256, item.excerpt.encode("utf-8"))))))
 
-        grouped: dict[str, list[JavascriptDependencyDeclaration]] = {}
+        grouped: dict[tuple[str, str], list[JavascriptDependencyDeclaration]] = {}
         for item in enriched:
-            grouped.setdefault(item.normalized_name, []).append(item)
+            directory = item.source_manifest.rpartition("/")[0] if discovery_scope is not None else ""
+            grouped.setdefault((directory, item.normalized_name), []).append(item)
         merged: list[JavascriptDependencyDeclaration] = []
-        for name, values in grouped.items():
+        for values in grouped.values():
             values.sort(key=lambda item: (_PRIORITY[item.scope], item.requested_spec.encode("utf-8"), item.source_manifest.encode("utf-8")))
             selectors = {item.requested_spec for item in values}
             if len(values) > 1:

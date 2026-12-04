@@ -161,7 +161,7 @@ function producer(value: unknown): DependencyEvidenceProducer {
     : item.provider === null && item.model_id === null && item.prompt_schema_digest === null);
   return item as DependencyEvidenceProducer;
 }
-function relativePath(value: unknown): value is string {
+export function relativePath(value: unknown): value is string {
   return boundedText(value, 2048) && !unsafeLocation.test(value) && !/^[A-Za-z]:/.test(value) &&
     value.split('/').every(part => part !== '' && part !== '.' && part !== '..');
 }

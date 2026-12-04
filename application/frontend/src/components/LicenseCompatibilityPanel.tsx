@@ -148,6 +148,7 @@ export function LicenseCompatibilityView({
   report,
   supportedTargets = defaultTargets,
   usageSource,
+  subprojectRoots = [],
   loading,
   error,
   targetChoice,
@@ -159,6 +160,7 @@ export function LicenseCompatibilityView({
   report: LicenseCompatibilityReport | null;
   supportedTargets?: string[];
   usageSource?: UsageSource;
+  subprojectRoots?: Scan["resources"];
   loading: boolean;
   error: string | null;
   targetChoice: string;
@@ -176,6 +178,9 @@ export function LicenseCompatibilityView({
     : [];
 
   return <section className="og-compat-panel" aria-label="项目级许可证兼容矩阵" data-license-compatibility>
+    {subprojectRoots.length > 0 && <ul aria-label="子项目根清单">
+      {subprojectRoots.map(root => <li key={root.id}>{root.name} · <code>{root.manifestPath}</code></li>)}
+    </ul>}
     <Panel
       title="项目级许可证兼容矩阵"
       caption={report ? `${statusLabels[report.scan_ref.status]} · ${report.rule_version}` : "静态兼容评估"}
@@ -330,7 +335,7 @@ export function LicenseCompatibilityView({
   </section>;
 }
 
-function LiveLicenseCompatibilityPanel({ scanId, usageSource }: { scanId: string; usageSource: UsageSource }) {
+function LiveLicenseCompatibilityPanel({ scanId, usageSource, subprojectRoots }: { scanId: string; usageSource: UsageSource; subprojectRoots?: Scan["resources"] }) {
   const [targetChoice, setTargetChoice] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [panelState, setPanelState] = useState<CompatibilityPanelState>(initialCompatibilityPanelState);
@@ -361,6 +366,7 @@ function LiveLicenseCompatibilityPanel({ scanId, usageSource }: { scanId: string
 
   return <LicenseCompatibilityView
     usageSource={usageSource}
+    subprojectRoots={subprojectRoots}
     report={panelState.report}
     supportedTargets={panelState.supportedTargets}
     loading={panelState.loading}
@@ -378,6 +384,7 @@ export function LicenseCompatibilityPanel({ scan }: { scan: Scan }) {
   return <LiveLicenseCompatibilityPanel
     key={JSON.stringify([scan.id, scan.status, scan.revision, scan.finishedAt])}
     scanId={scan.id}
+    subprojectRoots={scan.resources?.filter(resource => resource.manifestPath?.includes("/"))}
     usageSource={scan.declaredUsage === undefined ? "unavailable" : scan.declaredUsage}
   />;
 }

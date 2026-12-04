@@ -639,7 +639,7 @@ def parse_spdx_tag_value(raw: bytes, *, path: str = "sbom.spdx") -> DependencyOb
     return _spdx(data, path, hashlib.sha256(raw).hexdigest(), "spdx-tag-value/2.3", (package_locs, relationship_locs))
 
 
-def read_dependency_observations(session, path: str, *, format: str) -> DependencyObservations:
+def read_dependency_observations(session, path: str, *, format: str, allow_nested_root: bool = False) -> DependencyObservations:
     """Read exactly one whitelisted inventory entry through A2's capability."""
     relative_path(path)
     readers = {"uv": parse_uv_lock, "cyclonedx-json": parse_cyclonedx_json, "cyclonedx-xml": parse_cyclonedx_xml,
@@ -663,4 +663,6 @@ def read_dependency_observations(session, path: str, *, format: str) -> Dependen
     raw = session.read_bytes(path, max_bytes=MAX_BYTES)
     if len(raw) != entries[0].size_bytes or hashlib.sha256(raw).hexdigest() != entries[0].sha256:
         raise ValueError("inventory_bytes_mismatch")
+    if format in {"cargo-toml", "maven-pom"}:
+        return readers[format](raw, path=path, allow_nested_root=allow_nested_root)
     return readers[format](raw, path=path)

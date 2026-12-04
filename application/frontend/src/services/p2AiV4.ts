@@ -18,7 +18,13 @@ const copyleft = new Set(['MPL-2.0','GPL-2.0','GPL-3.0','LGPL-2.1','LGPL-3.0','A
 const usageNames = { commercial: '商业使用', distributed: '分发或交付', modified: '修改代码' };
 
 type ClaimUse = typeof claimUses[number];
-type V4Subject = Subject & { component_name: string; ecosystem: 'npm' | 'pypi' };
+const v4Ecosystems = ['npm', 'pypi', 'golang', 'cargo', 'maven'] as const;
+type V4Ecosystem = typeof v4Ecosystems[number];
+type V4Subject = Subject & { component_name: string; ecosystem: V4Ecosystem };
+
+export function isV4Ecosystem(value: unknown): value is V4Ecosystem {
+  return v4Ecosystems.some(ecosystem => ecosystem === value);
+}
 type V4Quote = {
   quote_id: string; material_id: string; clause_id: string; kind: string; quote: string;
   quote_sha256: string; byte_start: number; byte_end: number;
@@ -147,7 +153,7 @@ export function validateV4Plan(value: Record<string, any>, result: Result): V4Pl
     || !ids(ctx.material_ids) || ctx.material_ids.length > 4 || !text(ctx.declared_spdx)
     || !obj(ctx.subject) || !keys(ctx.subject, 'resource_id version component_name ecosystem')
     || !id(ctx.subject.resource_id) || !(ctx.subject.version === null || text(ctx.subject.version))
-    || !text(ctx.subject.component_name) || !['npm', 'pypi'].includes(ctx.subject.ecosystem)
+    || !text(ctx.subject.component_name) || !isV4Ecosystem(ctx.subject.ecosystem)
     || !obj(ctx.claim_states) || !keys(ctx.claim_states, 'commercial distributed modified')
     || !obj(ctx.advice_reasons) || !keys(ctx.advice_reasons, 'commercial distributed modified')
     || !claimUses.every(use => claimsStates.has(ctx.claim_states[use])
