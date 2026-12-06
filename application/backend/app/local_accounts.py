@@ -378,7 +378,7 @@ class LocalAccountGateway:
         downstream_send = send
         if scope["path"] == "/api" or scope["path"].startswith("/api/"):
             private_read = scope["method"] == "GET" and re.fullmatch(
-                r"/api/v1/scans/[^/]+/(?:compliance-diff|sbom)", scope["path"],
+                r"/api/v1/scans/[^/]+/(?:compliance-diff|sbom|sarif)", scope["path"],
             )
             cache = b"private, no-store" if private_read else b"no-store"
 

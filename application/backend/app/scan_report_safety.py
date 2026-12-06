@@ -50,6 +50,16 @@ def public_workbench_text(value: str | None, fallback: str | None = None) -> str
     return value
 
 
+def redact_workbench_values(value):
+    if isinstance(value, str):
+        return "[redacted]" if contains_private_text(value) else value
+    if isinstance(value, dict):
+        return {key: redact_workbench_values(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [redact_workbench_values(item) for item in value]
+    return value
+
+
 def contains_credentials(value: str) -> bool:
     for _ in range(5):
         if _TOKEN.search(value) or _ASSIGNMENT.search(value):

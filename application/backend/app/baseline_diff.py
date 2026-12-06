@@ -322,6 +322,13 @@ def compare_baselines(base: dict, target: dict) -> dict:
     }
 
 
+def attach_baseline_diff(current: dict, baseline: dict) -> dict:
+    """Attach the comparison and context to a copy of the current report."""
+    delta = compare_baselines(baseline, current)
+    warnings = delta.pop("context_warnings")
+    return {**current, "baseline_diff": delta, "context_warnings": warnings}
+
+
 def incremental_gate(base, target, delta):
     counts = delta["summary"]
     compat_before, compat_after = (r["license_compatibility"]["summary"]["incompatible_count"] for r in (base, target))

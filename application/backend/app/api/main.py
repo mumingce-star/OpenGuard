@@ -730,6 +730,7 @@ def create_app(
 
     from app.api.compliance_diff import API_PATH as compliance_diff_path, router as compliance_diff_router
     from app.api.sbom import API_PATH as sbom_path, router as sbom_router
+    from app.api.sarif import API_PATH as sarif_path, router as sarif_router
 
     @app.middleware("http")
     async def add_request_id(
@@ -739,7 +740,7 @@ def create_app(
         request.state.request_id = f"req_{uuid4()}"
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
-        if request.method == "GET" and getattr(request.scope.get("route"), "path", None) in {compliance_diff_path, sbom_path}:
+        if request.method == "GET" and getattr(request.scope.get("route"), "path", None) in {compliance_diff_path, sbom_path, sarif_path}:
             response.headers["Cache-Control"] = "private, no-store"
         elif (request.url.path.startswith(("/api/v1/policies", "/api/v1/waivers"))
                 or request.url.path.endswith("/policy-evaluation")):
@@ -846,6 +847,7 @@ def create_app(
         app.include_router(policy_router(policy_service))
     app.include_router(compliance_diff_router(compliance_root_license_reader))
     app.include_router(sbom_router())
+    app.include_router(sarif_router(compliance_root_license_reader))
     app.include_router(_router())
     from app.api.p2 import router as p2_router
     app.include_router(p2_router())
