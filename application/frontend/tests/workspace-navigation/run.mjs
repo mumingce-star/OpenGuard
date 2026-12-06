@@ -38,7 +38,7 @@ const expanded = async () => {
     document.querySelector('.og-sidebar')?.getBoundingClientRect().width === 224);
   assert.equal(await page.getByRole('button', { name: '收起工作台导航', exact: true }).getAttribute('aria-expanded'), 'true');
 };
-const collapse = async () => {
+const closeDesktopRail = async () => {
   await page.getByRole('button', { name: '收起工作台导航', exact: true }).click();
   await compact();
 };
@@ -104,7 +104,7 @@ try {
     assert.equal(await label('新建扫描').getAttribute('aria-current'), 'page');
     assert.deepEqual(await buttons.evaluateAll(rows => rows.filter(b => !b.disabled).map(b => b.getAttribute('aria-label'))),
       ['新建扫描', '项目智询', '扫描历史']);
-    await collapse();
+    await closeDesktopRail();
     assert.equal(await page.locator('.og-sidebar .og-nav-label').first().evaluate(el => getComputedStyle(el).display), 'none');
     assert.equal(await page.locator('.og-app').evaluate(el => el.classList.contains('og-workspace-light') && !el.classList.contains('og-chat-shell')), true);
   });
@@ -154,7 +154,7 @@ try {
     assert.equal(new URL(page.url()).pathname, '/app/history');
     assert.equal(await label('扫描历史').getAttribute('aria-current'), 'page');
     await page.waitForFunction(() => document.activeElement === document.querySelector('#workspace-main h1'));
-    await collapse();
+    await closeDesktopRail();
     await label('扫描历史').click();
     await expanded();
     await label('项目智询').click();
@@ -184,7 +184,7 @@ try {
     await jump('/app/scans/SYNTHETIC_one/risks?mode=api');
     assert.equal(await page.locator('.og-sidebar nav button:disabled').count(), 0);
     for (const path of ['/app/scans/SYNTHETIC_two/risks?mode=api', '/app/scans/SYNTHETIC_two/risks/risk_a?mode=api', '/app/scans/SYNTHETIC_two/risks/risk_b?mode=api']) {
-      await collapse();
+      await closeDesktopRail();
       await jump(path);
       assert.equal(await page.locator('.og-sidebar nav button:disabled').count(), 0);
     }
@@ -192,7 +192,7 @@ try {
     assert.equal(await page.locator('.og-sidebar nav button:disabled').count(), 10);
   });
   await one('an open keyboard tooltip closes when a narrow viewport hides its sidebar', async () => {
-    await collapse();
+    await closeDesktopRail();
     await label('扫描历史').focus();
     await page.getByRole('tooltip').waitFor();
     await page.setViewportSize({ width: 730, height: 900 });
