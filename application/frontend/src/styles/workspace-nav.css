@@ -37,3 +37,23 @@
   .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact .og-workspace { margin-left:0; }
   .og-nav-tooltip { display:none; }
 }
+
+.og-workspace-nav .og-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+  width: 100%;
+}
+.og-workspace-nav .og-nav-group + .og-nav-group { margin-block-start: 12px; }
+.og-workspace-rail-compact .og-sidebar .og-nav-group { align-items: center; }
+.og-workspace-rail-compact .og-sidebar .og-nav-group + .og-nav-group {
+  margin-block-start: 5px;
+  padding-block-start: 7px;
+  border-block-start: 1px solid var(--og-border, #d6e2da);
+}
+.og-dialog .og-workspace-nav { gap: 4px; }
+#workspace-main h1[tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--og-accent, #216447);
+  outline-offset: 4px;
+}

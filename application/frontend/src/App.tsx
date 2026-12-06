@@ -8,6 +8,8 @@ import { presentDiagnostic } from "./services/assessmentPresentation";
 import {
   NoticeContext,
   Empty,
+  LoadingDots,
+  ReadFailure,
   StatusBadge,
   Dialog,
   type Notice,
@@ -95,6 +97,29 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
         return false;
       }
     });
+  const mainRef = useRef<HTMLElement>(null);
+  const dismissedForNavigation = useRef(false);
+  const pageIdentity = JSON.stringify([route.page, route.scanId, route.riskId]);
+  const visitedPage = useRef(pageIdentity);
+  const pendingFocus = useRef(false);
+  useEffect(() => {
+    if (visitedPage.current !== pageIdentity) {
+      visitedPage.current = pageIdentity;
+      pendingFocus.current = true;
+    }
+    if (!pendingFocus.current) return;
+    const chapter = route.page === "report" && /^#report-[0-5]$/.test(window.location.hash);
+    const riskPanel = route.page === "risks" && !route.riskId && ["policy", "compatibility"].includes(route.query.get("panel") ?? "");
+    if (chapter || riskPanel) {
+      pendingFocus.current = false;
+      return;
+    }
+    const heading = mainRef.current?.querySelector<HTMLElement>("h1");
+    if (!heading) return;
+    pendingFocus.current = false;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }, [pageIdentity, loading, route.page, route.query, route.riskId, scan?.status]);
   const [logoutBusy,setLogoutBusy]=useState(false),[logoutError,setLogoutError]=useState('');
   async function logout(){if(logoutBusy||!onAccountLogout)return;setLogoutBusy(true);setLogoutError('');try{await onAccountLogout();}catch(e){setLogoutError(e instanceof Error?e.message:'退出未完成，请重试。');setLogoutBusy(false);}}
   const [notice, setNotice] = useState<{
@@ -178,16 +203,27 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
   function navButton([page, label]: [Page, string], compact: boolean) {
     const disabled = !(["new-scan", "history", "assistant"].includes(page)) && !route.scanId;
     return <NavTooltip key={page} label={label} enabled={compact} disabledReason={disabled ? "请先选择或创建扫描任务" : undefined}>
-      <button className={page === route.page ? "active" : ""} aria-label={label} title={compact ? undefined : label} aria-current={page === route.page ? "page" : undefined} disabled={disabled} onClick={() => { setMobile(false); setRailCompact(page === "assistant" || page === "chat"); navigate(page); }}><Icon page={page} /><span className="og-nav-label">{label}</span>{page === "risks" && scan && <em>{scan.risks.length}</em>}</button>
+      <button className={page === route.page ? "active" : ""} aria-label={label} title={compact ? undefined : label} aria-current={page === route.page ? "page" : undefined} disabled={disabled} onClick={() => {
+        if (mobile) dismissedForNavigation.current = page !== route.page || !!route.riskId;
+        setMobile(false);
+        setRailCompact(page === "assistant" || page === "chat");
+        navigate(page);
+      }}><Icon page={page} /><span className="og-nav-label">{label}</span>{page === "risks" && scan && <em>{scan.risks.length}</em>}</button>
     </NavTooltip>;
   }
   const detailPages: Page[] = ["risks", "resources", "graph", "remediation", "diff"];
   function navigation(compact: boolean) {
-    return <nav aria-label="工作台导航" className="og-workspace-nav">{compact ? items.map(item => navButton(item, true)) : <>
-      <span className="og-nav-group-title">评估主流程</span>{items.filter(([p]) => !detailPages.includes(p) && p !== 'history' && p !== 'assistant').map(item => navButton(item, false))}
-      <span className="og-nav-group-title">证据与风险</span>{items.filter(([p]) => detailPages.includes(p)).map(item => navButton(item, false))}
-      <span className="og-nav-group-title">辅助工具</span>{items.filter(([p]) => p === 'assistant' || p === 'history').reverse().map(item => navButton(item, false))}
-    </>}</nav>;
+    const groups = [
+      { label: "评估主流程", pages: items.filter(([p]) => !detailPages.includes(p) && p !== "history" && p !== "assistant") },
+      { label: "证据与风险", pages: items.filter(([p]) => detailPages.includes(p)) },
+      { label: "辅助工具", pages: items.filter(([p]) => p === "assistant" || p === "history").reverse() },
+    ];
+    return <nav aria-label="工作台导航" className="og-workspace-nav">
+      {groups.map(({ label, pages }) => <div className="og-nav-group" key={label} role="group" aria-label={label}>
+        {!compact && <span className="og-nav-group-title" aria-hidden="true">{label}</span>}
+        {pages.map(item => navButton(item, compact))}
+      </div>)}
+    </nav>;
   }
   const sourcePath = resultReturnPath(route.query.get("from"), route.scanId, route.mode);
   const canReturnToSource = sourcePath && sourcePath !== window.location.pathname + window.location.search + window.location.hash;
@@ -223,20 +259,14 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
     content = <ScanDiff targetId={route.scanId} mode={route.mode} query={route.query} go={go} updateQuery={filter} />;
   else if (loading)
     content = (
-      <Empty
-        title="正在读取任务…"
-        detail="按任务编号恢复状态，不会创建新任务。"
-      />
+      <LoadingDots label="正在读取任务…" detail="按任务编号恢复已保存的扫描状态。" />
     );
   else if (error && !scan)
     content = (
-      <Empty title="无法读取当前任务" detail={error}>
-        <div className="og-actions">
-          <button onClick={reload}>重试读取</button>
-          {!accountAuthEnabled&&<button onClick={demo}>主动载入演示</button>}
-          <button onClick={() => navigate("new-scan")}>返回新建扫描</button>
-        </div>
-      </Empty>
+      <ReadFailure title="无法读取当前任务" error={error} retry={reload}>
+        {!accountAuthEnabled && <button type="button" onClick={demo}>主动载入演示</button>}
+        <button type="button" onClick={() => navigate("new-scan")}>返回新建扫描</button>
+      </ReadFailure>
     );
   else if (!scan)
     content = (
@@ -255,9 +285,10 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
     );
   else if (active)
     content = (
-      <Empty title="任务尚未完成" detail="扫描中的数据不会冒充最终结果。">
-        <button onClick={() => navigate("progress")}>查看进度</button>
-      </Empty>
+      <div>
+        <LoadingDots label="任务尚未完成" detail="请在扫描进度页查看当前阶段。" />
+        <button type="button" onClick={() => navigate("progress")}>查看进度</button>
+      </div>
     );
   else if (scan.mode === "api" && scan.resultsReady === false)
     content = <Empty title="结果尚未就绪" detail={scan.error ?? "任务尚未产生可读取的结果，请查看扫描进度。"}><button onClick={() => navigate("progress")}>查看扫描进度</button></Empty>;
@@ -349,7 +380,7 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
                 aria-label="打开导航"
                 aria-haspopup="dialog"
                 aria-expanded={mobile}
-                onClick={() => setMobile(true)}
+                onClick={() => { dismissedForNavigation.current = false; setMobile(true); }}
               >
                 ☰
               </button>
@@ -389,7 +420,7 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
                 </button>
               </div>
             </header>
-            <main id="workspace-main" className="og-content">
+            <main ref={mainRef} id="workspace-main" className="og-content" tabIndex={-1}>
               {scan?.error && (
                 <div
                   className={
@@ -454,7 +485,7 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
             </main>
           </div>
           {mobile && (
-            <Dialog title="工作台导航" onClose={() => setMobile(false)}>
+            <Dialog title="工作台导航" onClose={() => setMobile(false)} restoreFocus={() => !dismissedForNavigation.current}>
               {navigation(false)}
             </Dialog>
           )}

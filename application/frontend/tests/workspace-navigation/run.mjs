@@ -60,7 +60,7 @@ try {
     assert.equal(await page.locator('.og-sidebar nav button:disabled').count(), 10);
     assert.equal(await page.locator('.og-sidebar .og-nav-label').first().evaluate(el => getComputedStyle(el).display), 'none');
     assert.equal(await page.locator('.og-app').evaluate(el => el.classList.contains('og-workspace-light') && !el.classList.contains('og-chat-shell')), true);
-    assert.deepEqual(await buttons.evaluateAll(rows => rows.filter(b => !b.disabled).map(b => b.getAttribute('aria-label'))), ['新建扫描', '扫描历史', '项目智询']);
+    assert.deepEqual(await buttons.evaluateAll(rows => rows.filter(b => !b.disabled).map(b => b.getAttribute('aria-label'))), ['新建扫描', '项目智询', '扫描历史']);
   });
   await one('every compact icon has an unclipped body tooltip and disabled reasons', async () => {
     const wrappers = page.locator('.og-sidebar nav .og-nav-item');

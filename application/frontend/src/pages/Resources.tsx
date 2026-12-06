@@ -155,20 +155,11 @@ export function Resources({
         title={`模型与数据集资源卡片 · ${aiRows.length}`}
         caption="Resource、Profile 与 Evidence 分层展示；Profile 缺失不会由名称、Logo、provider 或 source URL 补造。"
       >
-        {!aiRows.length ? (
-          <Empty
-            title="当前筛选没有模型或数据集"
-            detail={scan.resources.some(item => item.type === "Model" || item.type === "Dataset")
-              ? "调整筛选条件后查看已有模型或数据集资源。"
-              : "本次真实扫描未返回模型或数据集 Resource；页面不会使用演示数据填充。"}
-          />
-        ) : (
-          <div className="og-ai-resource-grid">
-            {aiRows.map(item => (
-              <AIResourceCard key={item.id} scan={scan} resource={item} onEvidence={() => selectResource(item.id)} />
-            ))}
-          </div>
-        )}
+        <div className="og-ai-resource-grid">
+          {aiRows.map(item => (
+            <AIResourceCard key={item.id} scan={scan} resource={item} onEvidence={() => selectResource(item.id)} />
+          ))}
+        </div>
       </Panel>}
       <div className="og-v3-resource-grid"><Panel
         title={grouped ? "按已观测根目录分组" : "其他资源 · " + sections.reduce((total, section) => total + section.rows.length, 0) + " / " + scan.resources.length}
