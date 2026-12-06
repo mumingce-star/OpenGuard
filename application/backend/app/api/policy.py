@@ -1,15 +1,16 @@
 """Authenticated, account-local policy administration and read-only scan evaluation."""
 from __future__ import annotations
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 from app.api.models import ErrorEnvelope
 from app.api.service import ApiError
-from app.local_accounts import ACCOUNT_ID
+from app.api.workbench import account_query, document_response, query_download, query_page, workbench_error
 from app.policy.models import (
-    PolicyActivateRequest, PolicyCreateRequest, PolicyEvaluationResponse, PolicyVersionListResponse,
+    PolicyActivateRequest, PolicyAuditEvents, PolicyCreateRequest, PolicyEvaluationResponse, PolicyVersionListResponse,
     PolicyVersionRecord, WaiverCreateRequest, WaiverDecisionRequest, WaiverListResponse, WaiverRecordView,
     WaiverExportBundle, strict_json_object, validated_policy_document, waiver_bundle_bytes,
 )
@@ -20,14 +21,12 @@ _WAIVER_ID = r"^wav_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a
 
 
 def _tenant(request: Request):
-    account = getattr(request.state, "local_account_id", None)
-    if not isinstance(account, str) or not ACCOUNT_ID.fullmatch(account):
-        raise ApiError(status_code=401, code="auth_login_required", message="Sign in to manage policy.",
-                       reason="login_required")
-    params = request.query_params
-    allowed = {"target_license", "policy_version_id"} if request.url.path.endswith("/policy-evaluation") else set()
-    if set(params) - allowed or len(params.multi_items()) != len(params):
-        raise ApiError(status_code=400, code="invalid_argument", message="Invalid policy query.", reason="query_invalid")
+    path = request.url.path
+    allowed = {
+        "/api/v1/policies/export": {"version_id", "download"},
+        "/api/v1/policy-audit-events": {"kind", "limit", "offset"},
+    }.get(path, {"target_license", "policy_version_id"} if path.endswith("/policy-evaluation") else set())
+    return account_query(request, allowed)
 
 
 def validate_write(path: str, raw: bytes, limit: int) -> None:
@@ -64,6 +63,25 @@ def router(service):
     @routes.get("/policies", response_model=PolicyVersionListResponse)
     def policies():
         return store.list_versions()
+
+    @routes.get("/policies/export", response_class=Response)
+    def export_policies(params=Depends(_tenant)):
+        version_id = params.get("version_id")
+        if version_id is not None and not re.fullmatch(_POLICY_ID, version_id):
+            raise workbench_error(400, "invalid_argument", "Invalid policy version ID.")
+        download = query_download(params)
+        return document_response(
+            service.export_versions(version_id), media_type="application/json", cache="no-store",
+            filename="openguard-policy-export.json" if download else None,
+        )
+
+    @routes.get("/policy-audit-events", response_model=PolicyAuditEvents)
+    def audit(params=Depends(_tenant)):
+        kind = params.get("kind", "all")
+        if kind not in {"all", "policy_version", "policy_activation", "waiver_event"}:
+            raise workbench_error(400, "invalid_argument", "Invalid policy event kind.")
+        limit, offset = query_page(params, default_limit=50)
+        return store.audit_events(kind=kind, limit=limit, offset=offset)
 
     @routes.post("/policies", status_code=201, response_model=PolicyVersionRecord)
     def create_policy(payload: PolicyCreateRequest):

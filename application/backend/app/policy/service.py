@@ -3,18 +3,32 @@ from __future__ import annotations
 
 from app.scanners.monorepo_discovery import scoped_root_paths
 
+from app.assessment.engine import canonical_bytes
 from app.api.service import ApiError
 from app.domain.models import ComponentType, SourceType
 from app.licenses.compatibility import build_root_license_checks, normalize_target_license
 from app.p1.notice_source_store import NoticeSourceStoreError
 from app.policy.engine import evaluate_policy, scan_compatibility_baselines
-from app.policy.models import PolicyEvaluationResponse
+from app.policy.models import PolicyEvaluationResponse, PolicyExportBundle, canonical_digest, format_utc_iso
+from app.policy.store import PolicyStoreError
+from app.scan_report_safety import redact_workbench_values
 
 
 class PolicyService:
     def __init__(self, store, *, root_license_reader=None):
         self.store = store
         self.root_license_reader = root_license_reader
+
+    def export_versions(self, version_id):
+        records, active, now = self.store.version_export_inputs(version_id)
+        payload = {
+            "schema_version": "openguard-policy-export/1", "exported_at": format_utc_iso(now),
+            "active_version_id": active, "versions": [record.model_dump(mode="json") for record in records],
+        }
+        if redact_workbench_values(payload) != payload:
+            raise PolicyStoreError("policy_export_sensitive_content")
+        bundle = PolicyExportBundle.model_validate({**payload, "bundle_sha256": canonical_digest(payload)})
+        return canonical_bytes(bundle.model_dump(mode="json"))
 
     def evaluation(self, scans, scan_id, *, version_id=None, target_license=None):
         stored = scans._get_stored_run(scan_id)

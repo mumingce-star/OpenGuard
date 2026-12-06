@@ -743,6 +743,7 @@ def create_app(
         if request.method == "GET" and getattr(request.scope.get("route"), "path", None) in {compliance_diff_path, sbom_path, sarif_path}:
             response.headers["Cache-Control"] = "private, no-store"
         elif (request.url.path.startswith(("/api/v1/policies", "/api/v1/waivers"))
+                or request.url.path == "/api/v1/policy-audit-events"
                 or request.url.path.endswith("/policy-evaluation")):
             response.headers["Cache-Control"] = "no-store"
         return response
