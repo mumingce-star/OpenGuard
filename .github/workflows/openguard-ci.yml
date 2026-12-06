@@ -68,14 +68,27 @@ jobs:
             tests/unit/test_task69_*.py \
             tests/unit/test_task73_*.py \
             tests/unit/test_task73b_*.py \
-            tests/unit/test_task74_monorepo_and_v4.py
+            tests/unit/test_task74_monorepo_and_v4.py \
+            tests/unit/test_task78_baseline_diff.py \
+            tests/unit/test_task79_sbom_export.py \
+            tests/unit/test_task80_action_and_zero_candidate.py
       - name: Smoke-test the offline headless scan
         run: |
           scan=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json)
           printf '%s\n' "$scan" | python -B -c 'import json, sys; report = json.load(sys.stdin); assert report["schema_version"] == "openguard-cli-scan/3"; assert "license_compatibility" in report; assert report["policy_evaluation"]["mode"] == "none"; assert any(item["name"] == "is-number" for item in report["components"])'
           sarif=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format sarif)
           printf '%s\n' "$sarif" | python -B application/tests/task65_sarif_smoke.py
+          python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format cyclonedx | python -B -c 'import json, sys; bom = json.load(sys.stdin); assert bom["specVersion"] == "1.5" and bom["metadata"]["component"]["name"] == "is-number"'
+          python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format spdx | python -B -c 'import json, sys; bom = json.load(sys.stdin); assert bom["spdxVersion"] == "SPDX-2.3" and any(p["name"] == "is-number" for p in bom["packages"])'
           python -B -c 'from application.benchmarks.bench_v2_contract import load_dataset; data = load_dataset(); print("Bench v2 manifest verified", len(data.sources))'
+          test ! -e runtime
+          action_output=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/openguard-smoke.XXXXXX")
+          trap 'rm -rf -- "$action_output"' EXIT
+          GITHUB_OUTPUT= GITHUB_STEP_SUMMARY= python -B deployment/action_runner.py \
+            --target samples/is-number-7.0.0-derived.zip --sbom-format both --output-dir "$action_output"
+          for file in openguard-report.json openguard-summary.md openguard.sarif openguard.cdx.json openguard.spdx.json; do
+            test -s "$action_output/$file"
+          done
           test ! -e runtime
       - name: Run the real isolated host self-test
         run: python -B openguard.py self-test
@@ -102,6 +115,20 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: -r deployment/requirements.lock
           python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task37_real_material_chain.py
+      - name: Generate TASK78 compliance comparison evidence
+        env:
+          PYTHONPATH: application/backend:application
+          GIT_ALLOW_PROTOCOL: file
+          OPENGUARD_TASK78_CAPTURE: ${{ runner.temp }}/task78-compliance-diff.json
+        run: |
+          python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task78_baseline_diff.py::test_compliance_diff_gateway_and_capture
+      - name: Generate TASK79 SBOM download evidence
+        env:
+          PYTHONPATH: application/backend:application
+          GIT_ALLOW_PROTOCOL: file
+          OPENGUARD_TASK79_CAPTURE: ${{ runner.temp }}/task79-sbom-capture.json
+        run: |
+          python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task79_sbom_export.py::test_sbom_gateway_and_capture
       - name: Set up pnpm and install the frozen frontend dependencies
         working-directory: application/frontend
         run: |
@@ -109,6 +136,9 @@ jobs:
           pnpm install --frozen-lockfile
       - name: TypeScript and frontend Node tests
         working-directory: application/frontend
+        env:
+          OPENGUARD_TASK78_CAPTURE: ${{ runner.temp }}/task78-compliance-diff.json
+          OPENGUARD_TASK79_CAPTURE: ${{ runner.temp }}/task79-sbom-capture.json
         run: |
           pnpm exec tsc --noEmit --pretty false
           pnpm test
@@ -121,14 +151,18 @@ jobs:
             tests/task65-*.test.mjs \
             tests/task73-spdx-rules.test.mjs \
             tests/task73b-audit-fixes.test.mjs \
-            tests/task74-monorepo-v4.test.mjs
+            tests/task74-monorepo-v4.test.mjs \
+            tests/task78-compliance-diff.test.mjs \
+            tests/task79-sbom-export.test.mjs \
+            tests/task80-zero-candidate-report.test.mjs
       - name: Scanner and deployment configuration tests
         working-directory: application
         run: |
           npm install --prefix "$RUNNER_TEMP/openguard-yaml" --no-save --ignore-scripts yaml@2.9.0
           OPENGUARD_TEST_YAML_PACKAGE_JSON="$RUNNER_TEMP/openguard-yaml/node_modules/yaml/package.json" \
             node --test tests/javascript_imports.test.mjs tests/yarn_classic_lock.test.mjs \
-              tests/pnpm_lock.test.mjs tests/unit/task52-deployment-config.test.mjs
+              tests/pnpm_lock.test.mjs tests/unit/task52-deployment-config.test.mjs \
+              tests/unit/task80-action-config.test.mjs
       - name: Vite production build
         working-directory: application/frontend
         run: pnpm exec vite build

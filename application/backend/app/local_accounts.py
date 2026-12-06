@@ -377,11 +377,16 @@ class LocalAccountGateway:
             return await send({"type": "websocket.close", "code": 1008})
         downstream_send = send
         if scope["path"] == "/api" or scope["path"].startswith("/api/"):
+            private_read = scope["method"] == "GET" and re.fullmatch(
+                r"/api/v1/scans/[^/]+/(?:compliance-diff|sbom)", scope["path"],
+            )
+            cache = b"private, no-store" if private_read else b"no-store"
+
             async def no_cache(message):
                 if message["type"] == "http.response.start":
                     message = dict(message)
                     message["headers"] = [(key, value) for key, value in message.get("headers", [])
-                                          if key.lower() != b"cache-control"] + [(b"cache-control", b"no-store")]
+                                          if key.lower() != b"cache-control"] + [(b"cache-control", cache)]
                 await downstream_send(message)
             send = no_cache
         try:

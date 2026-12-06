@@ -5,9 +5,9 @@ from __future__ import annotations
 from app.scanners.monorepo_discovery import DISCOVERY_GAPS, scoped_root_paths
 
 from collections.abc import Mapping
+from datetime import datetime
 from html import escape
 import json
-import re
 from urllib.parse import quote, unquote
 
 from app.domain.models import (
@@ -26,11 +26,11 @@ from app.p2.material_claims import COPYLEFT, WEAK_COPYLEFT, _COPYLEFT_DECLARATIO
 from app.security.archive_path import normalize_member_path
 from app.security.errors import IngestionSecurityError
 from app.security.limits import ZipSafetyLimits
+from app.scan_report_safety import contains_credentials, redact_report_credentials
 
 SCHEMA_VERSION = "openguard-cli-scan/3"
 _ECOSYSTEMS = ("npm", "pypi", "golang", "cargo", "maven", "unknown")
 _LIMITS = ZipSafetyLimits()
-_SENSITIVE = re.compile(r"(?i)(?:(?:api[_-]?key|secret|token|password)\s*[=:]|bearer\s+\S+)")
 _FAMILIES = _COPYLEFT_DECLARATION_FAMILIES
 _SEVERITIES = {
     **{_FAMILIES[identifier]: "strong" for identifier in COPYLEFT},
@@ -45,7 +45,7 @@ def _safe_text(value: str | None, fallback: str | None = None) -> str | None:
     for actual in (value, decoded):
         if (not actual.isprintable() or "\\" in actual or "://" in actual or "//" in actual
                 or actual.startswith("~") or _contains_absolute_path_fragment(actual)
-                or _SENSITIVE.search(actual)):
+                or contains_credentials(actual)):
             return fallback
     return value
 
@@ -124,6 +124,8 @@ def build_report(
     organization_policy: OrganizationPolicyDocument | None = None,
     waivers: WaiverExportBundle | None = None,
     single_root: bool = False,
+    policy_version_id: str | None = None,
+    policy_now: datetime | None = None,
 ) -> dict:
     """Project the saved dependency facts and apply the caller's exit policy."""
     if run.status not in {ScanStatus.COMPLETED, ScanStatus.PARTIAL} or run.project.root_digest is None:
@@ -202,6 +204,7 @@ def build_report(
     evaluation = evaluate_policy(
         policy_compatibility, policy=organization_policy, waivers=waivers,
         root_license_checks=root_checks, diagnostics=diagnostics, skipped_entries=skipped_entries,
+        policy_version_id=policy_version_id, now=policy_now,
     )
     policy_counts = evaluation["counts"]
     matches = {
@@ -215,7 +218,7 @@ def build_report(
     show_mode = single_root or any("root_dir" in row for row in root_packages) or any(
         item["code"] in DISCOVERY_GAPS for item in diagnostics
     )
-    return {
+    document = {
         "schema_version": SCHEMA_VERSION,
         "input": {"kind": input_kind, "name": _safe_text(input_name, "[redacted]"), "sha256": input_sha256,
                   "root_digest": run.project.root_digest.value,
@@ -239,6 +242,7 @@ def build_report(
         "diagnostics": sorted(diagnostics, key=_json_key),
         "policy": {"fail_on": sorted(set(fail_on)), "triggered": triggered, "exit_code": int(bool(triggered))},
     }
+    return redact_report_credentials(document)
 
 
 def _summary(document: dict) -> list[tuple[str, object]]:
@@ -337,14 +341,59 @@ def _table(headings, rows) -> list[str]:
     return result
 
 
-def render_report(document: dict, format: str) -> str:
+def _baseline_sections(document):
+    delta = document["baseline_diff"]
+    components = [
+        (state, (change["after"] or change["before"])["name"],
+         (change["after"] or change["before"])["root_dir"],
+         (change["before"] or {}).get("version"), (change["after"] or {}).get("version"),
+         (change["before"] or {}).get("declared_license"), (change["after"] or {}).get("declared_license"))
+        for state, changes in delta["components"].items() for change in changes if state != "unchanged"
+    ]
+    policy = delta["policy_evaluation"]
+    groups = {key: delta[key] for key in ("conflicts", "copyleft_findings", "root_license_checks", "diagnostics")}
+    groups.update(delta["license_compatibility"])
+    groups.update((key, changes) for key, changes in policy.items() if key != "waiver_changes")
+    groups["waivers"] = policy["waiver_changes"]
+    risks = []
+    for name, changes_by_state in groups.items():
+        for state, changes in changes_by_state.items():
+            if state == "unchanged":
+                continue
+            for change in changes:
+                before, after = change["before"] or {}, change["after"] or {}
+                ref = after or before
+                detail = ref.get("file_path") or ref.get("root_dir") or ref.get("rule_id")
+                risks.append((name, state, ref.get("name") or ref.get("waiver_id") or ref.get("code"),
+                              detail, before.get("status"), after.get("status"), after.get("reason_code")))
+    warnings = [(row["field"], _json_key(row["baseline"]), _json_key(row["current"]), row["message"])
+                for row in document["context_warnings"]]
+    return [
+        ("Baseline context warnings", ("Field", "Baseline", "Current", "Warning"), warnings),
+        ("Baseline component delta", ("Change", "Package", "Subroot", "Old version", "New version", "Old SPDX", "New SPDX"), components),
+        ("Baseline risk & policy delta", ("Dimension", "Change", "Subject", "Evidence or rule", "Before", "After", "Reason"), risks),
+    ]
+
+
+def render_report(document: dict, format: str, *, baseline_report: dict | None = None) -> str:
     if format == "json":
         return json.dumps(document, ensure_ascii=False, indent=2) + "\n"
     if format == "sarif":
         from app.headless_scan_sarif import render_sarif
-        return render_sarif(document)
+        return render_sarif(document, baseline_report=baseline_report)
     summary = _summary(document)
     sections = _sections(document)
+    if "baseline_diff" in document:
+        counts = document["baseline_diff"]["summary"]
+        summary.extend([
+            ("Baseline gate", ", ".join(document["policy"]["triggered"]) or "none"),
+            ("Baseline context changes", len(document["context_warnings"])),
+            ("Components added / removed / changed", " / ".join(str(counts["components"][key]) for key in ("added", "removed", "changed"))),
+        ])
+        summary.extend((key + " new / regressed / resolved / unchanged",
+                        " / ".join(str(values[state]) for state in ("new", "regressed", "resolved", "unchanged")))
+                       for key, values in counts["dimensions"].items())
+        sections.extend(_baseline_sections(document))
     if format == "markdown":
         lines = ["# OpenGuard scan", "", *_table(("Field", "Value"), summary)]
         for title, headings, rows in sections:

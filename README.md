@@ -1,19 +1,19 @@
-# OpenGuard v2.10.0
+# OpenGuard v3.0.0
 
 OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作台。它从项目输入中发现资源和依赖，关联许可证、声明用途和原文证据，并将研判及报告固定为可复核的版本。
 
 本包提供本机 `TEST_ONLY` 运行环境。版本和产品树见 [VERSION.json](VERSION.json)，文件校验见 [FILE_HASHES.json](FILE_HASHES.json)，实测范围见 [VALIDATION.md](VALIDATION.md)。这是本地里程碑，远程发布状态以 `VERSION.json` 为准。
 
-## v2.10.0 本地冻结
+## v3.0.0 本地冻结
 
-- SPDX 递归下降解析保留 `WITH`、`AND`、`OR` 语义，超出组合预算交人工复核。义务规则集为 `2026.12.1`，共 40 条。
-- TASK73B 修复了并发首开扫描库、同秒历史分页、长 npm 锁许可、未声明用途展示、迟到报告与 NOTICE 响应、Unicode 版本长度和随包 P0 Schema 共七项问题。
-- 受控 `openguard-action-plan/3` 扩展到 npm、PyPI、Go、Cargo 和 Maven，保留已存分析的读取与同键重放。工作台展示已绑定的子项目路径，8 件预构建 Web 文件共 1,311,802 B。
-- TASK74B 在固定本机模型上完成 44 次真实生成，22 个开发病例的 A2 全部首次采纳，Go、Cargo、Maven 各 1 例。A1 输出全部不可评分。结果限 AI 暂标的开发集，未覆盖独立 holdout 真机跑批、人工双盲标定及生产验收。
+- **基线 Diff 门禁与合规对比。** CLI 使用 `--baseline` 对比两份快照，结合 `--fail-on` 执行增量门禁。可用 `--strict-baseline-context` 验证上下文一致性。SARIF 2.1.0 通过 `baselineState` 标记状态，工作台调用 `GET /api/v1/scans/{target}/compliance-diff`，在 ScanDiff 显示同项目或跨快照比较。
+- **导出标准 SBOM。** CLI 支持 `--format cyclonedx` 和 `--format spdx`，分别生成 CycloneDX 1.5 与 SPDX 2.3 JSON。工作台 Report 从 `GET /api/v1/scans/{scan_id}/sbom?format=cyclonedx|spdx` 下载附件，产品的 `parse_cyclonedx_json` 与 `parse_spdx_json` 已回读核验，禁止 Gap 均为 0。
+- **可复用 CI 与可信零候选。** 仓库根目录的 Composite GitHub Action `action.yml` 复用离线单次扫描入口 `deployment/action_runner.py`。下游工作流样例见 `deployment/examples/openguard-pr-gate.yml`。Report V2 1.2 读取与输入和库存摘要绑定的 `notice_source_zero_candidates`，兼容 v1/v2 数据库。可信零候选可归档，证明缺失仍返回 503。包内含 8 件预构建 Web 产物，共 1,327,973 B。
+- **真机范围。** TASK80B2 在 Chrome `158.0.8127.108` 和固定本机 Ollama `0.33.3` 完成四项工作台闭环。顶部「▼更多格式」下拉宽度轻微裁切，附件实际下载通过，视觉优化留待 v3.1 或后续版本。
 
 ## 核心能力
 
-- **保存治理结论。** 在工作台的「报告归档与导出」选择 Report V2 1.2，可在同一份 HTML 或 JSON 里复核正式 Assessment、依赖证据、许可证兼容矩阵及归档当时的组织决策。系统从该账户的策略库读取激活或指定的策略版本，记录生效和被忽略的豁免，并核对该次 ZIP 的暂存根许可证明。以后撤回豁免、策略换版或豁免到期，按快照 ID 下载的附件仍保持创建时的字节。首次扫描零候选 ZIP 缺少暂存证明时，新建 1.2 返回 HTTP 503，可改选 1.0 或 1.1。已有 1.0、1.1 保持原字节读取。
+- **保存治理结论。** 在工作台的「报告归档与导出」选择 Report V2 1.2，可在同一份 HTML 或 JSON 里复核正式 Assessment、依赖证据、许可证兼容矩阵及归档当时的组织决策。系统从该账户的策略库读取激活或指定的策略版本，记录生效和被忽略的豁免，并核对该次 ZIP 的暂存根许可证明。以后撤回豁免、策略换版或豁免到期，按快照 ID 下载的附件仍保持创建时的字节。可信零候选 ZIP 可创建 1.2。证明缺失时返回 HTTP 503，可改选 1.0 或 1.1。已有 1.0、1.1 保持原字节读取。
 - **在 CI 中查看扫描发现。** 使用 `openguard.py scan --format sarif` 导出 SARIF 2.1.0。适用的组织豁免标记为 `external/accepted`，底层许可证不兼容仍保留独立告警。洁净项目的 `results` 为空，来源文件、可用的 SHA-256 和根包身份分别见 `artifacts` 和 `invocations[0].properties.root_packages`。路径使用经校验的相对位置，输出过滤宿主绝对路径和敏感文本，省略易变运行时间；豁免业务到期时间随审批记录保留。
 
 - **组织策略编排与可审计豁免治理。** 在风险中心创建或切换 `openguard-policy/1` 策略版本，查看每个依赖的原始许可证判断、命中的组织规则和 Evidence ID。`openguard-policy-evaluation/1` 单独记录组织的治理结论。策略可按许可证与用途配置，也可精确覆盖某一生态、包名和版本。
@@ -46,7 +46,7 @@ python3.12 openguard.py self-test
 python3.12 openguard.py start
 ```
 
-`verify_package.py` 核对清单中 995 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
+`verify_package.py` 核对清单中 1,014 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
 
 `self-test` 启动临时回环服务，使用隔离的 `TEST_ONLY` 账户与数据验证 `material-claims/4`、补材引起的 r1→r2 变化、历史 Result 的原字节和评估包下载。TASK54 产品基线的 37 项自检已实测通过。自检证据保存在该包的 `runtime/self-tests/`，服务在命令退出前停止。
 
@@ -102,7 +102,7 @@ docker run --rm --network none --security-opt no-new-privileges openguard:local 
 ### 从扫描到报告
 
 1. 上传待审查项目的 ZIP。可用 `samples/is-number-7.0.0-derived.zip` 熟悉流程，并声明商业使用、分发或修改等实际用途。
-2. 核对资源、依赖证据和 v4 概览。为样例补充 `samples/is-number-LICENSE.txt`，关联准确对象、版本和来源，再查看 r1 至 r2 的影响集。
+2. 核对资源、依赖证据和 v4 概览。将 `samples/is-number-LICENSE.txt` 的原字节复制为 `LICENSE.txt` 后补充，关联准确对象、版本和来源，再查看 r1 至 r2 的影响集。
 3. 保存正式 Assessment 和报告快照，再下载 HTML 或 JSON。交接材料和版本依据时，可导出当前 Result 的完整评估包。
 
 `samples/http-server.bundle` 是固定本地 Git 样例。启动器核对其摘要，并使用该固定离线来源。样例和第三方归属见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。
@@ -115,6 +115,8 @@ docker run --rm --network none --security-opt no-new-privileges openguard:local 
 python3.12 -B application/benchmarks/run_bench_v2.py --output-dir ../bench-v2-results
 python3.12 -B application/benchmarks/ablation_v4.py --mode deterministic-stub --output-dir ../ablation-stub-results
 ```
+
+冻结 Bench-v2 原协议实测主例 39/40、断言 184/185、校准 1/1、严重安全错误 0。唯一差异 `gov_unstaged_archive` 因可信零候选返回 200，旧金标为 503。同一输入删除证明后恢复 503 的对照单列。
 
 基准清单包含 41 例。主集覆盖 npm、PyPI、Go、Rust、Java 与治理场景，按家族划分为 25 个开发病例与 15 个留出病例，另有 `is-number@7.0.0` 历史对照。运行器先用冻结的 JSON Schema 校验清单及材料身份，再在隔离数据中扫描、归档并导出结果。[清单契约](application/schemas/bench/v2/manifest.schema.json) · [数据集](application/benchmarks/bench_v2/manifest.json)
 
@@ -139,7 +141,7 @@ TASK74B 使用同一固定本机模型（Ollama `0.33.3` 与 `qwen3:4b-instruct-
 - **v2.7.0** 已交付账户内的组织策略编排与可审计豁免审批流。
 - **v2.8.0** 已实现 Report V2 1.2 不可变治理归档与离线 SARIF 2.1.0 导出。
 - **v2.9.0** 已交付 OpenGuard-Bench v2 五生态离线评测底座与本地 Qwen3 4B 的 A0/A1/A2 真机消融实测。
-- **v2.10.0** 本地冻结并通过官方 OpenGuard CI 4/4。涵盖 SPDX 递归下降解析、`2026.12.1` 的 40 条义务规则、TASK73B 七项修复、Monorepo 有界多根与 `--single-root`、五生态受控 v4，以及 TASK74B 真机复消融。
-- **v3.0.0** 规划扩展受控规则、提供 GitHub Action 模板并完善开源社区治理。
+- **v2.10.0** 已发布并经 PR #8 收编至受保护主分支。涵盖 SPDX 递归下降解析、`2026.12.1` 的 40 条义务规则、TASK73B 七项修复、Monorepo 有界多根与 `--single-root`、五生态受控 v4，以及 TASK74B 真机复消融。
+- **v3.0.0** 工程 CI 4/4，本地冻结新增增量门禁、标准 SBOM、Action 接入和可信零候选归档。公开发布等待独立终验。
 
 OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。第三方组件按各自许可归属，见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。

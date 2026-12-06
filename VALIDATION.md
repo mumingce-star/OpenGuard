@@ -1,3 +1,36 @@
+# OpenGuard v3.0.0 验证记录
+
+TASK81 官方 Run 47608487325 在创建作业前因作业级 runner.temp 表达式校验失败而硬停。TASK81B 修复提交 `e6e500106876d692677d214e58cfd88c2029cee5` 将两个捕获变量移至步骤级，并新增静态作用域护栏。
+修复提交的 push 触发 OpenGuard CI Run 47617372380，实际 4/4 success，attempt 1。[官方运行记录](https://github.com/mumingce-star/OpenGuard/actions/runs/47617372380)
+
+| 官方托管作业 | Job ID | 结论 |
+| --- | ---: | --- |
+| cross-platform-python-and-selftest (macos-latest) | 145980488481 | success |
+| cross-platform-python-and-selftest (ubuntu-latest) | 145980488687 | success |
+| docker-build-and-smoke | 145980488714 | success |
+| frontend-node-and-build | 145980488689 | success |
+
+## 冻结后五项冷验
+
+冷验作用于最终 ZIP 的原解压树及同字节兄弟副本。实测结果、唯一本地冻结提交与双构 ZIP 的 SHA-256 由包外 `output/releases/v3.0.0/TASK81B_RECEIPT.md` 绑定。
+
+| 核验项 | 门禁 |
+| --- | --- |
+| 1 | 1,015 个成员与权限，1,014/1,014 文件摘要，启动器和嵌套归档安全检查。 |
+| 2 | 自检 37/37，CLI 四格式与双 SBOM 回读、基线增量和 Action Runner 五份产物，产品版本 3.0.0。 |
+| 3 | 确定性替身消融 A2 22/22 适用，严重安全错误、伪引、非法动作、漏选均为 0。 |
+| 4 | Bench-v2 维持原协议并单列删行对照，官方 Python 847/847，前端工作流 195/195、package 206/206、扫描部署配置 33/33。 |
+| 5 | 离线 FastAPI 生命周期，健康检查、零候选归档、跨快照差分与双 SBOM 各返回 200。应用 API 版本仍为 0.1.0。 |
+
+## 独立分母与继承实证
+
+TASK78、TASK79 和 TASK80 集成后，Python 官方选择器 847/847，Notice 独立四套 163/163，前端真实 ASGI 5+1+1，Action Runner 四态退出 0/1/0/2，原生自检 37/37。TASK81B 增补扫描配置护栏后为 33/33。以上分母单列。
+冻结 Bench-v2 原协议为 39/40 主例、184/185 断言、校准 1/1、严重安全错误 0。唯一差异 gov_unstaged_archive 有可信证明返回 200，旧金标为 503。同一病例删行后恢复 503，见包外 logs/bench-v2-proof-control.json。
+TASK80B 首轮合规硬停的证据原位保留。TASK80B2 用 Chrome 158.0.8127.108 与本机固定 Ollama 0.33.3 完成四项闭环。工作台创建 201、生成一次 200、刷新读取 200、追加模型调用 0。模型阶段实测 12,443 ms，四条引文逐字节核对。两种浏览器实盘 SBOM 均为 5 节点、4 边、0 禁止 Gap。
+TASK80B2 回执 SHA-256 为 `f0ae79b755c811694730552fb42aeba1eb66e4f8d37b6b901f2b527b141f895e`。五个产品子树及 Action 与该实测基线一致。页面非回环与底层外部 TCP 均为 0，Chrome 自身的后台 URL 启动事件单列。顶部「▼更多格式」下拉宽度轻微裁切已如实登记。TASK81B 冻结及冷验阶段实时 Ollama 和 Chrome 均为 0 次。
+
+---
+
 # OpenGuard v2.10.0 验证记录
 
 官方 OpenGuard CI Run [47304433137](https://github.com/mumingce-star/OpenGuard/actions/runs/47304433137) 绑定工程提交 `9f7a105e0e2de5629bae2a15b4ac0317697c3a1e` 的 push，1 次 attempt 的有效结果为 4/4 success。

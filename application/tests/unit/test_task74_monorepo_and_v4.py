@@ -1,6 +1,7 @@
 """Public ZIP and CLI regressions for bounded discovery and saved v4 bindings."""
 
 import json
+import sqlite3
 import subprocess
 import sys
 from contextlib import closing
@@ -228,13 +229,20 @@ def test_task74_partial_v12_keeps_independent_staging_gate(gateway):
         assert stored.run.status.value == "partial"
         assert any(error.code == "monorepo_depth_limit_exceeded" for error in stored.run.errors)
         assessment_route, _ = _assessment(gateway, owner, route, gateway.project(route)["scan_ref"])
-        response = gateway.client.post(assessment_route + "/report-v2", headers=_headers(owner),
+        report_route = assessment_route + "/report-v2"
+        response = gateway.client.post(report_route, headers=_headers(owner),
             json={"schema_version": "1.2", "idempotency_key": "task74-partial-v12"})
-        assert response.status_code == (200 if add_license else 503), response.text
-        if add_license:
-            attachment = gateway.client.get(assessment_route + "/report-v2/" + response.json()["snapshot_id"])
-            assert attachment.status_code == 200 and b"monorepo_depth_limit_exceeded" in attachment.content
-        else:
+        assert response.status_code == 200, response.text
+        attachment = gateway.client.get(report_route + "/" + response.json()["snapshot_id"])
+        assert attachment.status_code == 200 and b"monorepo_depth_limit_exceeded" in attachment.content
+        if not add_license:
+            db_path = gateway.roots[owner["user"]["id"]] / "notice_source.db"
+            with closing(sqlite3.connect(db_path)) as db, db:
+                deleted = db.execute("DELETE FROM notice_source_zero_candidates WHERE scan_id=?", (stored.run.id,))
+                assert deleted.rowcount == 1
+            response = gateway.client.post(report_route, headers=_headers(owner),
+                json={"schema_version": "1.2", "idempotency_key": "task74-partial-unverified"})
+            assert response.status_code == 503, response.text
             assert response.json()["error"]["details"]["reason"] == "report_governance_source_unavailable"
 
 

@@ -525,6 +525,7 @@ def create_app(
     assistant_service=None,
     root_license_reader=None,
     policy_service=None,
+    compliance_root_license_reader=None,
 ) -> FastAPI:
     if zip_dispatcher is not None:
         # Durable lifecycle ownership is deliberately all-or-nothing.  An
@@ -727,6 +728,9 @@ def create_app(
         finally:
             persistent_capacity.lock.release()
 
+    from app.api.compliance_diff import API_PATH as compliance_diff_path, router as compliance_diff_router
+    from app.api.sbom import API_PATH as sbom_path, router as sbom_router
+
     @app.middleware("http")
     async def add_request_id(
         request: Request,
@@ -735,7 +739,9 @@ def create_app(
         request.state.request_id = f"req_{uuid4()}"
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
-        if (request.url.path.startswith(("/api/v1/policies", "/api/v1/waivers"))
+        if request.method == "GET" and getattr(request.scope.get("route"), "path", None) in {compliance_diff_path, sbom_path}:
+            response.headers["Cache-Control"] = "private, no-store"
+        elif (request.url.path.startswith(("/api/v1/policies", "/api/v1/waivers"))
                 or request.url.path.endswith("/policy-evaluation")):
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -774,7 +780,14 @@ def create_app(
                 status_code=400, code="invalid_argument",
                 message="Remediation task parameters are invalid.", reason="request_invalid",
             ))
-        if request.method == "GET" and getattr(route, "path", None) == "/api/v1/scans/{target_scan_id}/diff":
+        if request.method == "GET" and getattr(route, "path", None) == sbom_path:
+            return _error_response(request, ApiError(
+                status_code=400, code="invalid_argument",
+                message="SBOM query parameters are invalid.", reason="request_invalid",
+            ))
+        if request.method == "GET" and getattr(route, "path", None) in {
+            "/api/v1/scans/{target_scan_id}/diff", compliance_diff_path,
+        }:
             return _error_response(request, ApiError(
                 status_code=400, code="invalid_argument",
                 message="Diff parameters are invalid.", reason="request_invalid",
@@ -831,6 +844,8 @@ def create_app(
             return _error_response(request, storage_error(error))
 
         app.include_router(policy_router(policy_service))
+    app.include_router(compliance_diff_router(compliance_root_license_reader))
+    app.include_router(sbom_router())
     app.include_router(_router())
     from app.api.p2 import router as p2_router
     app.include_router(p2_router())
@@ -965,7 +980,7 @@ def create_default_app(
     report_v2_service = None
     notice_draft_service = None
     notice_lifecycle = None
-    root_license_reader = None
+    root_license_reader = report_root_license_reader = None
     if v4_enabled == "1":
         from app.assessment.service import AssessmentService
         from app.assessment.store import AssessmentStore
@@ -1139,7 +1154,7 @@ def create_default_app(
     from app.policy.service import PolicyService
     return create_app(
         registry,
-        policy_service=PolicyService(policy_store, root_license_reader=root_license_reader),
+        policy_service=PolicyService(policy_store, root_license_reader=report_root_license_reader),
         zip_runtime=runtime,
         git_runtime=git_runtime,
         report_store=report_store,
@@ -1155,6 +1170,7 @@ def create_default_app(
         profile_service=profile_service,
         progress_event_store=progress_event_store,
         root_license_reader=root_license_reader,
+        compliance_root_license_reader=report_root_license_reader,
     )
 
 

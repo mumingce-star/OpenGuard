@@ -305,6 +305,8 @@ def test_bound_record_cannot_be_published_without_trusted_binding_service(env):
     with pytest.raises(NoticeSourceStoreError) as caught:
         env.source.stage(caller_bound)
     assert caught.value.code == 'invalid_argument'
+    with pytest.raises(NoticeSourceStoreError, match='invalid_argument'):
+        env.source.record_zero_candidates(forged)
     # Exercise the former bypass if it exists; never merely omit the dangerous call.
     for name in ('put', 'save', 'upsert', 'save_binding', '_save_binding'):
         method = getattr(env.source, name, None)
@@ -316,7 +318,7 @@ def test_bound_record_cannot_be_published_without_trusted_binding_service(env):
     assert env.reader.read(env.run.id, '0' * 64, forged['assessment_id'], 1) is None
     assert source_rows(env) == before
     assert {n for n in dir(env.source) if not n.startswith('_') and callable(getattr(env.source, n))} == {
-        'initialize', 'stage', 'replace_unbound_stage'}
+        'initialize', 'stage', 'replace_unbound_stage', 'record_zero_candidates'}
     assert not hasattr(env.source, '_save_binding')
     assert not hasattr(env.source, '_load_for_binding')
     assert read(env) is None

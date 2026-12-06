@@ -282,6 +282,7 @@ function timestamp(primary: unknown, fallback: unknown): string | null {
   return null;
 }
 function scanRoute(id: string) { return "/scans/" + encodeURIComponent(id); }
+export function scanApiUrl(id: string) { return base + scanRoute(id); }
 export function reportDownloadUrl(id: string, format: ReportFormat) {
   if (!formats.includes(format)) throw new Error("未知报告格式。");
   return base + scanRoute(id) + "/report?format=" + format + "&download=true";

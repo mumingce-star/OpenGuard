@@ -93,7 +93,14 @@ class NoticeSourceLifecycle:
         if completed is None or stored.run.status.value not in {"completed", "partial"}:
             return
         try:
-            if completed.result.consumer_result.collection is None:
+            notice = completed.result.consumer_result.notice
+            if notice is None:
+                return
+            if notice.collection is None:
+                if notice.selection.candidates == () and not notice.selection.truncated:
+                    zero = self.adapter.admit_terminal_zero_candidates(completed, scan_id=stored.run.id,
+                        expected_registry_revision=stored.revision)
+                    self.source_store.record_zero_candidates(zero)
                 return
             value = self.adapter.admit_terminal_ingestion(completed, scan_id=stored.run.id,
                 expected_registry_revision=stored.revision)
