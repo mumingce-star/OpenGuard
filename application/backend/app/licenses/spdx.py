@@ -180,6 +180,43 @@ def parse_license_expression(text: str) -> ParsedLicenseExpression:
     return ParsedLicenseExpression(text.strip(), (), (), False)
 
 
+def license_token_diagnostics(text: str) -> tuple[list[str], list[str], list[str]]:
+    """Describe the lexemes of an unsupported declaration without repairing it."""
+    tokens = _LEXEMES.findall(text)
+    leaves, unknown, exceptions = set(), set(), set()
+    part = []
+
+    def finish_term():
+        if part:
+            value = " ".join(part)
+            license_id = _ALIASES.get(_canonical_token(value))
+            if license_id:
+                leaves.add(license_id)
+            else:
+                unknown.add(value)
+            part.clear()
+
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        index += 1
+        if token.upper() == "OR" and index < len(tokens) and tokens[index].lower() == "later":
+            part.extend((token, tokens[index]))
+            index += 1
+        elif token.upper() == "WITH":
+            finish_term()
+            if index < len(tokens) and tokens[index].upper() not in {"(", ")", "AND", "OR", "WITH"}:
+                if tokens[index].lower() not in _EXCEPTIONS:
+                    exceptions.add(tokens[index])
+                index += 1
+        elif token.upper() in {"(", ")", "AND", "OR"}:
+            finish_term()
+        else:
+            part.append(token)
+    finish_term()
+    return sorted(leaves), sorted(unknown), sorted(exceptions)
+
+
 class ExpressionBudgetExceeded(ValueError):
     """A supported declaration has too many alternative obligation bundles to compare safely."""
 

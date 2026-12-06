@@ -48,7 +48,7 @@ from app.licenses.compatibility_models import LicenseCompatibilityResponse
 from app.api.git_scan import GitScanRuntime
 from app.api.zip_scan import MULTIPART_REQUEST_MAX_BYTES, RequestBodyTooLarge, ZipScanRuntime
 from app.domain.models import Ecosystem, Evidence, FindingOutcome, ReportFormat, ReportLink, Severity, VerificationStatus
-from app.local_accounts import ACCOUNT_ID, is_policy_write_path
+from app.local_accounts import ACCOUNT_ID, EXPRESSION_EVALUATION_PATH, is_policy_write_path
 from app.persistence import SQLiteScanRunRegistry, ZipDispatchStore
 from app.pipeline.zip_dispatcher import ZipDispatcher
 from app.reporting import PipelineReportPublisher, ReportArtifactStore
@@ -621,14 +621,19 @@ def create_app(
                     and segments[4] == 'assessments' and segments[6:8] == ['p2', 'official-sources']
                     and segments[8] in {'adopt', 'fetch', 'analyze'})
         policy_write = policy_service is not None and request.method == "POST" and is_policy_write_path(path)
-        if task_write or report_write or existing_write or profile_write or notice_write or p2_write or policy_write:
+        expression_write = request.method == "POST" and path == EXPRESSION_EVALUATION_PATH
+        if task_write or report_write or existing_write or profile_write or notice_write or p2_write or policy_write or expression_write:
             from urllib.parse import urlsplit
             configured = os.environ.get("OPENGUARD_WEB_ORIGINS", "http://127.0.0.1:8080,http://localhost:8080")
             allowed = configured.split(",")
             origin = request.headers.get("origin")
             if any(urlsplit(x).hostname not in {"127.0.0.1", "localhost", "::1"} or urlsplit(x).scheme != "http" for x in allowed):
                 return _error_response(request, ApiError(status_code=503,code="origin_configuration_invalid",message="本地来源配置不可用。",reason="origin_configuration_invalid"))
-            if (policy_write and origin is None) or (origin is not None and origin not in allowed) or request.headers.get("sec-fetch-site") == "cross-site":
+            if expression_write and any(len(request.headers.getlist(key)) > 1
+                                        for key in ("origin", "sec-fetch-site", "content-type", "content-length")):
+                return _error_response(request, ApiError(status_code=400, code="invalid_argument",
+                                       message="Ambiguous request headers.", reason="request_invalid"))
+            if ((policy_write or expression_write) and origin is None) or (origin is not None and origin not in allowed) or request.headers.get("sec-fetch-site", "").lower() == "cross-site":
                 return _error_response(request, ApiError(status_code=403,code="origin_rejected",message="仅允许本地产品页面提交此操作。",reason="origin_rejected"))
             if request.method in {"POST", "PATCH"}:
                 if request.headers.get("content-type", "").split(";")[0] != "application/json":
@@ -639,12 +644,23 @@ def create_app(
                 limit = 98304 if p2_write and segments[7] == 'materials' else 16384
                 if policy_write and path == "/api/v1/policies":
                     limit = 262144
+                if expression_write:
+                    from app.api.rules_workbench import EXPRESSION_BODY_LIMIT
+                    limit = EXPRESSION_BODY_LIMIT
                 async for chunk in request.stream():
                     size += len(chunk)
                     if size > limit:
                         return _error_response(request, ApiError(status_code=413,code="request_too_large",message="问题内容超过请求容量。",reason="request_too_large"))
                     chunks.append(chunk)
                 request._body = b"".join(chunks)
+                if expression_write:
+                    from app.p1.report_v2_integrity import strict_json
+                    try:
+                        if not isinstance(strict_json(request._body), dict):
+                            raise ValueError
+                    except ValueError:
+                        return _error_response(request, ApiError(status_code=422, code="expression_request_invalid",
+                                               message="Invalid expression request.", reason="request_invalid"))
                 if policy_write:
                     from app.api.policy import validate_write
                     try:
@@ -732,6 +748,7 @@ def create_app(
     from app.api.sbom import API_PATH as sbom_path, router as sbom_router
     from app.api.sarif import API_PATH as sarif_path, router as sarif_router
     from app.api.report_v2 import INDEX_PATH as report_v2_index_path
+    from app.api.rules_workbench import CATALOG_PATH as rules_path, router as rules_router
 
     @app.middleware("http")
     async def add_request_id(
@@ -744,7 +761,7 @@ def create_app(
         if request.method == "GET" and getattr(request.scope.get("route"), "path", None) in {compliance_diff_path, sbom_path, sarif_path}:
             response.headers["Cache-Control"] = "private, no-store"
         elif (request.url.path.startswith(("/api/v1/policies", "/api/v1/waivers"))
-                or request.url.path in {"/api/v1/policy-audit-events", report_v2_index_path}
+                or request.url.path in {"/api/v1/policy-audit-events", report_v2_index_path, rules_path, EXPRESSION_EVALUATION_PATH}
                 or request.url.path.endswith("/policy-evaluation")):
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -756,6 +773,9 @@ def create_app(
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(request: Request, _: RequestValidationError) -> JSONResponse:
         route = request.scope.get("route")
+        if request.url.path == EXPRESSION_EVALUATION_PATH:
+            return _error_response(request, ApiError(status_code=422, code="expression_request_invalid",
+                                   message="Invalid expression request.", reason="request_invalid"))
         if '/p2/' in (getattr(route, 'path', '') or ''):
             from app.api.p2 import error_response
             from app.p2.contract import P2Error
@@ -850,6 +870,7 @@ def create_app(
     app.include_router(compliance_diff_router(compliance_root_license_reader))
     app.include_router(sbom_router())
     app.include_router(sarif_router(compliance_root_license_reader))
+    app.include_router(rules_router())
     app.include_router(_router())
     from app.api.p2 import router as p2_router
     app.include_router(p2_router())
