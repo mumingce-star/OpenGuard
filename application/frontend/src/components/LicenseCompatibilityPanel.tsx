@@ -308,7 +308,7 @@ export function LicenseCompatibilityView({
           ))}
         </div>
 
-          {report.matrix.licenses.length >= 2 && (
+          {report.matrix.licenses.length > 0 && (
             <div className="og-compat-matrix-wrap">
               <table className="og-compat-matrix" aria-label="依赖许可证 N×N 兼容矩阵">
                 <thead>

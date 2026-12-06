@@ -28,6 +28,7 @@ function render({ reduced = false, hash = '', missing = false } = {}) {
       : name === 'react' ? { useEffect: fn => effects.push(fn), useState: initial => [initial, () => {}] }
       : name === 'react-dom' ? { flushSync: fn => fn() }
       : name.endsWith('/components/ui') ? { Header: 'Header', useNotice: () => () => {}, download() {} }
+      : name.endsWith('/components/SarifInspectorDrawer') ? { SarifControls: 'SarifControls' }
       : name.endsWith('/services/sbomExport') ? { canExportSbom: () => false, sbomFormats: [] }
       : name.endsWith('/services/scans') ? { reportDownloadUrl: () => '/download' }
       : name.endsWith('/services/assessmentPresentation') ? { presentDiagnostic: d => ({ title: d.code, detail: d.message }) }

@@ -443,6 +443,7 @@ async function reportPageHarness(exactResponse, { scanId = 'scn_1', snapshotId =
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { ...r.shared, module: m, exports: m.exports, require: name => name === 'react' ? hooks
     : name === 'react/jsx-runtime' ? { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) }
+    : name.endsWith('/components/ReportSnapshotIndex') ? { ReportSnapshotIndex: 'ReportSnapshotIndex' }
     : name.endsWith('/components/ui') ? { Header: 'Header', Panel: 'Panel', ActionButton: 'button', useNotice: () => () => {} }
     : r.load(name.replace(/^\.\.\//, '') + '.ts') });
   const query = new URLSearchParams('assessment_id=asm_old');

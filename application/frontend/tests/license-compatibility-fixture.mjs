@@ -129,6 +129,9 @@ export function loadPanel() {
         if (specifier === '../types/domain') return domain;
         if (specifier === '../services/licenseCompatibility') return compatService;
         if (specifier === '../services/scans') return { ApiError: class ApiError extends Error {} };
+        if (specifier === './ScanEvidenceDrawer') return {
+          EvidenceIds: ({ ids }) => React.createElement('span', null, ids.join('、')),
+        };
         if (specifier === './ui') return ui;
         if (specifier === './LicenseCompatibilityPanel.css') return {};
         return require(specifier);

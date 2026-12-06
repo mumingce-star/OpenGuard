@@ -17,7 +17,7 @@ const { outputText } = ts.transpileModule(page, { compilerOptions: {
 vm.runInNewContext(outputText, {
   ...r.shared, module, exports: module.exports,
   require: name => name === 'react' || name === 'react/jsx-runtime' ? require(name)
-    : name.endsWith('/components/ui') ? {} : r.load(name.replace(/^\.\.\//, '') + '.ts'),
+    : (name.endsWith('/components/ui') || name.endsWith('/components/ReportSnapshotIndex')) ? {} : r.load(name.replace(/^\.\.\//, '') + '.ts'),
 });
 
 function render(root_license_checks) {

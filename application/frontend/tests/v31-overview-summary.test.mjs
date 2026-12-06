@@ -27,6 +27,7 @@ function overviewHarness(data) {
     '../services/policyGovernance': { readPolicyEvaluation: data.policy },
     '../services/licenseCompatibility': { readLicenseCompatibility: data.compatibility },
     '../services/sbomExport': runtime().load('services/sbomExport.ts'),
+    '../services/sarifExport': runtime().load('services/sarifExport.ts'),
   };
   const source = readFileSync(new URL('../src/pages/Overview.tsx', import.meta.url), 'utf8');
   const code = ts.transpileModule(source, {
