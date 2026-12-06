@@ -55,7 +55,9 @@ function itemLabel(item: ScanHistoryItem) {
     : item.source;
 }
 
-function HistoryRow({ item, open, report, assessment }: { item: ScanHistoryItem; open: () => void; report: () => void; assessment: () => void }) {
+function HistoryRow({ item, open, report, assessment, compare }: {
+  item: ScanHistoryItem; open: () => void; report: () => void; assessment: () => void; compare?: () => void;
+}) {
   const partial = item.status === "partial";
   const activate = (event: KeyboardEvent<HTMLLIElement>) => {
     if (event.target !== event.currentTarget) return;
@@ -127,6 +129,8 @@ function HistoryRow({ item, open, report, assessment }: { item: ScanHistoryItem;
         <span>打开任务</span><ArrowGlyph />
       </button>
       {(item.status === "completed" || item.status === "partial") && <button type="button" onClick={event => { event.stopPropagation(); report(); }}>查看报告</button>}
+      {compare && (item.status === "completed" || item.status === "partial") &&
+        <button type="button" onClick={event => { event.stopPropagation(); compare(); }}>与历史扫描对比</button>}
       {item.latest_assessment && <button type="button" className="og-history-assessment-link" onClick={event => { event.stopPropagation(); assessment(); }}>查看评估</button>}
       </div>
     </li>
@@ -213,13 +217,13 @@ export function History({
 
   function open(item: ScanHistoryItem) {
     const target = historyTarget(item);
-    const detailQuery = new URLSearchParams();
+    const detailQuery = new URLSearchParams({ from: historyPath(query) });
     if (target.assessmentId) detailQuery.set("assessment_id", target.assessmentId);
     go(scanPath(item.scan_id, target.page, "api", detailQuery));
   }
 
   function openPage(item: ScanHistoryItem, page: "report" | "assessment") {
-    const detailQuery = new URLSearchParams();
+    const detailQuery = new URLSearchParams({ from: historyPath(query) });
     if (item.latest_assessment) detailQuery.set("assessment_id", item.latest_assessment.assessment_id);
     go(scanPath(item.scan_id, page, "api", detailQuery));
   }
@@ -338,7 +342,8 @@ export function History({
         <div className="og-history-table" role="region" aria-label="扫描记录列表" tabIndex={0}>
           <div className="og-history-columns" aria-hidden="true"><span>扫描项目 / 版本</span><span>扫描状态</span><span>扫描时间</span><span>资源与证据</span><span>已有评估</span><span>操作</span></div>
           <ol className="og-history-list">
-            {result.items.map((item) => <HistoryRow key={item.scan_id} item={item} open={() => open(item)} report={() => openPage(item, "report")} assessment={() => openPage(item, "assessment")} />)}
+            {result.items.map((item) => <HistoryRow key={item.scan_id} item={item} open={() => open(item)} report={() => openPage(item, "report")} assessment={() => openPage(item, "assessment")}
+              compare={() => go(scanPath(item.scan_id, "diff", "api", new URLSearchParams({ from: historyPath(query) })))} />)}
           </ol>
         </div>
       ) : null}

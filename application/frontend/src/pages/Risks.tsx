@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Scan, Handling } from "../types/domain";
 import {
   handlingLabels,
@@ -31,6 +31,18 @@ export function Risks({
   filter: (k: string, v: string) => void;
   open: (id: string) => void;
 }) {
+  const policyRef = useRef<HTMLElement>(null);
+  const compatibilityRef = useRef<HTMLElement>(null);
+  const panel = query.get("panel");
+  useEffect(() => {
+    const target = panel === "policy" ? policyRef.current : panel === "compatibility" ? compatibilityRef.current : null;
+    if (!target) return;
+    const frame = requestAnimationFrame(() => {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [panel, scan.id]);
   const rows = filterRisks(scan, query);
   const groups = groupRisks(scan, rows);
   const counts = riskCounts(rows);
@@ -52,8 +64,12 @@ export function Risks({
           </div>)}
         </details>
       </Panel>}
-      <LicenseCompatibilityPanel key={scan.id} scan={scan} />
-      <PolicyGovernancePanel scan={scan} />
+      <section ref={compatibilityRef} tabIndex={-1} aria-label="许可证兼容性依据" style={{ scrollMarginTop: 88 }}>
+        <LicenseCompatibilityPanel key={scan.id} scan={scan} />
+      </section>
+      <section ref={policyRef} tabIndex={-1} aria-label="组织策略依据" style={{ scrollMarginTop: 88 }}>
+        <PolicyGovernancePanel scan={scan} />
+      </section>
       <div className="og-filters">
         <label className="og-field">
           搜索风险
@@ -134,11 +150,13 @@ export function RiskDetail({
   scan,
   riskId,
   back,
+  backLabel = "返回风险列表（保留筛选）",
   reload,
 }: {
   scan: Scan;
   riskId: string;
   back: () => void;
+  backLabel?: string;
   reload: () => void;
 }) {
   const risk = scan.risks.find((r) => r.id === riskId),
@@ -148,7 +166,7 @@ export function RiskDetail({
   if (!risk)
     return (
       <Empty title="风险编号不存在" detail={"当前任务中没有 " + riskId}>
-        <button onClick={back}>返回风险列表</button>
+        <button onClick={back}>{backLabel}</button>
       </Empty>
     );
   const resource = scan.resources.find((r) => r.id === risk.resourceId);
@@ -168,7 +186,7 @@ export function RiskDetail({
   return (
     <>
       <button className="og-back" onClick={back}>
-        ← 返回风险列表（保留筛选）
+        ← {backLabel}
       </button>
       <Header
         title={risk.title}

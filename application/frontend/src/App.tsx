@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Scan } from "./types/domain";
-import { useRoute, readRoute, historyPath, scanPath, type Page } from "./hooks/useRoute";
+import { useRoute, readRoute, historyPath, scanPath, currentResultReturnPath, resultReturnPath, type Page } from "./hooks/useRoute";
 import { useScan } from "./hooks/useScan";
 import { createDemo } from "./services/scans";
 import { isFixedSourceScan } from "./services/fixedSourceNotice";
@@ -137,8 +137,13 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
       const current = readRoute();
       query = reportNavigationQuery(current.scanId, route.scanId, current.query).toString();
     }
+    const params = new URLSearchParams(query);
+    if (page === "diff" && route.page === "overview") {
+      const from = currentResultReturnPath(route.scanId, route.mode);
+      if (from) params.set("from", from);
+    }
     if (page === "history")
-      go(historyPath(new URLSearchParams(query)));
+      go(historyPath(params));
     else if (page === "new-scan" || !route.scanId)
       go("/app/new-scan?mode=" + route.mode);
     else
@@ -147,7 +152,7 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
           route.scanId,
           page as Page,
           route.mode,
-          new URLSearchParams(query),
+          params,
           riskId,
         ),
       );
@@ -184,6 +189,15 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
       <span className="og-nav-group-title">辅助工具</span>{items.filter(([p]) => p === 'assistant' || p === 'history').reverse().map(item => navButton(item, false))}
     </>}</nav>;
   }
+  const sourcePath = resultReturnPath(route.query.get("from"), route.scanId, route.mode);
+  const canReturnToSource = sourcePath && sourcePath !== window.location.pathname + window.location.search + window.location.hash;
+  function scanResultLink(page: "report" | "report-v2" | "risks", riskId?: string) {
+    const current = readRoute();
+    const params = reportNavigationQuery(current.scanId, route.scanId, current.query);
+    const from = currentResultReturnPath(route.scanId, route.mode);
+    if (from) params.set("from", from);
+    return scanPath(route.scanId, page, route.mode, params, riskId);
+  }
   const active = scan && ["queued", "running"].includes(scan.status);
   let content;
   if (route.page === "new-scan")
@@ -206,7 +220,7 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
       </Empty>
     );
   else if (route.page === "diff")
-    content = <ScanDiff targetId={route.scanId} mode={route.mode} query={route.query} go={go} />;
+    content = <ScanDiff targetId={route.scanId} mode={route.mode} query={route.query} go={go} updateQuery={filter} />;
   else if (loading)
     content = (
       <Empty
@@ -269,9 +283,12 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
         scan={scan}
         riskId={route.riskId}
         reload={reload}
-        back={() =>
-          go(scanPath(scan.id, "risks", scan.mode, route.query), true)
-        }
+        backLabel={canReturnToSource ? "返回来源页面" : undefined}
+        back={() => {
+          const params = new URLSearchParams(route.query);
+          params.delete("from");
+          go(canReturnToSource ? sourcePath : scanPath(scan.id, "risks", scan.mode, params), true);
+        }}
       />
     ) : (
       <Risks
@@ -289,15 +306,20 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
         scan={scan}
         query={route.query}
         filter={filter}
-        openRisk={(id) => navigate("risks", "", id)}
+        openRisk={(id, resourceId) => {
+          filter("resource_id", resourceId);
+          go(scanResultLink("risks", id));
+        }}
       />
     );
   else if (route.page === "graph") content = <Graph scan={scan} query={route.query} filter={filter} />;
   else if (route.page === "remediation") content = <Remediation scan={scan} query={route.query} filter={filter} openRisk={id => navigate("risks", "", id)} />;
-  else if (route.page === "report") content = <Report key={scan.mode + scan.id} scan={scan} />;
-  else if (route.page === "report-v2") content = <ReportV2 key={scan.mode + scan.id} scan={scan} query={route.query} open={(assessmentId, snapshotId) => {
+  else if (route.page === "report") content = <Report key={scan.mode + scan.id} scan={scan}
+    riskLink={id => scanResultLink("risks", id)} archiveLink={() => scanResultLink("report-v2")} go={go} />;
+  else if (route.page === "report-v2") content = <ReportV2 key={scan.mode + scan.id} scan={scan} query={route.query} scanReportLink={scanResultLink("report")} go={go} open={(assessmentId, snapshotId) => {
     const current = readRoute();
     const params = reportSnapshotQuery(current.scanId, scan.id, current.query, assessmentId, snapshotId);
+    if (canReturnToSource) params.set("from", sourcePath);
     go(scanPath(scan.id, "report-v2", scan.mode, params));
   }} />;
   return (
@@ -426,6 +448,8 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
                   {(route.page !== "assessment" || !scan.diagnostics?.length) && <button onClick={reload}>重新查询</button>}
                 </div>
               )}
+              {canReturnToSource && ["resources", "report", "report-v2", "diff"].includes(route.page) &&
+                <div className="og-actions"><button type="button" onClick={() => go(sourcePath, true)}>返回来源页面</button></div>}
               {content}
             </main>
           </div>

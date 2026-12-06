@@ -28,10 +28,10 @@ export function Resources({
   scan: Scan;
   query: URLSearchParams;
   filter: (k: string, v: string) => void;
-  openRisk: (id: string) => void;
+  openRisk: (id: string, resourceId: string) => void;
 }) {
-  const [selected, setSelected] = useState<string | null>(null),
-    notify = useNotice();
+  const notify = useNotice();
+  const selectResource = (id: string) => filter("resource_id", id);
   const searchInput = useRef<HTMLInputElement>(null);
   useEffect(()=>{const focus=(e:KeyboardEvent)=>{if(searchInput.current&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchInput.current.focus();}};window.addEventListener('keydown',focus);return()=>window.removeEventListener('keydown',focus);},[]);
   const canReadDependencies = scan.mode === "api" && (scan.status === "completed" || scan.status === "partial");
@@ -39,7 +39,7 @@ export function Resources({
   const inventoryLink = ["q", "type", "risk", "unknown", "resource_id"].some(key => !!query.get(key));
   const dependencyView = canReadDependencies && (view === "dependencies" || (view !== "all" && !inventoryLink));
   const rows = filterResources(scan, query),
-    resource = scan.resources.find((r) => r.id === (selected ?? query.get("resource_id"))) ?? rows[0];
+    resource = scan.resources.find((r) => r.id === query.get("resource_id")) ?? rows[0];
   const aiRows = rows.filter((item) => item.type === "Model" || item.type === "Dataset");
   const sections = resourceTypes.filter(type => type !== "Model" && type !== "Dataset").map(type => ({ type, rows: rows.filter(r => r.type === type) })).filter(section => section.rows.length);
   return (
@@ -130,7 +130,7 @@ export function Resources({
         ) : (
           <div className="og-ai-resource-grid">
             {aiRows.map(item => (
-              <AIResourceCard key={item.id} scan={scan} resource={item} onEvidence={() => setSelected(item.id)} />
+              <AIResourceCard key={item.id} scan={scan} resource={item} onEvidence={() => selectResource(item.id)} />
             ))}
           </div>
         )}
@@ -143,7 +143,7 @@ export function Resources({
           <Empty title="没有符合条件的其他资源" detail="尝试调整搜索和筛选条件。" />
         ) : (
           <div className="og-resource-list">
-            {sections.map(section => <ResourceSection key={section.type} type={section.type} rows={section.rows} scan={scan} select={setSelected} selected={resource?.id}/>)}
+            {sections.map(section => <ResourceSection key={section.type} type={section.type} rows={section.rows} scan={scan} select={selectResource} selected={resource?.id}/>)}
           </div>
         )}
       </Panel>
@@ -181,10 +181,8 @@ export function Resources({
               <button
                 className="og-risk-preview"
                 key={r.id}
-                onClick={() => {
-                  setSelected(null);
-                  openRisk(r.id);
-                }}
+                type="button"
+                onClick={() => openRisk(r.id, resource.id)}
               >
                 <SeverityBadge value={r.severity} />
                 <strong>{r.title}</strong>

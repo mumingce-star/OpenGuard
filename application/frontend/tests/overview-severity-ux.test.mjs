@@ -12,6 +12,7 @@ function render(scan) {
   const source = fs.readFileSync(new URL('../src/pages/Overview.tsx', import.meta.url), 'utf8');
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
     module:m, exports:m.exports, require:name => name === 'react/jsx-runtime' ? { jsx:(type,props)=>({type,props}), jsxs:(type,props)=>({type,props}) }
+    : name === 'react' ? {}
     : name.endsWith('/components/ui') ? {Panel:'Panel',SeverityBadge:'SeverityBadge',Empty:'Empty'}
     : name.endsWith('/components/AutomaticProjectAssessment') ? {AutomaticOverview:'AutomaticOverview'}
     : name.endsWith('/components/DecisionBrief') ? {OverviewDecision:'OverviewDecision'}
@@ -86,7 +87,8 @@ test('primary sidebar order follows scan lifecycle and preserves all detail page
   assert.ok(list && ts.isArrayLiteralExpression(list));
   const pages=list.elements.map(row=>row.elements[0].text);
   const details=['risks','resources','graph','remediation','diff'];
-  assert.deepEqual(pages.filter(page=>!details.includes(page)&&page!=='chat'),['new-scan','progress','overview','assessment','report','report-v2','history']);
+  assert.deepEqual(pages.filter(page=>!details.includes(page)&&page!=='chat'),['new-scan','progress','overview','assessment','report','report-v2','history','assistant']);
+  assert.equal(pages.length, 13);
   for(const page of details)assert.equal(pages.filter(value=>value===page).length,1);
 });
 

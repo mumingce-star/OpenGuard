@@ -43,10 +43,12 @@ export function ReportGovernanceSummary({ governance }: { governance: ReportGove
   </section>;
 }
 
-export function ReportV2({ scan, query, open }: {
+export function ReportV2({ scan, query, open, scanReportLink, go }: {
   scan: Scan;
   query: URLSearchParams;
   open: (assessmentId: string, snapshotId: string) => void;
+  scanReportLink?: string;
+  go?: (url: string) => void;
 }) {
   const notify = useNotice();
   const assessmentId = query.get('assessment_id')?.trim() ?? '';
@@ -234,6 +236,11 @@ export function ReportV2({ scan, query, open }: {
     <Header title="报告归档与导出" description="保存这一刻的评估，之后补充材料也不会改动旧报告。适合项目交付、留档和复查。" eyebrow="OPENGUARD / REPORT ARCHIVE" />
     <div className="og-archive-context" role="note">
       <p>归档保留所选评估的用途和判断；补充材料后的结果与摘要独立保存。</p>
+      {scanReportLink && <a href={scanReportLink} onClick={event => {
+        if (!go || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        go(scanReportLink);
+      }}>回看合规报告</a>}
       {p2ContextUrl && <a href={p2ContextUrl}>回看当前固定 P2 结果与同版摘要</a>}
     </div>
     <Panel title="本机最近打开" caption="仅列出这台浏览器在当前扫描与评估下成功读取过的报告，不是服务器全部归档。点击后会重新核对并读取原件。">

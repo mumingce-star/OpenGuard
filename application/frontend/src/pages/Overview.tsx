@@ -1,3 +1,4 @@
+import { useEffect, useState, type ReactNode } from "react";
 import type { Scan } from "../types/domain";
 import { resourceTypes, handlingLabels } from "../types/domain";
 import { summarize, severityOrder } from "../services/model";
@@ -5,6 +6,9 @@ import { Panel, SeverityBadge, Empty, GlassArrowButton } from "../components/ui"
 import { OverviewDecision } from "../components/DecisionBrief";
 import { p2WorkbenchEnabled } from "../services/p2";
 import { AutomaticOverview } from "../components/AutomaticProjectAssessment";
+import { readPolicyEvaluation } from "../services/policyGovernance";
+import { readLicenseCompatibility, targetSourceLabels } from "../services/licenseCompatibility";
+import { canExportSbom, sbomDownloadUrl } from "../services/sbomExport";
 
 const severityColors = {
   critical: "var(--og-severity-critical, #fa7188)", high: "var(--og-severity-high, #ff974d)", medium: "var(--og-severity-medium, #f6c65c)",
@@ -14,6 +18,69 @@ const resourceColors = ["var(--og-resource-1, #88d3c5)", "var(--og-resource-2, #
 
 const severityTitles = { critical: "严重风险", high: "高风险", medium: "中风险", low: "低风险", info: "信息提示" };
 
+
+const usageLabels = {
+  commercial: "商业使用", distributed: "对外分发", modified: "已修改", network_service: "网络服务",
+} as const;
+
+function SummaryRead<T>({ scanId, read, title, children }: {
+  scanId: string;
+  read: (id: string, signal: AbortSignal) => Promise<T>;
+  title: string;
+  children: (value: T) => ReactNode;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<{ value?: T; error?: string }>({});
+  useEffect(() => {
+    const controller = new AbortController();
+    read(scanId, controller.signal).then(
+      value => { if (!controller.signal.aborted) setState({ value }); },
+      error => { if (!controller.signal.aborted) setState({ error: error instanceof Error ? error.message : "读取失败。" }); },
+    );
+    return () => controller.abort();
+  }, [scanId, read, attempt]);
+
+  return <div className="og-overview-summary-item">
+    <h3>{title}</h3>
+    {state.value !== undefined ? children(state.value) : state.error ? <>
+      <p role="alert">{state.error}</p>
+      <button type="button" onClick={() => { setState({}); setAttempt(count => count + 1); }}>重试读取{title}</button>
+    </> : <p role="status">正在读取{title}…</p>}
+  </div>;
+}
+
+const readCompatibility = (scanId: string, signal: AbortSignal) => readLicenseCompatibility(scanId, { signal });
+
+export function OverviewScanSummary({ scan, go }: {
+  scan: Scan;
+  go: (page: string, query?: string) => void;
+}) {
+  if (!canExportSbom(scan)) return null;
+  return <section className="og-overview-scan-summary" aria-label="合规摘要与导出">
+    <SummaryRead key={scan.id + ":policy"} scanId={scan.id} read={readPolicyEvaluation} title="策略判定">
+      {value => <>
+        <p><strong>{value.overall_decision}</strong>{value.policy_ref ? " · " + value.policy_ref.name + " " + value.policy_ref.version : " · 无活动策略"}</p>
+        <p>评估用途：{(Object.keys(usageLabels) as (keyof typeof usageLabels)[]).filter(key => value.usage[key]).map(key => usageLabels[key]).join("、") || "当前评估无适用用途标记"}</p>
+        <p>未豁免阻断 {value.counts.BLOCKED} 项，另记录不可豁免项 {value.non_waivable_blocks.length} 项</p>
+        <button type="button" onClick={() => go("risks", "panel=policy")}>查看策略依据</button>
+      </>}
+    </SummaryRead>
+    <SummaryRead key={scan.id + ":compatibility"} scanId={scan.id} read={readCompatibility} title="许可证兼容性">
+      {value => <>
+        <p>目标冲突 <strong>{value.summary.target_counts.INCOMPATIBLE}</strong> 项，依赖间冲突 <strong>{value.summary.pairwise_counts.INCOMPATIBLE}</strong> 项</p>
+        <p>目标：{value.target.license ?? "待确认"} · {targetSourceLabels[value.target.source]}</p>
+        <p>综合状态：{value.summary.overall_status}。声明和计数需结合原文证据核验。</p>
+        <button type="button" onClick={() => go("risks", "panel=compatibility")}>查看兼容性依据</button>
+      </>}
+    </SummaryRead>
+    <div className="og-overview-summary-item">
+      <h3>扫描附件与对比</h3>
+      <a href={sbomDownloadUrl(scan.id, "cyclonedx")} download>下载 CycloneDX 1.5</a>
+      <a href={sbomDownloadUrl(scan.id, "spdx")} download>下载 SPDX 2.3</a>
+      <button type="button" onClick={() => go("diff")}>与历史扫描对比</button>
+    </div>
+  </section>;
+}
 
 export function Overview({
   scan,
@@ -44,9 +111,10 @@ export function Overview({
   const observed = scan.resources.filter(r => r.license && !/^(unknown|NOASSERTION|none|未知)$/i.test(r.license)).length;
   return <div className="og-overview">
     <header className="og-overview-heading page-head"><div><h1 id="overview-title">{scan.project} 扫描概览</h1><p>{finishedLabel} · 所有数量来自当前扫描，未知与待核验不默认放行。</p></div><div className="og-actions"><button onClick={()=>go('progress')}>查看扫描阶段</button><GlassArrowButton onClick={()=>go('assessment')}>进入项目评估</GlassArrowButton></div></header>
-    <section className="og-v3-kpi" aria-label="扫描事实摘要"><div className="og-overview-inventory"><button onClick={()=>go('resources')}><span>识别第三方资源</span><strong>{scan.resources.length}</strong><small>个资源</small></button><span><span>采集溯源证据链</span><strong>{scan.evidence.length}</strong><small>条证据</small></span></div><div><span>许可依据待核验</span><strong>{scan.risks.filter(r=>r.ruleId==='license-evidence-gate' && r.outcome==='review_required').length}</strong><small>按规则门禁原值统计</small></div><div><span>项目用途与材料评估</span><button onClick={()=>go('assessment')}>查看已保存评估 →</button><small>用途与材料结果独立于扫描事实</small></div></section>
+    <section className="og-v3-kpi" aria-label="扫描事实摘要"><div className="og-overview-inventory"><button onClick={()=>go('resources','resource_view=all')}><span>识别第三方资源</span><strong>{scan.resources.length}</strong><small>个资源</small></button><span><span>采集溯源证据链</span><strong>{scan.evidence.length}</strong><small>条证据</small></span></div><div><span>许可依据待核验</span><strong>{scan.risks.filter(r=>r.ruleId==='license-evidence-gate' && r.outcome==='review_required').length}</strong><small>按规则门禁原值统计</small></div><div><span>项目用途与材料评估</span><button onClick={()=>go('assessment')}>查看已保存评估 →</button><small>用途与材料结果独立于扫描事实</small></div></section>
     <aside className="og-v3-callout"><div><strong>建议下一步：在「项目评估」核对用途与对应版本的 LICENSE 原文</strong><p>许可证声明仅作为候选线索，材料缺口与适用边界继续保留。</p></div><button onClick={()=>go('assessment')}>进入评估工作台</button></aside>
     {scan.mode==='api'&&p2WorkbenchEnabled&&<details className="og-v3-assessment-summary"><summary>查看项目用途与材料评估摘要</summary><AutomaticOverview scan={scan} go={go}/></details>}
+    {canExportSbom(scan) && <OverviewScanSummary scan={scan} go={go} />}
     <div className="og-overview-grid">
       <div className="og-overview-priority"><Panel title={onlyLicenseGates?'规则严重度与优先核验队列':'规则严重度与优先发现'} action={<button onClick={()=>go('risks')}>查看全部 {scan.risks.length} 条发现 →</button>}>
         <div className="og-v3-severity-bar" aria-hidden="true">{severities.map(({severity,count})=><i key={severity} style={{flex:count,background:severityColors[severity]}}/>)}</div>

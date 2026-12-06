@@ -170,3 +170,31 @@
   .og-overview .og-overview-grid { grid-template-columns: 1fr; }
   .og-overview .og-overview-statistics { grid-template-columns: 1fr; }
 }
+
+.og-overview-scan-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin-block: 16px;
+  border: 1px solid var(--og-border, #d6e2da);
+  border-radius: 12px;
+  background: var(--og-border, #d6e2da);
+  overflow: hidden;
+}
+.og-overview .og-overview-summary-item {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 15px;
+  background: var(--og-surface, #fff);
+  color: var(--og-ink, #20362d);
+  overflow-wrap: anywhere;
+}
+.og-overview-summary-item h3,
+.og-overview-summary-item p { margin: 0; }
+.og-overview-summary-item a { color: var(--og-accent, #216447); text-decoration: underline; }
+@media (max-width: 930px) {
+  .og-overview-scan-summary { grid-template-columns: 1fr; }
+}

@@ -156,12 +156,18 @@ export function evaluationFailed(_previous: EvaluationState, error: string): Eva
   return { evaluation: null, loading: false, error };
 }
 
+export async function readPolicyEvaluation(scanId: string, signal: AbortSignal): Promise<PolicyEvaluation> {
+  const raw = await request('/scans/' + encodeURIComponent(scanId) + '/policy-evaluation',
+    { method: 'GET', cache: 'no-store' }, signal);
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+  return decodePolicyEvaluation(raw, scanId);
+}
+
 export async function readPolicyData(scanId: string, signal: AbortSignal) {
   const [policies, waivers, evaluation] = await Promise.all([
     request('/policies', { cache: 'no-store' }, signal).then(decodePolicies),
     request('/waivers', { cache: 'no-store' }, signal).then(decodeWaivers),
-    request('/scans/' + encodeURIComponent(scanId) + '/policy-evaluation', { cache: 'no-store' }, signal)
-      .then(raw => decodePolicyEvaluation(raw, scanId)),
+    readPolicyEvaluation(scanId, signal),
   ]);
   return { policies, waivers, evaluation };
 }
