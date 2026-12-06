@@ -13,7 +13,7 @@ from app.licenses.compatibility import (
     ROOT_LICENSE_LIMIT, _MAX_MATRIX_LICENSES, _component_license_text,
     _component_ref, _usage_flags, build_root_license_checks, canonicalize_compatibility_expression, normalize_target_license,
 )
-from app.licenses.compatibility_models import CompatibilityUsageSummary, LicenseCompatibilityResponse
+from app.licenses.compatibility_models import CompatibilityUsageSummary, LicenseCompatibilityFacts
 from app.licenses.spdx import parse_license_expression
 from app.p2.material_claims_contract import TextLicense
 from app.policy.engine import evaluate_policy, scan_compatibility_baselines
@@ -85,7 +85,7 @@ class P1ReportGovernanceSnapshot(P1Model):
         raw = self.license_compatibility
         if "scan_ref" in raw:
             raise ValueError("report_governance_compatibility")
-        typed = LicenseCompatibilityResponse.model_validate({**raw, "scan_ref": self.scan_ref})
+        typed = LicenseCompatibilityFacts.model_validate({**raw, "scan_ref": self.scan_ref})
         if canonical(typed.model_dump(mode="json", exclude={"scan_ref"})) != canonical(raw):
             raise ValueError("report_governance_compatibility")
         policy, provenance = self.policy_evaluation, self.governance_provenance

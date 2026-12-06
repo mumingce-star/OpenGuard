@@ -204,6 +204,14 @@ def _fact(entry: Evidence, source: DependencySource) -> _Fact:
     return _Fact(entry, source, path, field)
 
 
+def saved_dependency_path(entry: Evidence) -> str | None:
+    """Return a repository-relative source path only when bound to saved bytes."""
+    fact = _fact(entry, _source(entry))
+    if fact.sha256 and entry.verification_status is not VerificationStatus.REJECTED:
+        return fact.path
+    return None
+
+
 def _pointer_token(value: str) -> str:
     return value.replace("~", "~0").replace("/", "~1")
 

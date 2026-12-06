@@ -43,7 +43,8 @@ from app.scanners import (
     parse_python_manifests,
 )
 from app.scanners.dependency_observation_mapper import ObservationMapping, coalesce_go_subjects
-from app.scanners.monorepo_discovery import DiscoveryScope, PRODUCER as DISCOVERY_PRODUCER
+from app.scanners.monorepo_discovery import DiscoveryScope, PRODUCER as DISCOVERY_PRODUCER, ROOT_INVENTORY_PRODUCER
+from app.scan_report_safety import public_workbench_text
 from app.scanners.ecosystem_coordinates import (
     LOCK_FORMATS, LOCK_PRODUCER, MANIFEST_FORMATS, MANIFEST_PRODUCER, MULTI_ECOSYSTEMS, observation_version,
 )
@@ -336,6 +337,19 @@ def build_dependency_plan(
         if not (components or assets or new_gaps or omitted) or not evidence:
             fail("dependency_manifest_not_found", "No dependency manifest was found.")
 
+        if discovery is not None:
+            for item in discovery.root_inventory:
+                if public_workbench_text(item.relative_path) is None:
+                    continue
+                identity = json.dumps([ROOT_INVENTORY_PRODUCER.name, state.root_digest, item.relative_path, item.sha256])
+                evidence.append(Evidence(
+                    id="evd_" + str(uuid5(NAMESPACE_URL, identity)), kind="file", locator=item.relative_path,
+                    content_hash=HashValue(algorithm="sha256", value=item.sha256),
+                    detected_by="manifest_parser", producer=ROOT_INVENTORY_PRODUCER,
+                    observed_at=run.started_at or run.created_at, verification_status="pending",
+                ))
+            evidence.sort(key=lambda item: (item.locator.encode(), item.id))
+
         if ai_scan:
             errors.extend(ai_scan.errors)
         for lane in lanes:
@@ -374,6 +388,8 @@ def build_dependency_plan(
         producers.update({_producer_key(item): item for item in state.ingestion_producers})
         if discovery is not None:
             producers[_producer_key(DISCOVERY_PRODUCER)] = DISCOVERY_PRODUCER
+            if all(public_workbench_text(item.relative_path) is not None for item in discovery.root_inventory):
+                producers[_producer_key(ROOT_INVENTORY_PRODUCER)] = ROOT_INVENTORY_PRODUCER
         if state.external is not None:
             producers.update({_producer_key(item): item for item in state.external.producers})
         provenance = RunProvenance.model_validate(

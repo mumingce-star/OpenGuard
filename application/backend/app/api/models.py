@@ -95,10 +95,26 @@ class ResourceFilters(P0Model):
     verification_status: VerificationStatus | None = None
 
 
+class ProjectRootCoverageView(P0Model):
+    root_id: str | None
+    root_path: str
+    name: str
+    ecosystem: Ecosystem | None
+    manifest_paths: list[str]
+    resource_count: int = Field(ge=0)
+    licensed_resource_count: int = Field(ge=0)
+    unlicensed_resource_count: int = Field(ge=0)
+    finding_count: int = Field(ge=0)
+    status: Literal["ok", "partial", "unobserved"]
+
+
 class ResourcesResponse(P0Model):
     items: list[ResourceView]
     total: int = Field(ge=0)
     filters: ResourceFilters
+    project_roots: list[ProjectRootCoverageView] = Field(default_factory=list)
+    resource_root_map: dict[str, str] = Field(default_factory=dict)
+    project_root_inventory_complete: bool = False
 
 
 class RisksResponse(P0Model):

@@ -90,7 +90,7 @@ class CompatibilityMatrix(P1Model):
     cells: list[CompatibilityMatrixCell]
 
 
-class LicenseCompatibilityResponse(P1Model):
+class LicenseCompatibilityFacts(P1Model):
     schema_version: Literal[SCHEMA_VERSION] = SCHEMA_VERSION
     rule_version: Literal[RULE_VERSION] = RULE_VERSION
     scan_ref: P1ScanRef
@@ -104,3 +104,20 @@ class LicenseCompatibilityResponse(P1Model):
     formal_effect: Literal["none"] = "none"
     model_calls: Literal[0] = 0
     limitations: list[str]
+
+
+class RootLicenseCheckView(P1Model):
+    root_path: str | None = None
+    file_path: str
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    text_license: str
+    copyleft_family: str | None = None
+    root_package_id: str | None = None
+    declared_license: str | None = None
+    spdx_text_conflict: bool
+    support_state: Literal["UNKNOWN"] = "UNKNOWN"
+
+
+class LicenseCompatibilityResponse(LicenseCompatibilityFacts):
+    root_checks: list[RootLicenseCheckView] = Field(default_factory=list)
+    root_license_source_available: bool = True
