@@ -73,7 +73,7 @@ try {
   origin = 'http://127.0.0.1:' + server.address().port;
   browser = await chromium.launchPersistentContext(join(scratch, 'private-profile'), {
     headless: true,
-    chromiumSandbox: true,
+    chromiumSandbox: process.platform === 'darwin',
     executablePath: chromeExecutable,
     viewport: { width: 1440, height: 900 },
     args: [

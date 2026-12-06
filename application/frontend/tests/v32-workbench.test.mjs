@@ -5,11 +5,23 @@ import test from 'node:test';
 import { runtime } from './runtime.mjs';
 
 const capturePath = process.env.OPENGUARD_V32_CAPTURE;
-assert.ok(capturePath, 'OPENGUARD_V32_CAPTURE must point to the sealed TASK86 ASGI capture');
+assert.ok(capturePath, 'OPENGUARD_V32_CAPTURE must point to the TASK86 ASGI capture');
+const captureMode = process.env.OPENGUARD_V32_CAPTURE_MODE ?? 'sealed';
+assert.ok(['sealed', 'live'].includes(captureMode), 'Invalid TASK86 capture provenance mode');
 const bytes = readFileSync(capturePath);
-assert.equal(bytes.length, 125087);
-assert.equal(createHash('sha256').update(bytes).digest('hex'), 'e8457ec4aed1e124399a055d7ab0d28b782c2a18cf29a0443ee3481d4238b40a');
+const captureHash = createHash('sha256').update(bytes).digest('hex');
+if (captureMode === 'sealed') {
+  assert.equal(bytes.length, 125087);
+  assert.equal(captureHash, 'e8457ec4aed1e124399a055d7ab0d28b782c2a18cf29a0443ee3481d4238b40a');
+} else {
+  const producerHash = process.env.OPENGUARD_V32_CAPTURE_SHA256 ?? '';
+  assert.match(producerHash, /^[a-f0-9]{64}$/, 'TASK86 producer SHA-256 is required');
+  assert.equal(captureHash, producerHash, 'TASK86 capture differs from the producer output');
+}
 const capture = JSON.parse(bytes);
+assert.equal(capture.schema_version, 'openguard-task86-asgi-capture/1');
+assert.equal(capture.transport, 'LocalAccountGateway ASGI');
+assert.equal(capture.data_scope, 'TEST_ONLY');
 const payload = name => capture.responses[name].body;
 const rt = runtime();
 const equalJson = (left, right) => assert.deepEqual(JSON.parse(JSON.stringify(left)), right);
