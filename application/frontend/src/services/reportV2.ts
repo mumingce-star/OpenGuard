@@ -1,3 +1,4 @@
+import { decodePage, isNullableText, isText, isUtc } from "./workbenchWire";
 import { ApiError, request } from './scans';
 import type { NoticeRef } from './noticeDrafts';
 import { listAssessments, validateAssessment, type Assessment } from './assessments';
@@ -486,4 +487,46 @@ export function rememberReportReference(document: ReportDocument): boolean {
     localStorage.setItem(reportReferenceKey(scanId, assessmentId), JSON.stringify([reference, ...previous].slice(0, 10)));
     return true;
   } catch { return false; }
+}
+
+const indexScanId = /^scn_(?:[0-9a-hjkmnp-tv-z]{26}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/;
+const indexAssessmentId = /^asm_(?:[0-9a-hjkmnp-tv-z]{26}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/;
+const indexSnapshotId = /^rptv2_(?:[0-9a-hjkmnp-tv-z]{26}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/;
+type IndexFormat = "json" | "html";
+export type ReportIndexItem = {
+  snapshot_id: string; scan_id: string; assessment_id: string; schema_version: ReportV2Version;
+  created_at: string; content_hash: string; project_name: string | null; overall_decision: string | null;
+  artifact_formats: IndexFormat[]; download_urls: Partial<Record<IndexFormat, string>>;
+};
+export type ReportIndexOptions = { limit: number; offset: number; scanId?: string; assessmentId?: string };
+
+export function decodeReportIndex(raw: unknown, expected?: ReportIndexOptions) {
+  function invalid(): never { throw new Error("归档总索引身份或下载地址不符合接口约定。"); }
+  const page = decodePage(raw, "openguard-report-v2-index/1", (item): ReportIndexItem => {
+    if (!row(item) || !isText(item.scan_id) || !indexScanId.test(item.scan_id) ||
+      !isText(item.assessment_id) || !indexAssessmentId.test(item.assessment_id) ||
+      !isText(item.snapshot_id) || !indexSnapshotId.test(item.snapshot_id) ||
+      !reportVersion(item.schema_version) || !isUtc(item.created_at) || !hash(item.content_hash) ||
+      !isNullableText(item.project_name) || !isNullableText(item.overall_decision) ||
+      !Array.isArray(item.artifact_formats) || !item.artifact_formats.length ||
+      !item.artifact_formats.every(value => value === "html" || value === "json") ||
+      new Set(item.artifact_formats).size !== item.artifact_formats.length ||
+      !row(item.download_urls) || Object.keys(item.download_urls).length !== item.artifact_formats.length ||
+      (expected?.scanId && expected.scanId !== item.scan_id) ||
+      (expected?.assessmentId && expected.assessmentId !== item.assessment_id)) return invalid();
+    const path = "/api/v1" + reportSnapshotPath(item.scan_id, item.assessment_id, item.snapshot_id);
+    for (const format of item.artifact_formats) {
+      if (item.download_urls[format] !== path + "?format=" + format) return invalid();
+    }
+    return item as ReportIndexItem;
+  }, expected);
+  if (new Set(page.items.map(item => item.snapshot_id)).size !== page.items.length) return invalid();
+  return page;
+}
+
+export async function readReportIndex(options: ReportIndexOptions, signal?: AbortSignal) {
+  const query = new URLSearchParams({ limit: String(options.limit), offset: String(options.offset) });
+  if (options.scanId) query.set("scan_id", options.scanId);
+  if (options.assessmentId) query.set("assessment_id", options.assessmentId);
+  return decodeReportIndex(await request("/report-v2/snapshots?" + query, { method: "GET", cache: "no-store" }, signal, 200), options);
 }

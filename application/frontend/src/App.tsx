@@ -348,7 +348,13 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
   else if (route.page === "remediation") content = <Remediation scan={scan} query={route.query} filter={filter} openRisk={id => navigate("risks", "", id)} />;
   else if (route.page === "report") content = <Report key={scan.mode + scan.id} scan={scan}
     riskLink={id => scanResultLink("risks", id)} archiveLink={() => scanResultLink("report-v2")} go={go} />;
-  else if (route.page === "report-v2") content = <ReportV2 key={scan.mode + scan.id} scan={scan} query={route.query} scanReportLink={scanResultLink("report")} go={go} open={(assessmentId, snapshotId) => {
+  else if (route.page === "report-v2") content = <ReportV2 key={scan.mode + scan.id} scan={scan} query={route.query} scanReportLink={scanResultLink("report")} go={go}
+    openIndexed={(indexedScan, assessmentId, snapshotId) => {
+      const current = readRoute();
+      const params = reportSnapshotQuery(current.scanId, indexedScan, current.query, assessmentId, snapshotId);
+      if (indexedScan === scan.id && canReturnToSource) params.set("from", sourcePath);
+      go(scanPath(indexedScan, "report-v2", "api", params));
+    }} open={(assessmentId, snapshotId) => {
     const current = readRoute();
     const params = reportSnapshotQuery(current.scanId, scan.id, current.query, assessmentId, snapshotId);
     if (canReturnToSource) params.set("from", sourcePath);

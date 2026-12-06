@@ -197,3 +197,25 @@ export function filterComplianceChanges<T>(changes: Partial<Record<string, T[]>>
     filter === 'all' || filters[filter].includes(state) ? (rows ?? []).map(change => ({ state, change })) : [],
   );
 }
+
+export function complianceDistribution(diff: ComplianceDiff) {
+  const counts = { new: 0, regressed: 0, resolved: 0, unchanged: 0 };
+  for (const values of Object.values(diff.summary.dimensions)) {
+    counts.new += values.new;
+    counts.regressed += values.regressed;
+    counts.resolved += values.resolved;
+    counts.unchanged += values.unchanged;
+  }
+  return counts;
+}
+
+// Match the CLI's incremental rules only where the visible diff carries the required values.
+export function ciGatePreview(diff: ComplianceDiff) {
+  return {
+    policy: diff.summary.new_blocked > 0,
+    copyleft: diff.summary.new_copyleft > 0,
+    partial: diff.coverage.status_regression || diff.diagnostics.new.length > 0,
+    conflict: [...diff.conflicts.new, ...diff.conflicts.regressed].some(change => change.after?.status === "confirmed"),
+    incompatible: diff.summary.new_incompatible > 0 ? true : null,
+  } as const;
+}

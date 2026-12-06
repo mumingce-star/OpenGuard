@@ -1,3 +1,4 @@
+import { OverviewDistributions } from "../components/WorkbenchCharts";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Scan } from "../types/domain";
 import { resourceTypes, handlingLabels } from "../types/domain";
@@ -75,8 +76,8 @@ export function OverviewScanSummary({ scan, go }: {
         <button type="button" onClick={() => go("risks", "panel=compatibility")}>查看兼容性依据</button>
       </>}
     </SummaryRead>
-    <div className="og-overview-summary-item">
-      <h3>扫描附件与对比</h3>
+    <div className="og-overview-summary-item og-v32-export-card">
+      <h3>标准导出与基线对比</h3>
       <a href={sbomDownloadUrl(scan.id, "cyclonedx")} download>下载 CycloneDX 1.5</a>
       <a href={sbomDownloadUrl(scan.id, "spdx")} download>下载 SPDX 2.3</a>
       <button type="button" onClick={() => go("diff")}>与历史扫描对比</button>
@@ -118,6 +119,8 @@ export function Overview({
     <aside className="og-v3-callout"><div><strong>建议下一步：在「项目评估」核对用途与对应版本的 LICENSE 原文</strong><p>许可证声明仅作为候选线索，材料缺口与适用边界继续保留。</p></div><button onClick={()=>go('assessment')}>进入评估工作台</button></aside>
     {scan.mode==='api'&&p2WorkbenchEnabled&&<details className="og-v3-assessment-summary"><summary>查看项目用途与材料评估摘要</summary><AutomaticOverview scan={scan} go={go}/></details>}
     {canExportSbom(scan) && <OverviewScanSummary scan={scan} go={go} />}
+    {scan.mode === "api" && <OverviewDistributions scan={scan}
+      onRoot={path => go("resources", new URLSearchParams({ resource_view: "all", root: path }).toString())} />}
     <div className="og-overview-grid">
       <div className="og-overview-priority"><Panel title={onlyLicenseGates?'规则严重度与优先核验队列':'规则严重度与优先发现'} action={<button onClick={()=>go('risks')}>查看全部 {scan.risks.length} 条发现 →</button>}>
         <div className="og-v3-severity-bar" aria-hidden="true">{severities.map(({severity,count})=><i key={severity} style={{flex:count,background:severityColors[severity]}}/>)}</div>
@@ -126,7 +129,7 @@ export function Overview({
         {scan.risks.length===0?<Empty title={scan.resources.length?'本次未发现风险提示':'本次没有资源结果'} detail="未发现不代表已完成全部许可核验，请结合扫描状态与覆盖边界确认。"/>:<div className="og-overview-risk-list">{[...scan.risks].sort((a,b)=>severityOrder.indexOf(a.severity)-severityOrder.indexOf(b.severity)).slice(0,5).map(r=><button className="og-overview-risk" key={r.id} onClick={()=>go('risks','',r.id)}><span className="og-overview-risk-copy"><strong>{scan.resources.find(x=>x.id===r.resourceId)?.name??'资源待补充'} <small>{scan.resources.find(x=>x.id===r.resourceId)?.version??'版本待确认'}</small></strong><small>{r.ruleId==='license-evidence-gate'&&r.outcome==='review_required'?'许可依据待核验':r.title}</small></span><SeverityBadge value={r.severity}/><span>{r.evidenceIds.length} 条证据</span><span className="og-overview-handling">{handlingLabels[r.handling]} →</span></button>)}</div>}
         <footer className="og-v3-panel-foot"><span>展示前 {Math.min(5,scan.risks.length)} 项，共 {scan.risks.length} 条发现</span><button onClick={()=>go('resources')}>在资源清单展开全部 →</button></footer>
       </Panel></div>
-      <div className="og-overview-statistics"><Panel title="资源构成与许可线索态势" action={<button onClick={()=>go('graph')}>查看关系图 →</button>}>
+      <div className="og-overview-statistics"><Panel title="资源构成与许可线索态势" action={<button onClick={()=>go('graph','graph_mode=global')}>查看关系图 →</button>}>
         <div className="og-overview-resource-chart"><div className="og-overview-donut" aria-hidden="true"><svg viewBox="0 0 120 120"><circle className="og-overview-donut-track" cx="60" cy="60" r="47" fill="none" strokeWidth="12"/>{resources.map(({type,count},i)=>{const share=s.resources?count/s.resources*100:0,offset=s.resources?resources.slice(0,i).reduce((sum,x)=>sum+x.count,0)/s.resources*100:0;return count>0?<circle key={type} cx="60" cy="60" r="47" fill="none" stroke={resourceColors[i]} strokeWidth="12" pathLength="100" strokeDasharray={`${share} ${100-share}`} strokeDashoffset={-offset} transform="rotate(-90 60 60)"/>:null;})}</svg><div><strong>{s.resources}</strong><span>项资源</span></div></div><div className="og-overview-legend">{resources.map(({type,count},i)=><button key={type} onClick={()=>go('resources','type='+type)}><i aria-hidden="true" style={{backgroundColor:resourceColors[i]}}/><span>{type}</span><b>{count}</b></button>)}</div></div>
         <div className="og-v3-coverage"><h3>许可证观测覆盖率 <span>{observed} / {s.resources}</span></h3><div className="og-v3-coverage-track"><i style={{width:(s.resources?observed/s.resources*100:0)+'%'}}/></div><p>已观测声明 <strong>{observed}</strong></p><p>未观测声明 <strong>{s.resources-observed}</strong></p></div>
         <p className="og-v3-boundary">边界提醒：清单声明不等于授权确认。完整原文、精确版本与用途须在项目评估中逐项核对。</p>

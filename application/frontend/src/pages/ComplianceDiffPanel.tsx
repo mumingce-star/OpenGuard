@@ -1,3 +1,4 @@
+import { ComplianceChangeChart } from "../components/ComplianceChangeChart";
 import { useEffect, useState, type ReactNode } from 'react';
 import { SarifControls } from "../components/SarifInspectorDrawer";
 import { Empty, Panel } from '../components/ui';
@@ -151,6 +152,7 @@ export function ComplianceDiffPanel({ base, target, targetLicense, filter, onFil
   ];
   return <Panel title="跨次合规与策略差异">
     <div className="og-compliance">
+      <ComplianceChangeChart diff={visible} />
       <SarifControls key={JSON.stringify([targetId, baseId, targetLicense])} scanId={visible.target_scan.scan_id}
         baseScanId={visible.base_scan.scan_id} targetLicense={targetLicense} />
       <div className="og-compliance-boundary">
