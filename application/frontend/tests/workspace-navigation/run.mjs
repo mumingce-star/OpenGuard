@@ -1,34 +1,29 @@
 import assert from 'node:assert/strict';
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, readFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve, extname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
+import { build } from 'vite';
+
 const frontend = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const task = resolve(frontend, '../..');
-const out = join(task, 'evidence/frontend-workspace-navigation');
-const dist = join(task, 'artifacts/frontend-workspace-navigation-tests');
-await mkdir(out, { recursive: true });
-await mkdir(join(task, 'runtime/tmp'), { recursive: true });
-const { makeFrontendBuildConfig, loadVite } = await import(join(task, 'helpers/frontend-config.mjs'));
-const config = await makeFrontendBuildConfig('frozen-tests');
-config.build = { outDir: dist, emptyOutDir: false, minify: false, rollupOptions: { input: join(frontend, 'tests/workspace-navigation/index.html') } };
-const vite = await loadVite();
-await vite.build(config);
-const server = createServer(async (req, res) => {
-  try {
-    const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
-    if (path.includes('..')) throw Error('unsafe path');
-    const file = join(dist, path);
-    res.setHeader('Content-Type', extname(file) === '.js' ? 'text/javascript' : extname(file) === '.css' ? 'text/css' : 'text/html');
-    res.end(await readFile(file));
-  } catch { res.writeHead(404); res.end('NOT_FOUND'); }
-});
-await new Promise((done, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', done); });
-const origin = 'http://127.0.0.1:' + server.address().port;
-const { chromium } = await import(process.env.OPENGUARD_PLAYWRIGHT_MODULE || 'playwright-core');
+const playwrightEntry = process.env.OPENGUARD_PLAYWRIGHT_MODULE;
+const { chromium } = await import(playwrightEntry ? pathToFileURL(resolve(playwrightEntry)) : 'playwright-core');
+const chromeExecutable = process.env.OPENGUARD_CHROME_EXECUTABLE || (
+  process.platform === 'darwin'
+    ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+    : '/usr/bin/google-chrome'
+);
+await access(chromeExecutable, constants.X_OK);
+
+const scratch = await mkdtemp(join(tmpdir(), 'openguard-workspace-navigation-'));
+const dist = join(scratch, 'dist');
+const evidenceDir = process.env.OPENGUARD_WORKSPACE_NAV_EVIDENCE_DIR;
+const out = evidenceDir ? resolve(evidenceDir) : join(scratch, 'evidence');
 const cases = [], rejected = [], consoleErrors = [];
-let browser, page;
+let server, origin, browser, page;
 async function one(name, body) {
   try { await body(); cases.push({ name, status: 'passed' }); }
   catch (error) { cases.push({ name, status: 'failed', error: String(error) }); }
@@ -37,13 +32,58 @@ const compact = async () => {
   await page.waitForFunction(() => document.querySelector('.og-app')?.classList.contains('og-workspace-rail-compact'));
   assert.equal(await page.locator('.og-sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width)), 64);
 };
-const jump = async path => {
-  await page.evaluate(path => window.__WORKSPACE_NAV__.jump(path), path);
+const expanded = async () => {
+  await page.waitForFunction(() =>
+    !document.querySelector('.og-app')?.classList.contains('og-workspace-rail-compact') &&
+    document.querySelector('.og-sidebar')?.getBoundingClientRect().width === 224);
+  assert.equal(await page.getByRole('button', { name: '收起工作台导航', exact: true }).getAttribute('aria-expanded'), 'true');
+};
+const closeDesktopRail = async () => {
+  await page.getByRole('button', { name: '收起工作台导航', exact: true }).click();
   await compact();
+};
+const jump = async (path, layout = expanded) => {
+  await page.evaluate(path => window.__WORKSPACE_NAV__.jump(path), path);
+  await layout();
 };
 const label = name => page.locator('.og-sidebar nav button').filter({ has: page.locator('.og-nav-label', { hasText: name }) });
 try {
-  browser = await chromium.launchPersistentContext(join(out, 'private-profile'), { headless: true, executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', viewport: { width: 1440, height: 900 }, args: ['--disable-background-networking', '--disable-component-update', '--no-first-run', '--disable-default-apps'], env: { ...process.env, TMPDIR: join(task, 'runtime/tmp') } });
+  await mkdir(out, { recursive: true });
+  await build({
+    root: frontend,
+    configFile: join(frontend, 'vite.config.ts'),
+    mode: 'frozen-tests',
+    build: {
+      outDir: dist,
+      emptyOutDir: true,
+      minify: false,
+      rolldownOptions: { input: join(frontend, 'tests/workspace-navigation/index.html') },
+    },
+  });
+  server = createServer(async (req, res) => {
+    try {
+      const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+      if (path.includes('..')) throw Error('unsafe path');
+      const file = join(dist, path);
+      res.setHeader('Content-Type', extname(file) === '.js' ? 'text/javascript' : extname(file) === '.css' ? 'text/css' : 'text/html');
+      res.end(await readFile(file));
+    } catch { res.writeHead(404); res.end('NOT_FOUND'); }
+  });
+  await new Promise((done, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', done); });
+  origin = 'http://127.0.0.1:' + server.address().port;
+  browser = await chromium.launchPersistentContext(join(scratch, 'private-profile'), {
+    headless: true,
+    executablePath: chromeExecutable,
+    viewport: { width: 1440, height: 900 },
+    args: [
+      '--disable-background-networking',
+      '--disable-component-update',
+      '--no-first-run',
+      '--disable-default-apps',
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+    ],
+    env: { ...process.env, TMPDIR: scratch },
+  });
   await browser.route('**/*', route => {
     if (new URL(route.request().url()).origin !== origin) { rejected.push(route.request().url()); return route.abort(); }
     return route.continue();
@@ -53,14 +93,20 @@ try {
   page.on('pageerror', e => consoleErrors.push(String(e)));
   await page.goto(origin + '/tests/workspace-navigation/index.html');
   await page.waitForFunction(() => window.__WORKSPACE_NAV__?.ready);
-  await one('all 13 workspace columns start as a compact rail with unchanged disabled rules', async () => {
-    await compact();
+  await one('the scan workspace starts expanded with 13 grouped entries and unchanged disabled rules', async () => {
+    await expanded();
     const buttons = page.locator('.og-sidebar nav button');
     assert.equal(await buttons.count(), 13);
     assert.equal(await page.locator('.og-sidebar nav button:disabled').count(), 10);
+    assert.deepEqual(await page.locator('.og-sidebar nav [role=group]').evaluateAll(
+      groups => groups.map(group => group.getAttribute('aria-label')),
+    ), ['评估主流程', '证据与风险', '辅助工具']);
+    assert.equal(await label('新建扫描').getAttribute('aria-current'), 'page');
+    assert.deepEqual(await buttons.evaluateAll(rows => rows.filter(b => !b.disabled).map(b => b.getAttribute('aria-label'))),
+      ['新建扫描', '项目智询', '扫描历史']);
+    await closeDesktopRail();
     assert.equal(await page.locator('.og-sidebar .og-nav-label').first().evaluate(el => getComputedStyle(el).display), 'none');
     assert.equal(await page.locator('.og-app').evaluate(el => el.classList.contains('og-workspace-light') && !el.classList.contains('og-chat-shell')), true);
-    assert.deepEqual(await buttons.evaluateAll(rows => rows.filter(b => !b.disabled).map(b => b.getAttribute('aria-label'))), ['新建扫描', '扫描历史', '项目智询']);
   });
   await one('every compact icon has an unclipped body tooltip and disabled reasons', async () => {
     const wrappers = page.locator('.og-sidebar nav .og-nav-item');
@@ -102,19 +148,29 @@ try {
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
     await page.mouse.move(400, 200);
   });
-  await one('manual expansion is reset by a real new-scan to history route switch and same-column click', async () => {
-    await page.getByRole('button', { name: '展开工作台导航', exact: true }).click();
-    assert.equal(await page.locator('.og-sidebar').evaluate(el => Math.round(el.getBoundingClientRect().width)), 224);
-    await label('扫描历史').click(); await compact();
+  await one('route changes and same-column clicks restore the default for scan and assistant layouts', async () => {
+    await label('扫描历史').click();
+    await expanded();
     assert.equal(new URL(page.url()).pathname, '/app/history');
+    assert.equal(await label('扫描历史').getAttribute('aria-current'), 'page');
+    await page.waitForFunction(() => document.activeElement === document.querySelector('#workspace-main h1'));
+    await closeDesktopRail();
+    await label('扫描历史').click();
+    await expanded();
+    await label('项目智询').click();
+    await compact();
     await page.getByRole('button', { name: '展开工作台导航', exact: true }).click();
-    await label('扫描历史').click(); await compact();
+    await expanded();
+    await label('项目智询').click();
+    await compact();
+    await label('扫描历史').click();
+    await expanded();
     assert.equal(await page.locator('.og-app').evaluate(el => el.classList.contains('og-chat-shell')), false);
   });
   await one('assistant retains chat layout while ordinary long pages restore document scrolling', async () => {
     await label('项目智询').click(); await compact();
     assert.equal(await page.locator('.og-app').evaluate(el => el.classList.contains('og-chat-shell')), true);
-    await label('新建扫描').click(); await compact();
+    await label('新建扫描').click(); await expanded();
     const result = await page.locator('#workspace-main').evaluate(el => {
       const spacer = document.createElement('div'); spacer.dataset.syntheticTestOnly = 'long-page'; spacer.style.height = '2400px'; el.append(spacer);
       window.scrollTo({ top: 900, behavior: 'instant' });
@@ -124,16 +180,19 @@ try {
     await page.locator('[data-synthetic-test-only="long-page"]').evaluate(el => el.remove());
     await page.evaluate(() => window.scrollTo(0, 0));
   });
-  await one('scan identity and risk detail changes reset manual expansion without weakening availability', async () => {
+  await one('scan identity and risk detail changes restore expanded navigation without weakening availability', async () => {
     await jump('/app/scans/SYNTHETIC_one/risks?mode=api');
     assert.equal(await page.locator('.og-sidebar nav button:disabled').count(), 0);
     for (const path of ['/app/scans/SYNTHETIC_two/risks?mode=api', '/app/scans/SYNTHETIC_two/risks/risk_a?mode=api', '/app/scans/SYNTHETIC_two/risks/risk_b?mode=api']) {
-      await page.getByRole('button', { name: '展开工作台导航', exact: true }).click();
+      await closeDesktopRail();
       await jump(path);
+      assert.equal(await page.locator('.og-sidebar nav button:disabled').count(), 0);
     }
     await jump('/app/new-scan?mode=api');
+    assert.equal(await page.locator('.og-sidebar nav button:disabled').count(), 10);
   });
   await one('an open keyboard tooltip closes when a narrow viewport hides its sidebar', async () => {
+    await closeDesktopRail();
     await label('扫描历史').focus();
     await page.getByRole('tooltip').waitFor();
     await page.setViewportSize({ width: 730, height: 900 });
@@ -179,4 +238,11 @@ try {
   await writeFile(join(out, 'RESULT.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify({ status: report.status, passed: cases.filter(c => c.status === 'passed').length, total: cases.length, failures: cases.filter(c => c.status !== 'passed'), externalRequests: rejected, consoleErrors }, null, 2));
   if (report.status !== 'passed') process.exitCode = 1;
-} finally { await browser?.close(); await new Promise(done => server.close(done)); }
+} finally {
+  try {
+    await browser?.close();
+  } finally {
+    if (server?.listening) await new Promise(done => server.close(done));
+    await rm(scratch, { recursive: true, force: true });
+  }
+}

@@ -58,8 +58,10 @@ function subject(value: CompareSide) {
   return '扫描记录';
 }
 
-export function ComplianceDiffPanel({ base, target, onResource, onEvidence }: {
+export function ComplianceDiffPanel({ base, target, filter, onFilter, onResource, onEvidence }: {
   base?: HistoryItem; target?: HistoryItem;
+  filter: ComplianceFilter;
+  onFilter: (value: ComplianceFilter) => void;
   onResource: (scanId: string, resourceId: string) => void;
   onEvidence: (ref: EvidenceRef) => void;
 }) {
@@ -69,7 +71,6 @@ export function ComplianceDiffPanel({ base, target, onResource, onEvidence }: {
   const [diff, setDiff] = useState<ComplianceDiff | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [filter, setFilter] = useState<ComplianceFilter>('regressions');
 
   useEffect(() => {
     if (gate || !baseId || !targetId) return;
@@ -163,7 +164,7 @@ export function ComplianceDiffPanel({ base, target, onResource, onEvidence }: {
         <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <div className="og-compliance-filters" role="group" aria-label="合规变化筛选">
         {Object.entries(filters).map(([key, label]) => <button type="button" key={key} aria-pressed={key === filter}
-          onClick={() => setFilter(key as ComplianceFilter)}>{label}</button>)}
+          onClick={() => onFilter(key as ComplianceFilter)}>{label}</button>)}
       </div>
       {sections.map(([title, entries]) => <Rows key={title + filter} title={title} entries={entries} render={render} />)}
     </div>

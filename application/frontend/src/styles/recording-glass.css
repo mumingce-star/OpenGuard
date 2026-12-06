@@ -208,6 +208,14 @@
 #root .og-app.og-ui-refined.og-workspace-light :is(.og-v3-resources,.og-report-export-actions) .og-download-button:focus-visible {
   outline:2px solid #28694b; outline-offset:3px;
 }
+#root .og-app.og-ui-refined.og-workspace-light .og-report-more-formats .og-download-button {
+  white-space: normal;
+}
+@media (max-width: 760px) {
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-export-actions > .og-download-button {
+    white-space: normal;
+  }
+}
 #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources .og-resource-export-label { display:inline-flex; align-items:baseline; gap:5px; }
 #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources .og-resource-export-label small { color:#768f7c; font-size:11px; font-weight:550; }
 @media (prefers-reduced-motion:reduce) { #root .og-app.og-ui-refined.og-workspace-light :is(.og-v3-resources,.og-report-export-actions) .og-download-button,#root .og-app.og-ui-refined.og-workspace-light :is(.og-v3-resources,.og-report-export-actions) .og-download-button .og-ui-glyph { transition:none; transform:none; } }

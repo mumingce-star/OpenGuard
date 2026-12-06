@@ -17,10 +17,15 @@ type Provenance = {
   policy_title: string | null; requested_target_license: string | null; applied_waiver_ids: string[];
   ignored_waiver_ids: string[]; waiver_snapshot_count: number; immutability_note: string; waiver_audit: WaiverAudit[];
 };
+type RootLicenseObservation = {
+  file_path: string; sha256: string; text_license: string; copyleft_family: string | null;
+  root_package_id: string | null; declared_license: string | null; spdx_text_conflict: boolean; support_state: "UNKNOWN";
+};
+
 export type ReportGovernance = {
   schema_version: typeof REPORT_GOVERNANCE_SNAPSHOT_SCHEMA;
   scan_ref: DependencyEvidenceScanRef; assessment_ref: Row; captured_at: string; usage: Usage;
-  root_license_checks: Row[]; license_compatibility: Omit<LicenseCompatibilityReport, 'scan_ref'>;
+  root_license_checks: RootLicenseObservation[]; license_compatibility: Omit<LicenseCompatibilityReport, 'scan_ref'>;
   policy_evaluation: Omit<PolicyEvaluation, 'scan_ref'>; governance_provenance: Provenance;
 };
 

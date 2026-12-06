@@ -22,13 +22,21 @@
   z-index: 5;
   top: calc(100% + 8px);
   right: 0;
-  min-width: 176px;
+  inline-size: max-content;
+  max-inline-size: min(24rem, calc(100vw - 2rem));
+  box-sizing: border-box;
   padding: 8px;
   border: 1px solid #2b3d4f;
   border-radius: 10px;
   background: #152231;
 }
-.og-report-page .og-report-more-formats a { justify-content: flex-start; }
+.og-report-page .og-report-more-formats a {
+  justify-content: flex-start;
+  text-align: start;
+  overflow: visible;
+  white-space: normal;
+}
+.og-report-page .og-report-more-formats a span { min-inline-size: 0; overflow-wrap: anywhere; }
 .og-report-page .og-report-version-boundary { margin: 0 0 24px; padding: 0; border: 0; background: transparent; color: #a8bac8; }
 .og-report-page .og-report-version-boundary > summary { width: fit-content; padding: 0; color: #a8bac8; font-size: 14px; cursor: pointer; }
 .og-report-page .og-report-version-boundary > p { max-width: 100ch; margin: 8px 0 0; padding: 16px; border: 1px solid #2b3d4f; border-radius: 10px; background: #152231; color: #c4d3dd; font-size: 14px; line-height: 1.7; }
@@ -60,7 +68,13 @@
 
 @media (max-width: 1150px) {
   .og-report-page > .og-page-header { align-items: flex-start; flex-direction: column; }
-  .og-report-page .og-report-export-actions { justify-content: flex-start; }
+  .og-report-page .og-report-export-actions { justify-content: flex-start; min-inline-size: 0; max-inline-size: 100%; }
+  .og-report-page .og-report-more-formats { min-inline-size: 0; max-inline-size: 100%; }
+  .og-report-page .og-report-more-formats > div {
+    position: static;
+    max-inline-size: 100%;
+    margin-block-start: 8px;
+  }
   .og-report-page .og-report-layout { grid-template-columns: 1fr; gap: 16px; }
   .og-report-page .og-report-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px 8px; padding: 0; }
   .og-report-page .og-report-nav > p { width: 100%; padding: 0; margin-bottom: 4px; }
@@ -73,7 +87,11 @@
   .og-report-page .og-report-nav a { display: block; text-decoration: none; padding: 8px; font-size: 14px; }
   .og-report-page .og-report { min-width: 0; padding: 24px 16px; }
   .og-report-page .og-report-meta { grid-template-columns: 88px minmax(0, 1fr); gap: 8px; }
-  .og-report-page .og-report-more-formats > div { left: 0; right: auto; }
+  .og-report-page .og-report-export-actions > .og-download-button {
+    white-space: normal;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
 }
 @media print {
   .og-report-page { display: block; width: 100%; margin: 0; padding: 0; background: white; color: black; }

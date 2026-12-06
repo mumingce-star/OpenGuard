@@ -23,7 +23,18 @@ export type ProjectSummaryView = {
   facts: ProjectFactCard[];
 };
 
+export function isMonorepoLimit(code: string): boolean {
+  return code === "monorepo_depth_limit_exceeded" || code === "monorepo_root_limit_exceeded";
+}
+
 export function presentDiagnostic(diagnostic: ScanDiagnostic): ProductDiagnostic {
+  if (isMonorepoLimit(diagnostic.code)) {
+    const depth = diagnostic.code === "monorepo_depth_limit_exceeded";
+    return {
+      title: depth ? "超过目录深度上限（4 层）" : "超过子项目根数上限（16 个）",
+      detail: "扫描仅覆盖已纳入的目录。未纳入的目录及依赖仍待核查。",
+    };
+  }
   if (diagnostic.code === 'pipeline_stage_failed') {
     return {
       title: '扫描阶段执行失败',

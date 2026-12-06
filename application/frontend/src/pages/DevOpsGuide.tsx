@@ -1,0 +1,59 @@
+import { copyText, useNotice } from "../components/ui";
+
+export const cliSarif = "python3.12 -B openguard.py scan ./my-project --format sarif --output findings.sarif";
+
+export const prGateWorkflow = `# Copy this example into the downstream repository after the v3.0.0 tag is published.
+name: OpenGuard PR gate
+on:
+  pull_request:
+permissions:
+  contents: read
+  # If enabling upload-sarif for a trusted job, grant security-events: write.
+jobs:
+  openguard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: mumingce-star/OpenGuard@v3.0.0
+        id: openguard
+        with:
+          target: '.'
+          usage: distributed
+          fail-on: incompatible,policy
+          # Replace empty paths with the downstream repository's local JSON files.
+          policy: ''
+          waivers: ''
+          baseline: ''
+          sbom-format: both
+          upload-sarif: 'false'
+          summary: 'true'
+      - uses: actions/upload-artifact@v4
+        if: \${{ always() && steps.openguard.outputs.report-file != '' }}
+        with:
+          name: openguard-scan
+          path: |
+            \${{ steps.openguard.outputs.report-file }}
+            \${{ steps.openguard.outputs.markdown-file }}
+            \${{ steps.openguard.outputs.sarif-file }}
+            \${{ steps.openguard.outputs.cyclonedx-file }}
+            \${{ steps.openguard.outputs.spdx-file }}
+`;
+
+export function DevOpsGuide() {
+  const notify = useNotice();
+  return <details className="og-devops-guide">
+    <summary>CLI、GitHub Action 与 SARIF 接入</summary>
+    <h2>在本地或 CI 扫描</h2>
+    <p>在 OpenGuard 发布包目录中使用安装了锁定依赖的 CPython 3.12，扫描项目目录或 ZIP。输出文件必须是新文件。</p>
+    <div className="og-actions"><button type="button" onClick={() => void copyText(cliSarif, notify)}>复制 SARIF 命令</button></div>
+    <pre><code>{cliSarif}</code></pre>
+    <p>退出码 0 为未命中所选门禁，1 为命中门禁，2 为参数、输入或运行环境错误。未知及待核验项仍需复核。</p>
+    <p>基线比较使用 <code>--baseline</code> 指向先前生成的 <code>openguard-cli-scan/3</code> JSON。需要拒绝上下文不一致时，同时加上 <code>--strict-baseline-context</code>。仅扫描输入根清单可用 <code>--single-root</code>。</p>
+    <h3>在 GitHub Pull Request 中生成产物</h3>
+    <p>将示例复制到下游仓库的工作流目录。示例默认保存 SARIF 和 SBOM 等产物。确需上传到 GitHub Code Scanning 时，在可信作业授予 <code>security-events: write</code>，再启用 <code>upload-sarif</code>。</p>
+    <div className="og-actions"><button type="button" onClick={() => void copyText(prGateWorkflow, notify)}>复制 PR 工作流</button></div>
+    <pre><code>{prGateWorkflow}</code></pre>
+  </details>;
+}

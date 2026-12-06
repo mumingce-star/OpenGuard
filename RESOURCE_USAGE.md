@@ -1,6 +1,6 @@
-# OpenGuard v3.0.0 资源与第三方归属
+# OpenGuard v3.1.0 资源与第三方归属
 
-本里程碑以 `e6e500106876d692677d214e58cfd88c2029cee5` 为工程基线。五个产品子树及根目录 Action 与 TASK80B2 使用的 `d8af51461e2ea74860b92ce2ac797be93992e954` 逐字节一致。完整版本链、树摘要及锁文件身份见 [VERSION.json](VERSION.json)，配套文件摘要见 [FILE_HASHES.json](FILE_HASHES.json)。
+本里程碑以 `48fc591b8e4630a350701229c23cdcca56910374` 为工程基线。后端、部署、样例与根目录 Action 延续 v3.0.0，同锁前端加入已核验的工作台更新。两份依赖锁保持原字节。完整树摘要见 [VERSION.json](VERSION.json)，文件摘要见 [FILE_HASHES.json](FILE_HASHES.json)。
 
 ## 自有代码及第三方组件
 
@@ -16,17 +16,17 @@
 
 ## Web 产物清单
 
-这 8 份预构建文件来自 TASK80，共 1,327,973 B。Web tree 为 `07e9473a380f7fc22b54996d1d44d827a1e3a43f`。v3.0.0 新增第三方锁依赖为 0，两份锁文件保持原字节。
+这 8 份产物由前端专班在既有锁定依赖下构建，共 1,344,783 B。Web tree 为 `ebf912a2b8a6cbe6a0418181c20897062cb60bc4`。CI 真浏览器测试使用包外临时固定的 Playwright Core 1.62.1 与已安装的真实 Chrome。工具与浏览器用户数据不随 ZIP 分发。
 
 | 包内路径 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| `web/about.html` | 898 | `d375fdcfa3d89f4db2c061c4fb4255f8f773b12b1d963c6b72ef68e263f79d68` |
-| `web/assets/main-C0phsiAx.css` | 442,128 | `bd10428f4b4923576226697fa7d43bf0b42709ca1d13ae391062b06352012835` |
-| `web/assets/main-v5RspDXs.js` | 329,647 | `17850ed7c6c47b7a42d0366b3d4d671b3e3472cde4fef1a91b780677cedb8b47` |
+| `web/about.html` | 898 | `3475a170804a9a667b48387825e567473a6275a23fb862dbc5f5372177d3aede` |
+| `web/assets/main-Bqz1fz1W.css` | 445,015 | `42349c71d32c2bb726f12e3d0153c956f756e66b0c3daf9b3f90bf9448d22c79` |
+| `web/assets/main-CU_BZR-x.js` | 342,668 | `0039a8ff724a70ffcd16f0d13b175374bb382f29400693df12e5fe3d732dadad` |
 | `web/assets/p2-workbench-BpK-WfaC.css` | 50,269 | `52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2` |
-| `web/assets/p2-workbench-GfMUl7Zf.js` | 308,719 | `aadb60b37000aadc9e362ea3a1749af19fc522756c206d82e047f2dcbed8afa5` |
+| `web/assets/p2-workbench-t6idUg1Q.js` | 309,621 | `0bb68790966cdfbcbb37fa8496ec2aba04909ee256e7c51d439380b576a7fbae` |
 | `web/assets/react-runtime-YahHAMAi.js` | 189,620 | `c5f08825cdca736a015fe6303f97a64ec1e4511a38b5f2f6f589ecb35e815c65` |
-| `web/index.html` | 898 | `d375fdcfa3d89f4db2c061c4fb4255f8f773b12b1d963c6b72ef68e263f79d68` |
+| `web/index.html` | 898 | `3475a170804a9a667b48387825e567473a6275a23fb862dbc5f5372177d3aede` |
 | `web/third-party-licenses.txt` | 5,794 | `6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53` |
 
 ## 归档契约
@@ -96,6 +96,6 @@ Owner 仅批准下表六项继续作为上述固定上游 bundle 的嵌套内容
 
 ## 固定可选模型与数据边界
 
-固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。本包的普通启动、扫描、评估与 TASK81B 冻结和冷验调用模型 0 次。TASK74B 包外真机复消融在固定本机身份下完成 44 次真实生成，22 个开发例的 A2 全部首次采纳。原件位于 `output/releases/v2.10-task74b/ablation_live/ablation.json`，未随包分发。TASK69B 已在隔离环境使用该固定身份完成 22 个开发病例的真机消融，41 次真实生成均记录在包外 `output/releases/v2.9-task69b/`。TASK50 的结构化输出门禁使用确定性替身。
+固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。本包的普通启动、扫描、评估与 TASK84 冻结冷验调用模型 0 次。TASK74B 包外真机复消融在固定本机身份下完成 44 次真实生成，22 个开发例的 A2 全部首次采纳。原件位于 `output/releases/v2.10-task74b/ablation_live/ablation.json`，未随包分发。TASK69B 已在隔离环境使用该固定身份完成 22 个开发病例的真机消融，41 次真实生成均记录在包外 `output/releases/v2.9-task69b/`。TASK50 的结构化输出门禁使用确定性替身。
 
 ZIP 仅包含清单绑定的跟踪文件与清单本身。Git 管理目录、依赖缓存、个人运行数据、账号数据库、私有日志、模型权重及旧界面媒体均排除。测试源码里的合成路径和密钥格式只用于验证拒收。Chrome 截图、评测原始交换、测试记录和临时数据均位于包外。

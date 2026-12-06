@@ -28,6 +28,7 @@ function render({ reduced = false, hash = '', missing = false } = {}) {
       : name === 'react' ? { useEffect: fn => effects.push(fn), useState: initial => [initial, () => {}] }
       : name === 'react-dom' ? { flushSync: fn => fn() }
       : name.endsWith('/components/ui') ? { Header: 'Header', useNotice: () => () => {}, download() {} }
+      : name.endsWith('/services/sbomExport') ? { canExportSbom: () => false, sbomFormats: [] }
       : name.endsWith('/services/scans') ? { reportDownloadUrl: () => '/download' }
       : name.endsWith('/services/assessmentPresentation') ? { presentDiagnostic: d => ({ title: d.code, detail: d.message }) }
       : name.endsWith('/services/model') ? { summarize: () => ({ resources: 0, risks: 0 }), groupRisks: () => [], riskCounts: () => ({ resources: 0, counts: {} }), reportPayload: () => ({}) }
@@ -36,7 +37,7 @@ function render({ reduced = false, hash = '', missing = false } = {}) {
   });
   const tree = m.exports.Report({ scan: { id: 'scn_fixed', project: 'fixed', mode: 'api', status: 'completed', risks: [], resources: [], evidence: [], reportFormats: [] } });
   const nav = nodes(tree).find(node => node.type === 'nav' && node.props['aria-label'] === '报告目录');
-  const links = nodes(nav).filter(node => node.type === 'a');
+  const links = nodes(nav).filter(node => node.type === 'a' && node.props.href.startsWith('#'));
   const sections = nodes(tree).filter(node => node.type === 'section' && /^report-[0-5]$/.test(node.props.id));
   return { actions, links, sections, effects, href, location, win };
 }

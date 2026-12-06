@@ -245,14 +245,31 @@ export function SeverityBadge({ value }: { value: Severity }) {
 export function StatusBadge({ status }: { status: ScanStatus }) {
   return <span className={"og-badge " + status}>{statusLabels[status]}</span>;
 }
+export function ReadFailure({ title, error, retry, children }: {
+  title: string;
+  error: string;
+  retry: () => void;
+  children?: ReactNode;
+}) {
+  return <Empty title={title}>
+    <p role="alert">{error}</p>
+    <div className="og-actions">
+      <button type="button" onClick={retry}>重试读取</button>
+      {children}
+    </div>
+  </Empty>;
+}
+
 export function Dialog({
   title,
   children,
   onClose,
+  restoreFocus,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  restoreFocus?: () => boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -264,7 +281,7 @@ export function Dialog({
     return () => {
       dialog?.close();
       document.body.style.overflow = old;
-      active?.focus();
+      if (restoreFocus?.() !== false) active?.focus({ preventScroll: true });
     };
   }, []);
   return (

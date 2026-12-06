@@ -1,3 +1,4 @@
+import { DevOpsGuide } from "./DevOpsGuide";
 import { UsageForm } from "../components/UsageForm";
 import { readOnlyPreview } from "../services/assessmentFeedback";
 import { fixedSourceNotice } from "../services/fixedSourceNotice";
@@ -310,6 +311,7 @@ export function NewScan({
           </div>
         </div>
       </form>
+      <DevOpsGuide />
     </div>
   );
 }

@@ -40,13 +40,26 @@ export function ReportGovernanceSummary({ governance }: { governance: ReportGove
       <div><dt>冻结策略版本 ID</dt><dd>{governance.governance_provenance.policy_version_id ?? '无'}</dd></div>
       <div><dt>根许可证原件</dt><dd>{governance.root_license_checks.length ? `已核验 ${governance.root_license_checks.length} 份` : '此归档未记录已核验的根许可证原件'}</dd></div>
     </dl>
+    {governance.root_license_checks.length > 0 && <details>
+      <summary>查看归档中的根许可证证据</summary>
+      <ul>{governance.root_license_checks.map(check =>
+        <li key={JSON.stringify([check.file_path, check.root_package_id])}>
+          <strong><code>{check.file_path}</code></strong>
+          <p>根包：{check.root_package_id ?? '未记录'}。原文许可：{check.text_license}。声明：{check.declared_license ?? '未记录'}。</p>
+          <p>{check.spdx_text_conflict ? '声明与原文存在冲突。' : '归档未标记声明与原文冲突。'}适用支持状态：{check.support_state}。</p>
+          <p className="og-wrap">SHA-256 <code>{check.sha256}</code></p>
+        </li>
+      )}</ul>
+    </details>}
   </section>;
 }
 
-export function ReportV2({ scan, query, open }: {
+export function ReportV2({ scan, query, open, scanReportLink, go }: {
   scan: Scan;
   query: URLSearchParams;
   open: (assessmentId: string, snapshotId: string) => void;
+  scanReportLink?: string;
+  go?: (url: string) => void;
 }) {
   const notify = useNotice();
   const assessmentId = query.get('assessment_id')?.trim() ?? '';
@@ -234,6 +247,11 @@ export function ReportV2({ scan, query, open }: {
     <Header title="报告归档与导出" description="保存这一刻的评估，之后补充材料也不会改动旧报告。适合项目交付、留档和复查。" eyebrow="OPENGUARD / REPORT ARCHIVE" />
     <div className="og-archive-context" role="note">
       <p>归档保留所选评估的用途和判断；补充材料后的结果与摘要独立保存。</p>
+      {scanReportLink && <a href={scanReportLink} onClick={event => {
+        if (!go || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        go(scanReportLink);
+      }}>回看合规报告</a>}
       {p2ContextUrl && <a href={p2ContextUrl}>回看当前固定 P2 结果与同版摘要</a>}
     </div>
     <Panel title="本机最近打开" caption="仅列出这台浏览器在当前扫描与评估下成功读取过的报告，不是服务器全部归档。点击后会重新核对并读取原件。">

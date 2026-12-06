@@ -92,6 +92,62 @@ export function scanPath(
     p
   );
 }
+const scanContextKeys = ["assessment_id", "assessment_version", "snapshot_id", "p2_result"];
+const returnKeys = {
+  overview: [],
+  risks: ["q", "type", "severity", "handling", "panel"],
+  resources: ["q", "type", "risk", "unknown", "resource_id", "resource_view", "group", "ecosystem", "detected_by"],
+  report: [],
+  "report-v2": [],
+  diff: ["base", "compliance", "facts_page"],
+};
+
+export function complianceFilter(query: URLSearchParams) {
+  const value = query.get("compliance");
+  return value === "resolved" || value === "unchanged" || value === "all" ? value : "regressions";
+}
+
+export function resultReturnPath(value: string | null, scanId: string, mode: Mode, depth = 0): string | null {
+  if (!value || value.length > 8192) return null;
+  const [pathname, search = "", extra] = value.split("?");
+  const [path, pathHash = ""] = pathname.split("#");
+  const [params, hash = pathHash, extraHash] = search.split("#");
+  if (extra !== undefined || extraHash !== undefined ||
+      (pathHash && search)) return null;
+
+  const source = new URLSearchParams(params);
+  const query = new URLSearchParams();
+  function keep(keys: readonly string[]) {
+    for (const key of keys) {
+      const next = source.get(key);
+      if (next && next.length <= 4096) query.set(key, next);
+    }
+  }
+
+  if (path === "/app/history" && mode === "api" && !hash) {
+    keep(["q", "status", "source_type", "project_key", "limit", "cursor"]);
+    return historyPath(query);
+  }
+
+  const route = path.match(/^\/app\/scans\/([A-Za-z0-9_-]{1,160})\/(overview|resources|risks|report|report-v2|diff)$/);
+  if (!route || (source.has("mode") && source.get("mode") !== mode)) return null;
+  const id = route[1];
+  const page = route[2] as keyof typeof returnKeys;
+  const base = source.get("base");
+  if (id !== scanId && (page !== "diff" || base !== scanId)) return null;
+  if (hash && (page !== "report" || !/^report-[0-5]$/.test(hash))) return null;
+  keep(returnKeys[page]);
+  if (id === scanId) keep(scanContextKeys);
+  const from = depth < 2 ? resultReturnPath(source.get("from"), id, mode, depth + 1) : null;
+  if (from) query.set("from", from);
+  return scanPath(id, page, mode, query) + (hash ? "#" + hash : "");
+}
+
+export function currentResultReturnPath(scanId: string, mode: Mode) {
+  const { pathname, search, hash } = window.location;
+  return resultReturnPath(pathname + search + hash, scanId, mode);
+}
+
 export function useRoute() {
   const [route, setRoute] = useState(readRoute);
   function restoreScroll(fallback: number, instant = false) {
@@ -134,7 +190,7 @@ export function useRoute() {
     setRoute(next);
     const changedPage = previous.page !== next.page || previous.scanId !== next.scanId;
     let y = 0;
-    if (restore && !changedPage)
+    if (restore)
       try {
         y = Number(
           sessionStorage.getItem(
