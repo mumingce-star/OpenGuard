@@ -749,6 +749,7 @@ def create_app(
     from app.api.sarif import API_PATH as sarif_path, router as sarif_router
     from app.api.report_v2 import INDEX_PATH as report_v2_index_path
     from app.api.rules_workbench import CATALOG_PATH as rules_path, router as rules_router
+    from app.api.benchmarks_workbench import PATH as benchmarks_path, router as benchmarks_router
 
     @app.middleware("http")
     async def add_request_id(
@@ -761,7 +762,8 @@ def create_app(
         if request.method == "GET" and getattr(request.scope.get("route"), "path", None) in {compliance_diff_path, sbom_path, sarif_path}:
             response.headers["Cache-Control"] = "private, no-store"
         elif (request.url.path.startswith(("/api/v1/policies", "/api/v1/waivers"))
-                or request.url.path in {"/api/v1/policy-audit-events", report_v2_index_path, rules_path, EXPRESSION_EVALUATION_PATH}
+                or request.url.path in {"/api/v1/policy-audit-events", report_v2_index_path, rules_path,
+                                        EXPRESSION_EVALUATION_PATH, benchmarks_path}
                 or request.url.path.endswith("/policy-evaluation")):
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -871,6 +873,7 @@ def create_app(
     app.include_router(sbom_router())
     app.include_router(sarif_router(compliance_root_license_reader))
     app.include_router(rules_router())
+    app.include_router(benchmarks_router())
     app.include_router(_router())
     from app.api.p2 import router as p2_router
     app.include_router(p2_router())
