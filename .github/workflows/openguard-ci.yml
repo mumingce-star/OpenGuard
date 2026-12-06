@@ -155,6 +155,14 @@ jobs:
             tests/task78-compliance-diff.test.mjs \
             tests/task79-sbom-export.test.mjs \
             tests/task80-zero-candidate-report.test.mjs
+          node --test tests/v31-devops-guide.test.mjs tests/v31-monorepo-resources.test.mjs tests/v31-overview-summary.test.mjs tests/v31-result-navigation.test.mjs tests/v31-workspace-states.test.mjs
+          navigation_tools=$(mktemp -d "${RUNNER_TEMP:?}/openguard-navigation.XXXXXX")
+          trap 'rm -rf -- "$navigation_tools"' EXIT
+          npm install --prefix "$navigation_tools" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
+          chrome_executable=$(command -v google-chrome || command -v google-chrome-stable)
+          OPENGUARD_PLAYWRIGHT_MODULE="$navigation_tools/node_modules/playwright-core/index.mjs" \
+            OPENGUARD_CHROME_EXECUTABLE="$chrome_executable" \
+            node tests/workspace-navigation/run.mjs
       - name: Scanner and deployment configuration tests
         working-directory: application
         run: |
