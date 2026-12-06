@@ -1,12 +1,12 @@
 {
-  "version": "2.10.0",
+  "version": "3.0.0",
   "release_channel": "local-verified-milestone",
   "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
   "release_tag": null,
   "release_url": null,
   "runtime_scope": "TEST_ONLY",
-  "source_branch": "feat/v2.10-engine-spdx-rules",
-  "source_parent_commit": "9f7a105e0e2de5629bae2a15b4ac0317697c3a1e",
+  "source_branch": "feat/v3.0-baseline-diff-and-devops",
+  "source_parent_commit": "e6e500106876d692677d214e58cfd88c2029cee5",
   "source_commit_chain": [
     {
       "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
@@ -203,14 +203,42 @@
     {
       "commit": "9f7a105e0e2de5629bae2a15b4ac0317697c3a1e",
       "scope": "TASK74 bounded Monorepo multi-root discovery, --single-root and five-ecosystem v4 action-plan extension"
+    },
+    {
+      "commit": "5d51fd8c6584e79290caa0f28a7625020b2fd63e",
+      "scope": "v2.10.0 final published freeze and parent of the v3.0 engineering branch"
+    },
+    {
+      "commit": "cc68ff7804de4671a79809a5dc2b3c165d987b80",
+      "scope": "TASK78 CLI baseline diff, SARIF baselineState, and workbench compliance comparison"
+    },
+    {
+      "commit": "66c4d1607aafc49570bf7cb3e640b7af9beb3f58",
+      "scope": "TASK79 CycloneDX 1.5 and SPDX 2.3 export with round-trip verification"
+    },
+    {
+      "commit": "4381c8fe352a2711c71d5af90cb67495916fa7c3",
+      "scope": "TASK80 reusable Action, offline runner and verified zero-candidate proof"
+    },
+    {
+      "commit": "e093a5b4771722baaa16751671b47327769433f0",
+      "scope": "TASK80 legacy NOTICE fixture digest and store API binding alignment"
+    },
+    {
+      "commit": "d8af51461e2ea74860b92ce2ac797be93992e954",
+      "scope": "TASK80 partial scan missing-proof regression alignment"
+    },
+    {
+      "commit": "e6e500106876d692677d214e58cfd88c2029cee5",
+      "scope": "TASK81B step-level runner.temp context and static environment guard"
     }
   ],
   "code_tree_sha1": {
-    "application": "68b359728950a95f627200c4326f686dd98aaa15",
-    "application/backend": "16f9fe9ffadb65a8b879defdc702706922dbb2e3",
-    "application/frontend": "64273f44cfbb261c560c52e3875d722ea81f2290",
-    "web": "6311b972c6533af42a9a67c443771ba4c006a6dc",
-    "deployment": "b9175e9f2aa543638c7a78f6de3f73e3ca54f29d",
+    "application": "4c78680d6b2f42951683942ff21a9e038ba1a18c",
+    "application/backend": "92426e9c15b8e6b54760e685710ddf6633b06f8e",
+    "application/frontend": "e0c63b78e488ca4f75d0338cd21bea424849b804",
+    "web": "07e9473a380f7fc22b54996d1d44d827a1e3a43f",
+    "deployment": "f52337a695c929567c155783362216d32d38b682",
     "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
   },
   "model": {
@@ -243,7 +271,39 @@
       "a2_first_pass_validated": 22,
       "receipt_sha256": "750181bff27de95c5d83e2d5ed29412eb4f8f02250758543b3deefe721857e14"
     },
-    "model_calls_during_task75b": 0
+    "model_calls_during_task75b": 0,
+    "model_calls_during_task81b": 0,
+    "task80b2_live_workbench": {
+      "tested_engine": "d8af51461e2ea74860b92ce2ac797be93992e954",
+      "unchanged_product_subtrees": {
+        "application/backend": "92426e9c15b8e6b54760e685710ddf6633b06f8e",
+        "application/frontend": "e0c63b78e488ca4f75d0338cd21bea424849b804",
+        "web": "07e9473a380f7fc22b54996d1d44d827a1e3a43f",
+        "deployment": "f52337a695c929567c155783362216d32d38b682",
+        "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
+      },
+      "receipt": "output/releases/v3.0-task80b2/TASK80B2_LIVE_E2E_RECEIPT.md",
+      "receipt_sha256": "f0ae79b755c811694730552fb42aeba1eb66e4f8d37b6b901f2b527b141f895e",
+      "transport_proof": "output/releases/v3.0-task80b2/logs/v4-transport-proof.json",
+      "transport_proof_sha256": "e0f847b4e6cb334305eecc6f0cca750de33b2c7860402d81f239b64f74fee4e2",
+      "chrome_version": "158.0.8127.108",
+      "browser_workbench_loops": "4/4",
+      "workbench_create_http": 201,
+      "generate_http": 200,
+      "generate_calls": 1,
+      "generation_response_bytes": 17613,
+      "generation_response_sha256": "1f3f1cfff82489f8b13f6b91bc7f2bae1f746d41accc0c2c97dddf1773885e51",
+      "elapsed_ms": 12443,
+      "first_attempt": "validated",
+      "refresh_http": 200,
+      "additional_model_calls_on_refresh": 0,
+      "verified_byte_quotes": 4,
+      "three_layer_network_audit": {
+        "page_non_loopback": 0,
+        "external_tcp_endpoints": 0,
+        "chrome_background_url_starts_disclosed": 24
+      }
+    }
   },
   "lockfile_sha256": {
     "deployment/requirements.lock": "15aa7739d2d387e9763975a87e6e20e7b224a242be0a0aeff257c081f8e23ab0",
@@ -251,49 +311,63 @@
   },
   "source_manifest": "FILE_HASHES.json",
   "validation_reference": "VALIDATION.md",
-  "zip_and_freeze_commit_binding": "The external TASK75B receipt at output/releases/v2.10.0-task75b/TASK75B_RECEIPT.md binds the local freeze commit, tracked file manifest and deterministic ZIP bytes.",
+  "zip_and_freeze_commit_binding": "The external TASK81B receipt at output/releases/v3.0.0/TASK81B_RECEIPT.md binds the local freeze commit, manifest, deterministic ZIP and clean cold verification.",
   "official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
-    "run_id": 47304433137,
-    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47304433137",
-    "head_sha": "9f7a105e0e2de5629bae2a15b4ac0317697c3a1e",
+    "run_id": 47617372380,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47617372380",
+    "head_sha": "e6e500106876d692677d214e58cfd88c2029cee5",
     "conclusion": "SUCCESS",
     "jobs_passed": 4,
     "jobs_total": 4,
+    "run_attempt": 1,
     "jobs": {
-      "cross-platform-python-and-selftest (macos-latest)": 144943733990,
-      "cross-platform-python-and-selftest (ubuntu-latest)": 144943734281,
-      "docker-build-and-smoke": 144943734469,
-      "frontend-node-and-build": 144943734229
+      "cross-platform-python-and-selftest (macos-latest)": 145980488481,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 145980488687,
+      "frontend-node-and-build": 145980488689,
+      "docker-build-and-smoke": 145980488714
+    },
+    "task81_hard_stop": {
+      "run_id": 47608487325,
+      "head": "d8af51461e2ea74860b92ce2ac797be93992e954",
+      "conclusion": "INVALID_WORKFLOW",
+      "jobs_created": 0,
+      "fixed_by": "e6e500106876d692677d214e58cfd88c2029cee5"
     }
   },
   "validation_reference_metrics": {
-    "python_ci": {
-      "passed": 780,
-      "total": 780
-    },
+    "python_ci": "847/847",
+    "notice_suites": "163/163",
     "bench_v2": {
-      "main_cases": "40/40",
-      "assertions": "185/185",
+      "main": "39/40",
+      "assertions": "184/185",
       "calibration": "1/1",
-      "critical_safety_errors": 0
+      "critical_safety_errors": 0,
+      "sole_mismatch": "gov_unstaged_archive (200 vs frozen gold 503)",
+      "missing_proof_control": "200_with_proof -> 503_after_delete"
     },
-    "ablation_stub": {
-      "a2_eligible": "22/22",
-      "live_calls": 0
-    },
-    "historical_task74b_ablation_live": {
-      "a2_first_pass_validated": "22/22",
-      "live_ollama_calls": 44
-    },
+    "ablation_stub": "22/22",
     "frontend": {
-      "workflow": "180/180",
+      "workflow": "195/195",
       "package": "206/206",
-      "scanners": "29/29"
+      "scanners_and_config": "33/33",
+      "real_asgi": "5+1+1"
     },
-    "native_self_test": "37/37",
-    "headless_cli": "12/12",
-    "counting": "Gate denominators are separate and overlap."
+    "self_test": "37/37",
+    "action_runner_modes": "4/4",
+    "task80b2_live_chrome_ollama": "4/4",
+    "counting": "Independent sets and scenarios; denominators are not added."
+  },
+  "unchanged_product_from_task80b2": {
+    "head": "d8af51461e2ea74860b92ce2ac797be93992e954",
+    "subtrees": {
+      "application/backend": "92426e9c15b8e6b54760e685710ddf6633b06f8e",
+      "application/frontend": "e0c63b78e488ca4f75d0338cd21bea424849b804",
+      "web": "07e9473a380f7fc22b54996d1d44d827a1e3a43f",
+      "deployment": "f52337a695c929567c155783362216d32d38b682",
+      "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
+    },
+    "action_yml_git_blob": "135318008fe5e2984f1e904a5ad790394b71b106"
   }
 }
