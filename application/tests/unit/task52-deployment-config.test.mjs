@@ -77,3 +77,34 @@ test('CI has read-only permissions and runs the three requested paths', () => {
   assert.match(script, /docker run[^)\n]* -e OPENGUARD_PUBLIC_PORT=18000\s+--publish 127\.0\.0\.1:18000:8000/);
   assert.match(script, /status=\$\(curl --noproxy '\*' --silent --max-time 5 -H 'Host: evil\.example:18000' --output \/dev\/null --write-out '%\{http_code\}' http:\/\/127\.0\.0\.1:18000\/healthz\)\s+test "\$status" = 403/);
 });
+
+test('CI env expressions respect their scopes and share step-local capture paths', () => {
+  const workflow = parse(read('.github/workflows/openguard-ci.yml'));
+  const checkEnv = (env, scope, unavailable) => {
+    for (const [key, value] of Object.entries(env ?? {})) {
+      if (typeof value !== 'string') continue;
+      for (const [, expression] of value.matchAll(/\$\{\{([\s\S]+?)\}\}/g)) {
+        const withoutStrings = expression.replace(/'(?:[^']|'')*'/g, '');
+        assert.doesNotMatch(withoutStrings, unavailable, scope + '.env.' + key);
+      }
+    }
+  };
+
+  checkEnv(workflow.env, 'workflow', /(?<![\w.])(?:runner|steps|job|strategy|matrix)\s*(?:\.|\[)/i);
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    checkEnv(job.env, name, /(?<![\w.])(?:runner|steps|job|strategy)\s*(?:\.|\[)/i);
+  }
+
+  const frontend = workflow.jobs['frontend-node-and-build'];
+  assert.deepEqual(frontend.env, {TASK37_CAPTURE_TAG: 'github-ci'});
+  const task78 = 'OPENGUARD_TASK78_CAPTURE';
+  const task79 = 'OPENGUARD_TASK79_CAPTURE';
+  const capture78 = '${{ runner.temp }}/task78-compliance-diff.json';
+  const capture79 = '${{ runner.temp }}/task79-sbom-capture.json';
+  const envFor = name => frontend.steps.find(step => step.name === name).env;
+  assert.equal(envFor('Generate TASK78 compliance comparison evidence')[task78], capture78);
+  assert.equal(envFor('Generate TASK79 SBOM download evidence')[task79], capture79);
+  const consumers = envFor('TypeScript and frontend Node tests');
+  assert.equal(consumers[task78], capture78);
+  assert.equal(consumers[task79], capture79);
+});
