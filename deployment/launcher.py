@@ -386,7 +386,7 @@ def create_gateway(port,model_origin=LOCAL_MODEL_ORIGIN):
     os.environ['OPENGUARD_WEB_ORIGINS']=','.join(origins)
     return LocalAccountGateway(root=RUNTIME/'account-data',origins=origins,
         cookie_name='og_session_'+hashlib.sha256(str(ROOT).encode()).hexdigest()[:12],
-        app_factory=lambda data:create_default_app(data_dir=data,
+        app_factory=lambda data:create_default_app(data_dir=data,report_v2_lazy=True,
             git_ingestion_factory=lambda workspace:GitIngestionService(workspace,snapshot=profile,git_executable=git_path())),
         frontend=frontend)
 

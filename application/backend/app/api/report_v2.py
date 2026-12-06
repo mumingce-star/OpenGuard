@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from base64 import b64encode
 import hashlib
+import re
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request
@@ -11,6 +12,7 @@ from pydantic import Field, ValidationError, model_validator
 
 from app.api.models import ErrorEnvelope
 from app.api.service import ApiError
+from app.api.workbench import account_query, query_page, workbench_error
 from app.p1.models import (
     P1AlgorithmRef,
     P1GraphCapacityErrorEnvelope,
@@ -21,9 +23,12 @@ from app.p1.models import (
     P1TaskRef,
 )
 from app.p1.report_v2 import ReportV2Service, ReportV2ServiceError
+from app.p1.report_v2_store import ReportV2StoreError
+from app.scan_report_safety import public_workbench_text
 
 
 PREFIX = "/api/v1/scans/{scan_id}/assessments/{assessment_id}/report-v2"
+INDEX_PATH = "/api/v1/report-v2/snapshots"
 ERROR_RESPONSES = {
     code: {"model": ErrorEnvelope}
     for code in (400, 403, 404, 409, 413, 503)
@@ -60,6 +65,51 @@ class ReportV2CreateRequest(P1Model):
         if len(ids) != len(set(ids)):
             raise ValueError("duplicate task reference")
         return self
+
+
+class ReportV2IndexItem(P1Model):
+    snapshot_id: str
+    scan_id: str
+    assessment_id: str
+    schema_version: ReportV2SchemaVersion
+    created_at: str
+    content_hash: str
+    project_name: str | None
+    overall_decision: str | None
+    artifact_formats: list[Literal["json", "html"]]
+    download_urls: dict[str, str]
+
+
+class ReportV2Index(P1Model):
+    schema_version: Literal["openguard-report-v2-index/1"] = "openguard-report-v2-index/1"
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1, le=100)
+    offset: int = Field(ge=0)
+    has_more: bool
+    items: list[ReportV2IndexItem]
+
+
+def index_router() -> APIRouter:
+    result = APIRouter(tags=["Report V2"])
+
+    @result.get(INDEX_PATH, response_model=ReportV2Index, responses=ERROR_RESPONSES)
+    def index(request: Request):
+        params = account_query(request, {"scan_id", "assessment_id", "limit", "offset"})
+        limit, offset = query_page(params, default_limit=25)
+        scan_id, assessment_id = params.get("scan_id"), params.get("assessment_id")
+        for value, prefix in ((scan_id, "scn"), (assessment_id, "asm")):
+            if value is not None and not re.fullmatch(rf"{prefix}_[A-Za-z0-9-]{{1,100}}", value):
+                raise workbench_error(400, "invalid_argument", "Invalid archive filter ID.")
+        service = _service(request)
+        try:
+            page = service.list_snapshots(scan_id=scan_id, assessment_id=assessment_id, limit=limit, offset=offset)
+            for item in page["items"]:
+                item["project_name"] = public_workbench_text(item["project_name"])
+            return ReportV2Index.model_validate(page)
+        except (ReportV2StoreError, ValidationError):
+            raise workbench_error(503, "storage_unavailable", "The archive index is unavailable.") from None
+
+    return result
 
 
 def _fail(status: int, code: str, reason: str) -> None:

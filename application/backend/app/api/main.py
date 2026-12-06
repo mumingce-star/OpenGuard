@@ -731,6 +731,7 @@ def create_app(
     from app.api.compliance_diff import API_PATH as compliance_diff_path, router as compliance_diff_router
     from app.api.sbom import API_PATH as sbom_path, router as sbom_router
     from app.api.sarif import API_PATH as sarif_path, router as sarif_router
+    from app.api.report_v2 import INDEX_PATH as report_v2_index_path
 
     @app.middleware("http")
     async def add_request_id(
@@ -743,7 +744,7 @@ def create_app(
         if request.method == "GET" and getattr(request.scope.get("route"), "path", None) in {compliance_diff_path, sbom_path, sarif_path}:
             response.headers["Cache-Control"] = "private, no-store"
         elif (request.url.path.startswith(("/api/v1/policies", "/api/v1/waivers"))
-                or request.url.path == "/api/v1/policy-audit-events"
+                or request.url.path in {"/api/v1/policy-audit-events", report_v2_index_path}
                 or request.url.path.endswith("/policy-evaluation")):
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -856,8 +857,9 @@ def create_app(
     app.include_router(assistant_router())
     from app.api.evaluation_export import router as evaluation_export_router
     app.include_router(evaluation_export_router())
-    from app.api.report_v2 import router as report_v2_router
+    from app.api.report_v2 import index_router, router as report_v2_router
     app.include_router(report_v2_router())
+    app.include_router(index_router())
     from app.api.notice_draft import router as notice_draft_router
     app.include_router(notice_draft_router())
     if profile_routes_enabled:
@@ -891,6 +893,7 @@ def create_default_app(
     data_dir: Path | None = None,
     report_v2_v11_writes: bool | None = None,
     report_v2_v12_writes: bool | None = None,
+    report_v2_lazy: bool = False,
 ) -> FastAPI:
     # Internal composition only; HTTP requests cannot supply a snapshot or factory.
     if git_ingestion_factory is not None and not callable(git_ingestion_factory):
@@ -1006,7 +1009,8 @@ def create_default_app(
         remediation_store = RemediationTaskStore(data_dir / "remediation.db")
         remediation_store.initialize()
         report_v2_store = ReportV2Store(data_dir / "report_v2.db")
-        report_v2_store.initialize()
+        if not report_v2_lazy:
+            report_v2_store.initialize()
         notice_source_store = NoticeSourceStore(data_dir / "notice_source.db")
         notice_source_store.initialize()
         from app.scanners.monorepo_discovery import root_license_directories, scoped_root_paths
@@ -1041,6 +1045,7 @@ def create_default_app(
             enable_v12_writes=report_v2_v12_writes,
             root_license_reader=report_root_license_reader,
             policy_store=policy_store,
+            initialize_on_first_write=report_v2_lazy,
         )
         # Startup/GET do not collect, stage or bind. Only future actual work does.
         registry.assessment_observer = assessment_service.on_terminal
