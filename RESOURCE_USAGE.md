@@ -1,6 +1,6 @@
-# OpenGuard v3.1.0 资源与第三方归属
+# OpenGuard v3.2.0 资源与第三方归属
 
-本里程碑以 `48fc591b8e4630a350701229c23cdcca56910374` 为工程基线。后端、部署、样例与根目录 Action 延续 v3.0.0，同锁前端加入已核验的工作台更新。两份依赖锁保持原字节。完整树摘要见 [VERSION.json](VERSION.json)，文件摘要见 [FILE_HASHES.json](FILE_HASHES.json)。
+工程基线为 `1a7d01960bb0510c2c708169b82912efa4a570b9`。已验收的 TASK86 后端与 v3.2 前端在同树接力。本单变更限 CI 与测试适配，v3.2.0 零新增第三方依赖，两份依赖锁原字节保持。 [Git 树摘要](VERSION.json) · [文件摘要](FILE_HASHES.json)
 
 ## 自有代码及第三方组件
 
@@ -16,17 +16,17 @@
 
 ## Web 产物清单
 
-这 8 份产物由前端专班在既有锁定依赖下构建，共 1,344,783 B。Web tree 为 `ebf912a2b8a6cbe6a0418181c20897062cb60bc4`。CI 真浏览器测试使用包外临时固定的 Playwright Core 1.62.1 与已安装的真实 Chrome。工具与浏览器用户数据不随 ZIP 分发。
+八份 Web 文件共 1,424,456 B，Git tree 为 `00b575b25b6987e265f1e6756848a4117677df68`。前端专班构建与本轮同锁离线重建逐件一致。Playwright Core 1.62.1 和已安装的 Chrome 用于包外测试。
 
 | 包内路径 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| `web/about.html` | 898 | `3475a170804a9a667b48387825e567473a6275a23fb862dbc5f5372177d3aede` |
-| `web/assets/main-Bqz1fz1W.css` | 445,015 | `42349c71d32c2bb726f12e3d0153c956f756e66b0c3daf9b3f90bf9448d22c79` |
-| `web/assets/main-CU_BZR-x.js` | 342,668 | `0039a8ff724a70ffcd16f0d13b175374bb382f29400693df12e5fe3d732dadad` |
+| `web/about.html` | 898 | `b599f37f9183c7ce6de692027d522dbb1c2c209d392d4ed17f91e2a9908d5f44` |
+| `web/assets/main-4jhW0va9.css` | 451,479 | `74ec0d4bb2cf7833f968dd4ab3ca2dfdbe4a3e60aadf509f06707f5cab832324` |
+| `web/assets/main-D-yi5hCh.js` | 408,635 | `299657db6787abeb78157b4a703caecf5e11b0d43c5ea51f82fd08391bd09e92` |
+| `web/assets/p2-workbench-BBvEmK2p.js` | 316,863 | `98b7da3f62913cc6398ce2ebc9a16523b680638ba6922de7aff50333319e800a` |
 | `web/assets/p2-workbench-BpK-WfaC.css` | 50,269 | `52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2` |
-| `web/assets/p2-workbench-t6idUg1Q.js` | 309,621 | `0bb68790966cdfbcbb37fa8496ec2aba04909ee256e7c51d439380b576a7fbae` |
 | `web/assets/react-runtime-YahHAMAi.js` | 189,620 | `c5f08825cdca736a015fe6303f97a64ec1e4511a38b5f2f6f589ecb35e815c65` |
-| `web/index.html` | 898 | `3475a170804a9a667b48387825e567473a6275a23fb862dbc5f5372177d3aede` |
+| `web/index.html` | 898 | `b599f37f9183c7ce6de692027d522dbb1c2c209d392d4ed17f91e2a9908d5f44` |
 | `web/third-party-licenses.txt` | 5,794 | `6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53` |
 
 ## 归档契约
@@ -52,6 +52,10 @@
 | `application/benchmarks/bench_v2/manifest.json` | 36,530 | `e87c2b6c329cb91b7142a5eea598c1a7975aaafd3adb507346bb145314f06428` |
 
 `application/benchmarks/bench_v2/corpus/` 中的 41 份只读 JSON 描述各病例的扫描材料和来源。`artifacts/license-texts.json` 保存原文索引，`matching-policy.json` 给出匹配口径，`gold.json` 与 `review.json` 分别记录暂定真值和复核状态。具体来源、分发范围和 SHA-256 以评测清单为准。开发集的 AI 标签仍待人工独立复核。
+
+### 工作台实证快照
+
+[封存实证快照](application/benchmarks/verified_evidence_summary.json) 为 5,158 B，SHA-256 `263bcc784b237c50f739589e7ed5fe86a0e6dd9c96badea116ab11bbd5ec7750`。该文件只读提供既往基准、模型消融和浏览器实测，TASK87 只用确定性替身。本轮保留原考卷、分割标签、义务规则及清单摘要。
 
 ## Copyleft 全文测试夹具
 
