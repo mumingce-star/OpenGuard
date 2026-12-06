@@ -229,6 +229,37 @@ def test_single_root_and_unattributed_components(gateway):
     assert root.id in mapped and dependency.id not in mapped
 
 
+def test_used_roots_show_linked_omissions_without_inventing_roots(gateway):
+    client, _ = gateway
+    _register(client)
+    files = {f"{directory}/{name}": raw for directory in ("left", "right")
+             for name, raw in _npm(name=f"{directory}-project").items()}
+    files.update({f"{directory}/a/b/c/d/package.json": b'{"name":"too-deep","version":"1.0.0"}'
+                  for directory in ("left", "right")})
+    path = _upload(client, files)
+    response = _body(client.get(path + "/resources"))
+    assert not response["project_root_inventory_complete"]
+    assert {row["root_path"]: row["status"] for row in response["project_roots"]} == {"left": "partial", "right": "partial"}
+
+
+def test_license_check_capability_and_corrupt_source(gateway, monkeypatch):
+    client, local = gateway
+    account = _register(client)
+    scan = _upload(client, {"package.json": b'{"name":"no-license-file","version":"1.0.0","license":"MIT"}'})
+    service = local.apps[account].state.scan_api_service
+    path = scan + "/license-compatibility"
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "_root_license_reader", None)
+        no_reader = _body(client.get(path))
+        assert no_reader["root_checks"] == [] and no_reader["root_license_source_available"] is False
+    database = local.store.account_root(account) / "notice_source.db"
+    scan_id = scan.rsplit("/", 1)[-1]
+    _safely_damage(database, None, "UPDATE notice_source_zero_candidates SET record_hash=? WHERE scan_id=?",
+                   ("0" * 64, scan_id))
+    _body(client.get(path), 503, "storage_unavailable")
+    _body(client.get(scan + "/sarif"), 503, "policy_source_unavailable")
+
+
 def _dependencies(shared, changing):
     manifest = {"name": "workspace", "version": "1.0.0", "license": "MIT",
                 "dependencies": {shared: "1.0.0", changing: "1.0.0"}}

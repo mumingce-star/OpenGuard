@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 from app.api.models import ErrorEnvelope
 from app.api.service import ApiError
-from app.api.workbench import account_query, document_response, query_download, query_page, workbench_error
+from app.api.workbench import document_response, query_download, query_page, workbench_error
+from app.local_accounts import ACCOUNT_ID
 from app.policy.models import (
     PolicyActivateRequest, PolicyAuditEvents, PolicyCreateRequest, PolicyEvaluationResponse, PolicyVersionListResponse,
     PolicyVersionRecord, WaiverCreateRequest, WaiverDecisionRequest, WaiverListResponse, WaiverRecordView,
@@ -21,12 +22,19 @@ _WAIVER_ID = r"^wav_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a
 
 
 def _tenant(request: Request):
+    account = getattr(request.state, "local_account_id", None)
+    if not isinstance(account, str) or not ACCOUNT_ID.fullmatch(account):
+        raise ApiError(status_code=401, code="auth_login_required", message="Sign in to manage policy.",
+                       reason="login_required")
+    params = request.query_params
     path = request.url.path
     allowed = {
         "/api/v1/policies/export": {"version_id", "download"},
         "/api/v1/policy-audit-events": {"kind", "limit", "offset"},
     }.get(path, {"target_license", "policy_version_id"} if path.endswith("/policy-evaluation") else set())
-    return account_query(request, allowed)
+    if set(params) - allowed or len(params.multi_items()) != len(params):
+        raise ApiError(status_code=400, code="invalid_argument", message="Invalid policy query.", reason="query_invalid")
+    return params
 
 
 def validate_write(path: str, raw: bytes, limit: int) -> None:

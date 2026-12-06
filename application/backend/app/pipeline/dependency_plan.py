@@ -292,19 +292,31 @@ def build_dependency_plan(
         evidence = _deduplicate([item for mapping in mappings for item in mapping.evidence])
         errors: list[ScanError] = list(state.external.errors) if state.external else []
         for code, entries in omitted:
-            # Record a sealed inventory observation without claiming to have parsed it.
-            item = entries[0]
-            identity = json.dumps([state.root_digest, code, item.relative_path, item.sha256])
-            coverage = Evidence(
-                id="evd_" + str(uuid5(NAMESPACE_URL, identity)),
-                kind="file", locator=item.relative_path,
-                content_hash=HashValue(algorithm="sha256", value=item.sha256),
-                detected_by="manifest_parser", producer=DISCOVERY_PRODUCER,
-                observed_at=run.started_at or run.created_at, verification_status="pending",
-            )
-            evidence.append(coverage)
+            # Keep a bounded, digest-bound example for every selected root
+            # touched by this omission, without claiming to have parsed it.
+            selected = frozenset(discovery.directories)
+            located = {}
+            for item in entries:
+                directory = item.relative_path.rpartition("/")[0]
+                while directory and directory not in selected:
+                    directory = directory.rpartition("/")[0]
+                owner = directory if directory in selected else None
+                if public_workbench_text(item.relative_path) is not None:
+                    located.setdefault(owner, item)
+            coverage_ids = []
+            for item in located.values():
+                identity = json.dumps([state.root_digest, code, item.relative_path, item.sha256])
+                coverage = Evidence(
+                    id="evd_" + str(uuid5(NAMESPACE_URL, identity)),
+                    kind="file", locator=item.relative_path,
+                    content_hash=HashValue(algorithm="sha256", value=item.sha256),
+                    detected_by="manifest_parser", producer=DISCOVERY_PRODUCER,
+                    observed_at=run.started_at or run.created_at, verification_status="pending",
+                )
+                evidence.append(coverage)
+                coverage_ids.append(coverage.id)
             errors.append(ScanError(
-                code=code, stage=ScanStage.SCAN, recoverable=True, evidence_ids=[coverage.id],
+                code=code, stage=ScanStage.SCAN, recoverable=True, evidence_ids=coverage_ids,
                 message=f"Monorepo discovery omitted {len(entries)} candidate files at the configured limit.",
             ))
         if observations:
