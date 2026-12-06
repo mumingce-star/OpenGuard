@@ -1,0 +1,25 @@
+.og-resource-group-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 18px;
+  margin-block: 12px;
+}
+
+.og-resource-group-controls .og-field {
+  flex: 1 1 10rem;
+  max-inline-size: 18rem;
+  min-inline-size: 0;
+}
+
+.og-resource-coverage {
+  margin-block: 12px;
+  padding: 12px 16px;
+  border-inline-start: 3px solid var(--og-accent, #276a50);
+  background: var(--og-green-soft, #ebf3ed);
+  overflow-wrap: anywhere;
+}
+
+.og-resource-coverage ul { padding-inline-start: 1.3em; }
+.og-resource-coverage p { margin-block: 4px; }
+.og-resource-section button strong { overflow-wrap: anywhere; }

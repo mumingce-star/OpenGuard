@@ -40,6 +40,17 @@ export function ReportGovernanceSummary({ governance }: { governance: ReportGove
       <div><dt>冻结策略版本 ID</dt><dd>{governance.governance_provenance.policy_version_id ?? '无'}</dd></div>
       <div><dt>根许可证原件</dt><dd>{governance.root_license_checks.length ? `已核验 ${governance.root_license_checks.length} 份` : '此归档未记录已核验的根许可证原件'}</dd></div>
     </dl>
+    {governance.root_license_checks.length > 0 && <details>
+      <summary>查看归档中的根许可证证据</summary>
+      <ul>{governance.root_license_checks.map(check =>
+        <li key={JSON.stringify([check.file_path, check.root_package_id])}>
+          <strong><code>{check.file_path}</code></strong>
+          <p>根包：{check.root_package_id ?? '未记录'}。原文许可：{check.text_license}。声明：{check.declared_license ?? '未记录'}。</p>
+          <p>{check.spdx_text_conflict ? '声明与原文存在冲突。' : '归档未标记声明与原文冲突。'}适用支持状态：{check.support_state}。</p>
+          <p className="og-wrap">SHA-256 <code>{check.sha256}</code></p>
+        </li>
+      )}</ul>
+    </details>}
   </section>;
 }
 

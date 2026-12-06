@@ -64,3 +64,16 @@
 .og-app .og-new-scan .og-usage > p { margin:8px 0 12px; }
 .og-app .og-new-scan .og-usage details summary span { display:inline; padding-left:10px; }
 @media(max-height:850px) { .og-app .og-new-scan .og-form-footer { position:static; } }
+
+.og-devops-guide {
+  margin-block: 20px;
+  padding: 12px 16px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  border: 1px solid var(--og-border, #d6e2da);
+  border-radius: 12px;
+}
+.og-devops-guide summary { cursor: pointer; font-weight: 650; }
+.og-devops-guide summary:focus-visible { outline: 2px solid var(--og-accent, #216447); outline-offset: 3px; }
+.og-devops-guide p { max-inline-size: 72ch; }
+.og-devops-guide pre { max-inline-size: 100%; overflow-x: auto; }

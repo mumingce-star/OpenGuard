@@ -8,6 +8,7 @@ import {
 } from "../types/domain";
 import { filterRisks, groupRisks, riskCounts, severityOrder, aiSourceLabel } from "../services/model";
 import { updateHandling } from "../services/scans";
+import { isMonorepoLimit, presentDiagnostic } from "../services/assessmentPresentation";
 import {
   Header,
   Panel,
@@ -58,6 +59,7 @@ export function Risks({
           <summary>查看 {scan.diagnostics.length} 条扫描诊断</summary>
           {scan.diagnostics.map((d, i) => <div key={i} className="og-source scanner">
             <strong>{d.code}</strong>
+            {isMonorepoLimit(d.code) && <p>{presentDiagnostic(d).title}。{presentDiagnostic(d).detail}</p>}
             <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{d.message}</p>
             <small>{d.stage ? `阶段：${d.stage}` : ""}{d.tool ? ` · 工具：${d.tool}` : ""}</small>
             {!!d.evidence_ids?.length && <p>证据引用：{d.evidence_ids.join("、")}</p>}

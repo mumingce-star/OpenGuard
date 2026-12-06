@@ -32,15 +32,31 @@ export function filterRisks(scan: Scan, params: URLSearchParams): Risk[] {
         severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity),
     );
 }
+export function groupObservedRoots(resources: readonly Resource[]) {
+  const groups = new Map<string | null, Resource[]>();
+  for (const resource of resources) {
+    const path = resource.manifestPath;
+    const directory = path ? path.slice(0, path.lastIndexOf("/") + 1).replace(/\/$/, "") || "." : null;
+    const rows = groups.get(directory) ?? [];
+    rows.push(resource);
+    groups.set(directory, rows);
+  }
+  return [...groups].map(([directory, rows]) => ({ directory, rows }))
+    .sort((left, right) => left.directory === null ? 1 : right.directory === null ? -1 : left.directory.localeCompare(right.directory));
+}
+
 export function filterResources(
   scan: Scan,
   params: URLSearchParams,
 ): Resource[] {
   const q = (params.get("q") ?? "").toLowerCase();
+  const ecosystem = params.get("ecosystem"), source = params.get("detected_by");
   return scan.resources.filter(
     (r) =>
       [r.name, r.version, r.origin].join(" ").toLowerCase().includes(q) &&
       (!params.get("type") || r.type === params.get("type")) &&
+      (!ecosystem || (r.ecosystem || "unknown") === ecosystem) &&
+      (!source || (source === "__missing__" ? !r.detectedBy?.length : r.detectedBy?.includes(source))) &&
       (params.get("unknown") !== "1" || r.licenseStatus !== "confirmed") &&
       (!params.get("risk") ||
         scan.risks.some(

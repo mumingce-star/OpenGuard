@@ -2,7 +2,7 @@ import { ResourceInventoryDownload } from "../components/ResourceInventoryDownlo
 import { useEffect, useRef, useState } from "react";
 import type { Scan } from "../types/domain";
 import { resourceTypes, severityLabels } from "../types/domain";
-import { filterResources, resourceCsv } from "../services/model";
+import { filterResources, groupObservedRoots, resourceCsv } from "../services/model";
 import {
   Header,
   Panel,
@@ -19,6 +19,8 @@ import { EvidenceReader } from "../components/EvidenceReader";
 import { DependencyEvidencePanel } from "../components/DependencyEvidencePanel";
 import { AIResourceCard } from "../components/AIResourceCard";
 import { factVerificationLabels } from "../types/domain";
+import { isMonorepoLimit, presentDiagnostic } from "../services/assessmentPresentation";
+import "./Resources.css";
 export function Resources({
   scan,
   query,
@@ -36,12 +38,22 @@ export function Resources({
   useEffect(()=>{const focus=(e:KeyboardEvent)=>{if(searchInput.current&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchInput.current.focus();}};window.addEventListener('keydown',focus);return()=>window.removeEventListener('keydown',focus);},[]);
   const canReadDependencies = scan.mode === "api" && (scan.status === "completed" || scan.status === "partial");
   const view = query.get("resource_view");
-  const inventoryLink = ["q", "type", "risk", "unknown", "resource_id"].some(key => !!query.get(key));
+  const inventoryLink = ["q", "type", "risk", "unknown", "resource_id", "group", "ecosystem", "detected_by"].some(key => !!query.get(key));
   const dependencyView = canReadDependencies && (view === "dependencies" || (view !== "all" && !inventoryLink));
-  const rows = filterResources(scan, query),
-    resource = scan.resources.find((r) => r.id === query.get("resource_id")) ?? rows[0];
-  const aiRows = rows.filter((item) => item.type === "Model" || item.type === "Dataset");
-  const sections = resourceTypes.filter(type => type !== "Model" && type !== "Dataset").map(type => ({ type, rows: rows.filter(r => r.type === type) })).filter(section => section.rows.length);
+  const rows = filterResources(scan, query);
+  const resource = rows.find(item => item.id === query.get("resource_id")) ?? rows[0];
+  const grouped = canReadDependencies && query.get("group") === "roots";
+  const ecosystems = [...new Set(scan.resources.map(item => item.ecosystem || "unknown"))].sort();
+  const sources = [...new Set(scan.resources.flatMap(item => item.detectedBy ?? []))].sort();
+  const limits = scan.diagnostics?.filter(item => isMonorepoLimit(item.code)) ?? [];
+  const aiRows = rows.filter(item => item.type === "Model" || item.type === "Dataset");
+  const sections = grouped
+    ? groupObservedRoots(rows).map(({ directory, rows }) => ({
+        key: directory ?? "__missing__", label: directory === null ? "归属未记录" : directory === "." ? "扫描根目录（.）" : directory, rows,
+      }))
+    : resourceTypes.filter(type => type !== "Model" && type !== "Dataset")
+        .map(type => ({ key: type, label: resourceSectionLabels[type], rows: rows.filter(item => item.type === type) }))
+        .filter(section => section.rows.length);
   return (
     <div className="og-v3-resources">
       <Header
@@ -63,6 +75,15 @@ export function Resources({
           </DownloadControl>
         }
       />
+      {limits.length > 0 && <section className="og-resource-coverage" aria-label="多根扫描覆盖">
+        <strong>{scan.status === "partial" ? "扫描部分完成" : "扫描覆盖限制"}</strong>
+        <ul>{limits.map((diagnostic, index) => {
+          const shown = presentDiagnostic(diagnostic);
+          return <li key={index}><strong>{shown.title}</strong><p>{shown.detail}</p><p>{diagnostic.message}</p>
+            {diagnostic.evidence_ids?.length ? <EvidenceReader scan={scan} ids={diagnostic.evidence_ids} /> : null}
+          </li>;
+        })}</ul>
+      </section>}
       {canReadDependencies && <nav className="og-tabs" aria-label="资源视图">
         <button type="button" aria-pressed={dependencyView} onClick={() => filter("resource_view", "dependencies")}>依赖证据</button>
         <button type="button" aria-pressed={!dependencyView} onClick={() => filter("resource_view", "all")}>全部资源</button>
@@ -115,8 +136,22 @@ export function Resources({
           仅许可待确认
         </Checkbox>
       </div>
+      {canReadDependencies && <div className="og-resource-group-controls">
+        <Checkbox checked={grouped} onChange={event => filter("group", event.target.checked ? "roots" : "")}>
+          按已观测根目录分组
+        </Checkbox>
+        <label className="og-field">包生态<select value={query.get("ecosystem") ?? ""} onChange={event => filter("ecosystem", event.target.value)}>
+          <option value="">全部生态</option>
+          {ecosystems.map(item => <option key={item} value={item}>{item === "unknown" ? "生态未记录" : item}</option>)}
+        </select></label>
+        <label className="og-field">证据发现方式<select value={query.get("detected_by") ?? ""} onChange={event => filter("detected_by", event.target.value)}>
+          <option value="">全部发现方式</option>
+          {sources.map(source => <option key={source} value={source}>{source}</option>)}
+          {scan.resources.some(item => !item.detectedBy?.length) && <option value="__missing__">发现方式未记录</option>}
+        </select></label>
+      </div>}
       <p className="og-list-context">当前筛选显示 {rows.length} / {scan.resources.length} 项资源<span>筛选不改变扫描事实与许可核验状态</span></p>
-      {aiRows.length > 0 && <Panel
+      {!grouped && aiRows.length > 0 && <Panel
         title={`模型与数据集资源卡片 · ${aiRows.length}`}
         caption="Resource、Profile 与 Evidence 分层展示；Profile 缺失不会由名称、Logo、provider 或 source URL 补造。"
       >
@@ -136,14 +171,15 @@ export function Resources({
         )}
       </Panel>}
       <div className="og-v3-resource-grid"><Panel
-        title={"其他资源 · " + sections.reduce((total, section) => total + section.rows.length, 0) + " / " + scan.resources.length}
-        caption={scan.mode === "api" ? "筛选仅影响当前页面，下载包含完整资源清单" : "全量任务快照 · CSV 仅包含当前筛选结果"}
+        title={grouped ? "按已观测根目录分组" : "其他资源 · " + sections.reduce((total, section) => total + section.rows.length, 0) + " / " + scan.resources.length}
+        caption={grouped ? "目录来自已记录的根清单证据。其余资源保留未记录归属。"
+          : scan.mode === "api" ? "筛选仅影响当前页面，下载包含完整资源清单" : "全量任务快照 · CSV 仅包含当前筛选结果"}
       >
         {!sections.length ? (
-          <Empty title="没有符合条件的其他资源" detail="尝试调整搜索和筛选条件。" />
+          <Empty title={grouped ? "没有符合条件的资源" : "没有符合条件的其他资源"} detail="尝试调整搜索和筛选条件。" />
         ) : (
           <div className="og-resource-list">
-            {sections.map(section => <ResourceSection key={section.type} type={section.type} rows={section.rows} scan={scan} select={selectResource} selected={resource?.id}/>)}
+            {sections.map(section => <ResourceSection key={section.key} label={section.label} rows={section.rows} scan={scan} select={selectResource} selected={resource?.id}/>)}
           </div>
         )}
       </Panel>
@@ -161,6 +197,10 @@ export function Resources({
               <dt>生态</dt>
               <dd>{resource.ecosystem}</dd>
             </>}
+            <dt>根清单证据</dt>
+            <dd>{resource.manifestPath ? <code>{resource.manifestPath}</code> : "归属未记录"}</dd>
+            <dt>发现方式</dt>
+            <dd>{resource.detectedBy?.join("、") || "未记录"}</dd>
             <dt>provider</dt>
             <dd>{resource.provider ?? "未获取"}</dd>
             <dt>版本</dt>
@@ -194,11 +234,12 @@ export function Resources({
     </div>
   );
 }
-function ResourceSection({ type, rows, scan, select, selected }: { type: string; rows: Scan["resources"]; scan: Scan; select: (id: string) => void; selected?:string }) {
+const resourceSectionLabels: Record<string, string> = { Package: "代码组件", Model: "模型", Dataset: "数据集", API: "接口", Service: "服务", Asset: "素材" };
+
+function ResourceSection({ label, rows, scan, select, selected }: { label: string; rows: Scan["resources"]; scan: Scan; select: (id: string) => void; selected?:string }) {
   const [open, setOpen] = useState(true), [page, setPage] = useState(0);
   const key=rows.map(r=>r.id).join('|');
   useEffect(()=>setPage(0),[key]);
   const current=Math.min(page,Math.max(0,Math.ceil(rows.length/10)-1)),visible=rows.slice(current*10,current*10+10);
-  const label = ({ Package: "代码组件", Model: "模型", Dataset: "数据集", API: "接口", Service: "服务", Asset: "素材" } as Record<string, string>)[type];
   return <section className="og-resource-section"><button className="og-risk-preview" aria-expanded={open} onClick={() => setOpen(v => !v)}><div><strong>{label}</strong><small>{rows.length} 项资源</small></div><span>{open ? "收起" : "展开"}</span></button>{open && <><div className="og-resource-head"><span>名称 / 版本</span><span>观测许可</span><span>来源</span><span>线索</span></div>{visible.map(r => <button className={'og-resource-row'+(selected===r.id?' is-selected':'')} aria-pressed={selected===r.id} key={r.id} onClick={() => select(r.id)}><div><strong>{r.name}</strong><small>{r.version ?? "版本未获取"}</small></div><span>{r.license ?? "许可未获取"}<small>{factVerificationLabels[r.licenseVerification ?? "unknown"]}</small></span><span title={r.origin??''}>{r.origin ?? "来源未获取"}<small>{scan.evidence.filter(e => r.evidenceIds.includes(e.id)).map(e => e.path ?? e.url ?? e.label).join("；") || "证据不足"}</small></span><span>{scan.risks.filter(x => x.resourceId === r.id).length} →</span></button>)}<footer className="og-v3-panel-foot"><span>显示第 {current*10+1}–{current*10+visible.length} 项，共 {rows.length} 项</span><div className="og-actions"><button disabled={current===0} onClick={()=>setPage(current-1)}>上一页</button><button disabled={(current+1)*10>=rows.length} onClick={()=>setPage(current+1)}>下一页 →</button></div></footer></>}</section>;
 }
