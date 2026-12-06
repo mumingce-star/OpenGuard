@@ -6,6 +6,8 @@ export type Page =
   | "chat"
   | "assistant"
   | "history"
+  | "rules"
+  | "benchmarks"
   | "overview"
   | "new-scan"
   | "progress"
@@ -36,6 +38,10 @@ export function readRoute() {
     return { page: "assistant" as Page, scanId: "", riskId: "", query, mode: "api" as Mode };
   if (pathname === "/app/new-scan")
     return { page: "new-scan" as Page, scanId: "", riskId: "", query, mode };
+  if (pathname === "/app/rules" || pathname === "/app/rules/")
+    return { page: "rules" as Page, scanId: "", riskId: "", query, mode: "api" as Mode };
+  if (pathname === "/app/benchmarks" || pathname === "/app/benchmarks/")
+    return { page: "benchmarks" as Page, scanId: "", riskId: "", query, mode: "api" as Mode };
   if (pathname === "/app/history" || pathname === "/app/history/")
     return { page: "history" as Page, scanId: "", riskId: "", query, mode: "api" as Mode };
   const m = pathname.match(

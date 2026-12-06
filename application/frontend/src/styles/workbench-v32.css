@@ -195,3 +195,27 @@ dialog.og-dialog.og-v32-drawer {
 .og-archive-page > .og-v32-account-index { grid-column: 1 / -1; min-width: 0; }
 .og-v32-account-index :is(time,code) { overflow-wrap: anywhere; }
 .og-v32-archive-index header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.og-v32-tools-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.og-v32-rule-entry { padding-block: 8px; border-block-start: 1px solid var(--og-v32-line); }
+.og-v32-rule-entry summary { cursor: pointer; }
+.og-v32-rule-entry summary :is(span,strong) { margin-inline-end: 6px; }
+.og-v32-rule-data dt { font-weight: 650; }
+.og-v32-rule-data dd { margin: 0 0 7px; }
+.og-v32-examples { margin-block: 9px; }
+.og-v32-spdx-result { margin-block-start: 14px; padding-block-start: 12px; border-block-start: 1px solid var(--og-v32-line); }
+.og-v32-syntax ul { list-style: none; padding-inline-start: min(1.15em, 4vw); }
+.og-v32-syntax-branch { border-inline-start: 2px solid #b2cdbd; padding: 4px 0 4px 8px; }
+.og-v32-syntax-operator { color: #175940; font-weight: 750; }
+.og-v32-syntax-exception { display: flex; flex-wrap: wrap; gap: 4px 7px; }
+.og-v32-capabilities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 7px 12px; }
+.og-v32-capabilities > div { padding: 9px 10px; border-inline-start: 2px solid var(--og-v32-line); background: var(--og-v32-tint); }
+.og-v32-capabilities dd { margin: 0; font-weight: 650; }
+@media (max-width: 920px) {
+  .og-v32-tools-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
