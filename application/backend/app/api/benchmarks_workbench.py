@@ -13,8 +13,8 @@ from app.scanners.monorepo_discovery import MAX_DISCOVERED_ROOTS, MAX_DISCOVERY_
 PATH = "/api/v1/benchmarks/overview"
 _ROOT = Path(__file__).resolve().parents[3] / "benchmarks"
 _MANIFEST_SHA256 = "e87c2b6c329cb91b7142a5eea598c1a7975aaafd3adb507346bb145314f06428"
-_GOLD_SHA256 = "4a07cc20c0619ad78808917c4ea0d170e95de20b8d21e9d83355f25d426800d"
-_SUMMARY_SHA256 = "8b5884b92c8b157e39884e0380727eac77d555a4149a4b91bd3ddf20a02afeb3"
+_GOLD_SHA256 = "4a07cc20c061d9ad78808917c4ea0d170e95de20b8d21e9d83355f25d426800d"
+_SUMMARY_SHA256 = "263bcc784b237c50f739589e7ed5fe86a0e6dd9c96badea116ab11bbd5ec7750"
 _DOMAINS = {"npm": "npm", "pypi": "pypi", "go": "golang", "rust": "cargo", "java": "maven", "gov": "governance"}
 
 

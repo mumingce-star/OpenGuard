@@ -4,7 +4,7 @@
   "is_live_run": false,
   "bench_v2": {
     "manifest_sha256": "e87c2b6c329cb91b7142a5eea598c1a7975aaafd3adb507346bb145314f06428",
-    "gold_sha256": "4a07cc20c0619ad78808917c4ea0d170e95de20b8d21e9d83355f25d426800d",
+    "gold_sha256": "4a07cc20c061d9ad78808917c4ea0d170e95de20b8d21e9d83355f25d426800d",
     "corpus_case_count": 41,
     "split_counts": {"dev": 26, "holdout": 15},
     "measurements": [

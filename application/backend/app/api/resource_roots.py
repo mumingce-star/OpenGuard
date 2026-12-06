@@ -31,13 +31,13 @@ def project_root_coverage(run: ScanRun) -> tuple[list[ProjectRootCoverageView], 
     bindings = root_paths if root_paths is not None else application_manifest_paths(run)
     roots = defaultdict(set)
     paths = {entry.id: _saved_path(entry) for entry in run.evidence}
-    partial = set()
+    gaps = set()
     limits = False
     for error in run.errors:
         if error.stage not in {ScanStage.INGESTION, ScanStage.INVENTORY, ScanStage.SCAN}:
             continue
         limits |= error.code in DISCOVERY_GAPS
-        partial.update(PurePosixPath(paths[id_]).parent.as_posix() for id_ in error.evidence_ids if paths.get(id_))
+        gaps.update(PurePosixPath(paths[id_]).parent for id_ in error.evidence_ids if paths.get(id_))
 
     # Root bindings, parser-bound paths and the selected inventory each carry
     # different evidence. An omitted-candidate diagnostic cannot create a root.
@@ -75,6 +75,12 @@ def project_root_coverage(run: ScanRun) -> tuple[list[ProjectRootCoverageView], 
                 proven_ecosystems[directory].add(component.ecosystem)
 
     licenses = {license_.id: license_.expression for license_ in run.licenses}
+    partial = set()
+    for gap in gaps:
+        for ancestor in (gap, *gap.parents):
+            if ancestor.as_posix() in roots:
+                partial.add(ancestor.as_posix())
+                break
     counts = Counter(component_roots.values())
     licensed = Counter(
         directory for id_, directory in component_roots.items()

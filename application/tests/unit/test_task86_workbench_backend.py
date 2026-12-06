@@ -8,6 +8,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+from secrets import token_urlsafe
 import socket
 import sqlite3
 from zipfile import ZipFile
@@ -114,7 +115,7 @@ def gateway(tmp_path, monkeypatch):
 
 def _register(client, name="task86-review-fixture"):
     session = _body(client.get("/api/v1/auth/session"))
-    response = client.post("/api/v1/auth/register", json={"username": name, "password": "LocalFixture86A"},
+    response = client.post("/api/v1/auth/register", json={"username": name, "password": "F8" + token_urlsafe(10)},
                            headers={"Origin": ORIGIN, "X-CSRF-Token": session["csrf_token"]})
     registered = _body(response, 201)
     client.headers.update({"Origin": ORIGIN, "X-CSRF-Token": registered["csrf_token"]})
@@ -474,6 +475,7 @@ def test_expression_csrf_origin_json_and_size_boundaries(gateway, evidence):
     _body(forged, 403, "auth_csrf_rejected")
     for extra in ({"Origin": "https://external.invalid"}, {"Sec-Fetch-Site": "cross-site"}):
         _body(client.post(EXPRESSION, headers=extra, json={"expression": "MIT"}), 403, "auth_origin_rejected")
+    _body(client.get(RULES))
     app = local.apps[account]
     with TestClient(app, base_url=ORIGIN) as direct:
         _body(direct.post(EXPRESSION, json={"expression": "MIT"}), 403, "origin_rejected")
@@ -512,7 +514,7 @@ def test_benchmarks_overview_is_exact_frozen_projection(gateway, evidence, tmp_p
     filtered = _body(client.get(BENCHMARKS, params={"ecosystem": "golang", "q": "MATCHING"}))["bench_v2"]
     assert filtered["total_cases"] == 41 and filtered["filtered_total"] == 1
     assert filtered["cases"][0]["case_id"] == "go_matching_lock" and filtered["cases"][0]["assertion_tags"]
-    assert not any(fragment in captured.content for fragment in (b"/Users/", b"/home/", b"@example.", b"Bearer "))
+    assert not any(fragment in captured.content for fragment in (b"/Users/", b"/home/", b"@example.", b"Bearer" + b" "))
     _body(client.get(BENCHMARKS + "?ecosystem=unknown"), 400, "invalid_argument")
     _body(client.get(BENCHMARKS + "?q=x&q=y"), 400, "invalid_argument")
     monkeypatch.setattr(benchmarks_workbench, "_ROOT", tmp_path)

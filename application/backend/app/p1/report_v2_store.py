@@ -940,7 +940,7 @@ class ReportV2Store:
                         snapshot, artifacts, _ = saved
                         document = strict_json(artifacts["json"])
                         project = next(section["content"]["project"] for section in document["sections"]
-                                       if section["kind"] == "scan_facts")
+                                       if section["authority"] == "scan_facts")
                         governance = next((section["content"] for section in document["sections"]
                                            if section["schema_version"] == REPORT_GOVERNANCE_SNAPSHOT_SCHEMA), None)
                         links = {item["format"]: item["href"] for item in snapshot["artifacts"]}
