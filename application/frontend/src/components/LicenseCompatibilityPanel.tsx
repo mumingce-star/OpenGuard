@@ -144,6 +144,31 @@ function usageLabel(key: keyof NonNullable<Scan["declaredUsage"]>, calculated: b
   return effective;
 }
 
+function RootLicenseChecks({ report }: { report: LicenseCompatibilityReport }) {
+  const checks = report.root_checks ?? [];
+  return <section className="og-compat-section" aria-label="逐根许可证原件体检">
+    <h4>逐根许可证原件体检</h4>
+    {report.root_license_source_available !== true ? <p className="og-v32-note">
+      当前快照未附带在线根原件读取能力。根原件的冲突与适用性仍待核验。
+    </p> : checks.length === 0 ? <p>本次没有可返回的根原件检查记录。</p> :
+      <div className="og-v32-root-grid">{checks.map((check, index) =>
+        <article className="og-v32-root-check" data-conflict={check.spdx_text_conflict} key={index}>
+          <header><strong><code>{check.file_path}</code></strong>
+            <span className="og-v32-tag" data-tone={check.spdx_text_conflict ? "error" : "unknown"}>
+              {check.spdx_text_conflict ? "声明与原件冲突" : "当前记录未标记冲突"}
+            </span></header>
+          <dl>
+            <dt>根目录</dt><dd>{check.root_path ?? "未记录"}</dd>
+            <dt>声明许可证</dt><dd>{check.declared_license ?? "未声明"}</dd>
+            <dt>原文识别</dt><dd>{check.text_license}</dd>
+            <dt>Copyleft 家族</dt><dd>{check.copyleft_family ?? "未记录"}</dd>
+            <dt>SHA-256</dt><dd><code title={check.sha256}>{check.sha256.slice(0, 12)}…</code></dd>
+            <dt>适用支持</dt><dd>{check.support_state} · 仍待核验</dd>
+          </dl>
+        </article>)}</div>}
+  </section>;
+}
+
 export function LicenseCompatibilityView({
   report,
   supportedTargets = defaultTargets,
@@ -160,7 +185,7 @@ export function LicenseCompatibilityView({
   report: LicenseCompatibilityReport | null;
   supportedTargets?: string[];
   usageSource?: UsageSource;
-  subprojectRoots?: Scan["resources"];
+  subprojectRoots?: Scan["projectRoots"];
   loading: boolean;
   error: string | null;
   targetChoice: string;
@@ -179,7 +204,7 @@ export function LicenseCompatibilityView({
 
   return <section className="og-compat-panel" aria-label="项目级许可证兼容矩阵" data-license-compatibility>
     {subprojectRoots.length > 0 && <ul aria-label="子项目根清单">
-      {subprojectRoots.map(root => <li key={root.id}>{root.name} · <code>{root.manifestPath}</code></li>)}
+      {subprojectRoots.map(root => <li key={root.root_path}>{root.name} · <code>{root.root_path}</code></li>)}
     </ul>}
     <Panel
       title="项目级许可证兼容矩阵"
@@ -215,7 +240,9 @@ export function LicenseCompatibilityView({
         <span>{error}</span>
         <button type="button" onClick={onRetry}>重新加载兼容矩阵</button>
       </div>}
+      <p className="og-v32-legal">OpenGuard 不构成法律意见</p>
       {report && <>
+        <RootLicenseChecks report={report} />
         <div className="og-compat-banner">
           <div className="og-compat-target-meta">
             <span>综合结论：<StatusPill status={report.summary.overall_status} /></span>
@@ -335,7 +362,7 @@ export function LicenseCompatibilityView({
   </section>;
 }
 
-function LiveLicenseCompatibilityPanel({ scanId, usageSource, subprojectRoots }: { scanId: string; usageSource: UsageSource; subprojectRoots?: Scan["resources"] }) {
+function LiveLicenseCompatibilityPanel({ scanId, usageSource, subprojectRoots }: { scanId: string; usageSource: UsageSource; subprojectRoots?: Scan["projectRoots"] }) {
   const [targetChoice, setTargetChoice] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [panelState, setPanelState] = useState<CompatibilityPanelState>(initialCompatibilityPanelState);
@@ -384,7 +411,7 @@ export function LicenseCompatibilityPanel({ scan }: { scan: Scan }) {
   return <LiveLicenseCompatibilityPanel
     key={JSON.stringify([scan.id, scan.status, scan.revision, scan.finishedAt])}
     scanId={scan.id}
-    subprojectRoots={scan.resources?.filter(resource => resource.manifestPath?.includes("/"))}
+    subprojectRoots={scan.projectRoots?.filter(root => root.root_path !== ".")}
     usageSource={scan.declaredUsage === undefined ? "unavailable" : scan.declaredUsage}
   />;
 }

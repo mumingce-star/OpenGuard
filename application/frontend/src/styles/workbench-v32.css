@@ -1,0 +1,132 @@
+.og-app.og-workspace-light, dialog.og-v32-drawer {
+  --og-v32-paper: #fbfdfb;
+  --og-v32-tint: #eef5ef;
+  --og-v32-line: #cedbd3;
+  --og-v32-ink: #182d25;
+  --og-v32-green: #1c674e;
+  --og-v32-caution: #8a4a08;
+  --og-v32-conflict: #97303b;
+}
+
+.og-v32-card {
+  min-inline-size: 0;
+  margin-block: 16px;
+  padding: clamp(12px, 2vw, 22px);
+  border: 1px solid var(--og-v32-line);
+  border-radius: 12px;
+  background: var(--og-v32-paper);
+  color: var(--og-v32-ink);
+  overflow-wrap: anywhere;
+}
+.og-v32-card-heading, .og-v32-root-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.og-v32-card :is(h2,h3,p,dl) { margin-block: 0 8px; }
+.og-v32-note, .og-v32-legal {
+  margin-block: 12px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--og-v32-caution);
+  background: #fff6e8;
+  color: #614313;
+}
+.og-v32-legal { font-weight: 700; }
+.og-v32-root-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr));
+  gap: 10px;
+  margin-block: 12px;
+}
+.og-app .og-v32-root, .og-v32-root-check {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-inline-size: 0;
+  min-block-size: 128px;
+  padding: 12px;
+  border: 1px solid var(--og-v32-line);
+  border-radius: 9px;
+  background: var(--og-v32-paper);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.og-app .og-v32-root[aria-pressed="true"], .og-app .og-v32-unmapped[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--og-v32-green);
+  background: var(--og-v32-tint);
+}
+.og-v32-root-check[data-conflict="true"] {
+  border-inline-start: 4px solid var(--og-v32-conflict);
+  background: #fff5f5;
+}
+.og-v32-root-check header { display: flex; gap: 7px; flex-wrap: wrap; }
+.og-v32-root-check dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 8px; }
+.og-v32-root-check dd { margin: 0; }
+.og-v32-root-files, .og-v32-root small { color: #526b5e; }
+.og-v32-track { display: block; inline-size: 100%; block-size: 5px; }
+.og-v32-tag {
+  display: inline-block;
+  max-inline-size: 100%;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #e7f1e9;
+  color: #254e3c;
+  font-size: .84em;
+  white-space: normal;
+}
+.og-v32-tag:is([data-tone="partial"], [data-tone="warning"]) { background: #fff0d7; color: #743b06; }
+.og-v32-tag:is([data-tone="unobserved"], [data-tone="unknown"], [data-tone="note"]) { background: #eef0f1; color: #424e52; }
+.og-v32-tag[data-tone="error"] { background: #fce3e7; color: #842633; }
+.og-v32-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 14px;
+  margin-block: 12px;
+}
+.og-v32-fields .og-field { flex: 1 1 9rem; min-inline-size: 0; }
+.og-v32-fields :is(input, select, textarea) { inline-size: 100%; min-inline-size: 0; }
+.og-v32-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 1.5rem;
+  margin-block: 10px;
+}
+.og-v32-facts dd { margin: 0; font-weight: 700; }
+.og-v32-list {
+  padding-inline-start: 0;
+  list-style: none;
+}
+.og-v32-list > li { border-block-start: 1px solid var(--og-v32-line); padding-block: 10px; }
+.og-v32-list > li > .og-v32-tag { margin-inline-start: 8px; }
+.og-v32-sarif-controls, .og-v32-sarif-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+.og-v32-sarif-menu { flex-direction: column; align-items: stretch; }
+.og-report-page .og-report-more-formats .og-v32-sarif-menu button {
+  text-align: start;
+  white-space: normal;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  min-block-size: 38px;
+}
+.og-v32-diff-target { max-inline-size: 20rem; margin-block: 9px; }
+dialog.og-dialog.og-v32-drawer {
+  width: min(710px, calc(100% - 20px));
+  max-height: 92dvh;
+  margin-block: auto;
+  margin-inline-end: min(10px, 2vw);
+  border-color: var(--og-v32-line);
+  background: var(--og-v32-paper);
+  color: var(--og-v32-ink);
+  overflow-wrap: anywhere;
+}
+.og-v32-drawer select { min-width: 0; max-width: 100%; }

@@ -1,3 +1,4 @@
+import { decodeProjectCoverage } from "./projectCoverage";
 import type { DeclarationSnapshot } from '../types/domain';
 import type { Scan, Mode, Handling, ScanInput, ReportFormat, ResourceType, RiskGrouping, FactVerification } from "../types/domain";
 import { createSnapshot, type Scenario } from "../mocks/data";
@@ -441,7 +442,7 @@ export function adaptApiScan(id: string, statusRaw: unknown, resourceRaw: unknow
     status: state.status, stages: run?.provenance?.ai_enabled === false ? stages.map(label => label === "AI 辅助" ? "AI 辅助（本次未启用）" : label) : stages, stageIndex: state.stage === "completed" ? stages.length : Math.max(0, stageKeys.indexOf(state.stage)), progress: state.progress,
     workProgress: workProgress(state.work_progress), aiProgress: aiProgress(state.ai_progress), diagnostics: errors.map(e => ({ ...e, code: e.code, message: e.message })),
     error: errors.length ? errors.map(e => `${e.code}: ${e.message}`).join("；") : null,
-    resources, risks, evidence, grouping: grouping(object(riskRaw).grouping, risks), resultsReady: ["completed", "partial"].includes(state.status), completeness: "full", snapshotVersion: run?.contract_version ?? "P0 API", declarationSnapshot: declarationSnapshotFromReport(id,run,collection(resourceRaw)), reportFormats: available };
+    resources, ...decodeProjectCoverage(resourceRaw), risks, evidence, grouping: grouping(object(riskRaw).grouping, risks), resultsReady: ["completed", "partial"].includes(state.status), completeness: "full", snapshotVersion: run?.contract_version ?? "P0 API", declarationSnapshot: declarationSnapshotFromReport(id,run,collection(resourceRaw)), reportFormats: available };
 }
 export async function getScan(id: string, mode: Mode, signal?: AbortSignal): Promise<Scan> {
   if(accountAuthEnabled&&mode!=='api')throw new Error('账号工作台不读取合成演示任务。');

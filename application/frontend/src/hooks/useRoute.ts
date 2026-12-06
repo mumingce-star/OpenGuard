@@ -96,10 +96,10 @@ const scanContextKeys = ["assessment_id", "assessment_version", "snapshot_id", "
 const returnKeys = {
   overview: [],
   risks: ["q", "type", "severity", "handling", "panel"],
-  resources: ["q", "type", "risk", "unknown", "resource_id", "resource_view", "group", "ecosystem", "detected_by"],
+  resources: ["q", "type", "risk", "unknown", "resource_id", "resource_view", "group", "root", "ecosystem", "detected_by"],
   report: [],
   "report-v2": [],
-  diff: ["base", "compliance", "facts_page"],
+  diff: ["base", "compliance", "facts_page", "target_license"],
 };
 
 export function complianceFilter(query: URLSearchParams) {

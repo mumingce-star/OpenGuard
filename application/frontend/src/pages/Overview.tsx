@@ -8,6 +8,8 @@ import { p2WorkbenchEnabled } from "../services/p2";
 import { AutomaticOverview } from "../components/AutomaticProjectAssessment";
 import { readPolicyEvaluation } from "../services/policyGovernance";
 import { readLicenseCompatibility, targetSourceLabels } from "../services/licenseCompatibility";
+import { canExportSarif } from "../services/sarifExport";
+import { SarifControls } from "../components/SarifInspectorDrawer";
 import { canExportSbom, sbomDownloadUrl } from "../services/sbomExport";
 
 const severityColors = {
@@ -78,6 +80,7 @@ export function OverviewScanSummary({ scan, go }: {
       <a href={sbomDownloadUrl(scan.id, "cyclonedx")} download>下载 CycloneDX 1.5</a>
       <a href={sbomDownloadUrl(scan.id, "spdx")} download>下载 SPDX 2.3</a>
       <button type="button" onClick={() => go("diff")}>与历史扫描对比</button>
+      {canExportSarif(scan) && <SarifControls key={scan.id} scanId={scan.id} />}
     </div>
   </section>;
 }

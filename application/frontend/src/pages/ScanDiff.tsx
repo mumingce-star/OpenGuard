@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { defaultTargets } from "../services/licenseCompatibility";
 import type { Mode } from '../types/domain';
 import { complianceFilter, currentResultReturnPath, resultReturnPath, scanPath } from '../hooks/useRoute';
 import { ComplianceDiffPanel } from './ComplianceDiffPanel';
@@ -16,6 +17,7 @@ export function ScanDiff({ targetId, mode, query, go, updateQuery }: {
   go: (url: string) => void; updateQuery: (name: string, value: string) => void;
 }) {
   const baseId = query.get('base') ?? '';
+  const targetLicense = defaultTargets.find(value => value === query.get('target_license'));
   const filter = complianceFilter(query);
   const pageParam = Number(query.get('facts_page') ?? '0');
   const page = Number.isSafeInteger(pageParam) && pageParam >= 0 ? pageParam : 0;
@@ -68,6 +70,7 @@ export function ScanDiff({ targetId, mode, query, go, updateQuery }: {
   const choose = (nextBase: string, nextTarget: string) => {
     const q = new URLSearchParams();
     if (nextBase) q.set('base', nextBase);
+    if (targetLicense) q.set('target_license', targetLicense);
     const from = resultReturnPath(query.get('from'), nextTarget, mode);
     if (from) q.set('from', from);
     go(scanPath(nextTarget, 'diff', 'api', q));
@@ -80,7 +83,13 @@ export function ScanDiff({ targetId, mode, query, go, updateQuery }: {
         <ReadFailure title="历史读取失败" error={historyError} retry={() => setHistoryAttempt(v => v + 1)} /> :
         !history.length ? <Empty title="没有可对比的扫描历史" detail="已有的已完成或部分完成扫描会出现在这里。" /> : <>
       <Panel title="选择两次扫描" caption="base 与 target 保存在 URL；只读取后端数据，不触发扫描或评估。"><div className="og-diff-selectors"><label>基准扫描<select aria-label="基准扫描" value={baseId} onChange={event => choose(event.target.value, targetId)}><option value="">请选择</option>{history.map(item => <option value={item.scan_id} key={item.scan_id}>{item.scan_id} · {shown(item.revision)} · {statusText[item.status]}</option>)}</select></label><label>目标扫描<select aria-label="目标扫描" value={target ? targetId : ''} onChange={event => choose(baseId, event.target.value)}><option value="">请选择</option>{history.map(item => <option value={item.scan_id} key={item.scan_id}>{item.scan_id} · {shown(item.revision)} · {statusText[item.status]}</option>)}</select></label></div><div className="og-diff-scanrefs">{[base, target].map((item, index) => <div key={index}><strong>{index ? '目标' : '基准'}</strong><p className="og-wrap">{item?.scan_id ?? '未选择'}</p><p>revision：{shown(item?.revision)}</p><p>状态：{item ? statusText[item.status] : '未获取'}；资源 {item ? item.component_count + item.ai_asset_count : '未获取'}；Finding {item?.finding_count ?? '未获取'}</p>{item && <button onClick={() => navigate(item.scan_id, 'progress')}>查看扫描 ↗</button>}</div>)}</div></Panel>
-      <ComplianceDiffPanel key={baseId + ':' + targetId} base={base} target={target} filter={filter}
+      <div className="og-v32-diff-target">
+        <label className="og-field">合规对照的目标许可证<select value={targetLicense ?? ""} onChange={event => updateQuery("target_license", event.target.value)}>
+          <option value="">沿用扫描目标</option>{defaultTargets.map(license => <option key={license}>{license}</option>)}
+        </select></label>
+      </div>
+      <ComplianceDiffPanel key={JSON.stringify([baseId, targetId, targetLicense])} base={base} target={target}
+        targetLicense={targetLicense} filter={filter}
         onFilter={value => updateQuery("compliance", value === "regressions" ? "" : value)}
         onResource={(scan, id) => navigate(scan, 'resources', id)} onEvidence={setEvidenceRef} />
       <h2 className="og-diff-facts-heading">P1 底层事实 Diff</h2>

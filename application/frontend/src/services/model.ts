@@ -32,18 +32,7 @@ export function filterRisks(scan: Scan, params: URLSearchParams): Risk[] {
         severityOrder.indexOf(a.severity) - severityOrder.indexOf(b.severity),
     );
 }
-export function groupObservedRoots(resources: readonly Resource[]) {
-  const groups = new Map<string | null, Resource[]>();
-  for (const resource of resources) {
-    const path = resource.manifestPath;
-    const directory = path ? path.slice(0, path.lastIndexOf("/") + 1).replace(/\/$/, "") || "." : null;
-    const rows = groups.get(directory) ?? [];
-    rows.push(resource);
-    groups.set(directory, rows);
-  }
-  return [...groups].map(([directory, rows]) => ({ directory, rows }))
-    .sort((left, right) => left.directory === null ? 1 : right.directory === null ? -1 : left.directory.localeCompare(right.directory));
-}
+export { groupObservedRoots } from "./projectCoverage";
 
 export function filterResources(
   scan: Scan,

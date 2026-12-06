@@ -2,7 +2,9 @@ import { ResourceInventoryDownload } from "../components/ResourceInventoryDownlo
 import { useEffect, useRef, useState } from "react";
 import type { Scan } from "../types/domain";
 import { resourceTypes, severityLabels } from "../types/domain";
-import { filterResources, groupObservedRoots, resourceCsv } from "../services/model";
+import { filterResources, resourceCsv } from "../services/model";
+import { groupObservedRoots, resourceRoot, unmappedRoot } from "../services/projectCoverage";
+import { RootCoverageMap, unknownRootLabel } from "../components/ProjectRootCoverage";
 import {
   Header,
   Panel,
@@ -38,9 +40,18 @@ export function Resources({
   useEffect(()=>{const focus=(e:KeyboardEvent)=>{if(searchInput.current&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchInput.current.focus();}};window.addEventListener('keydown',focus);return()=>window.removeEventListener('keydown',focus);},[]);
   const canReadDependencies = scan.mode === "api" && (scan.status === "completed" || scan.status === "partial");
   const view = query.get("resource_view");
+  const requestedRoot = query.get("root") ?? "";
+  const selectedRoot = requestedRoot === unmappedRoot || scan.projectRoots?.some(root => root.root_path === requestedRoot)
+    ? requestedRoot : "";
+  function chooseRoot(path: string) {
+    filter("resource_view", "all");
+    filter("root", path);
+  }
   const inventoryLink = ["q", "type", "risk", "unknown", "resource_id", "group", "ecosystem", "detected_by"].some(key => !!query.get(key));
   const dependencyView = canReadDependencies && (view === "dependencies" || (view !== "all" && !inventoryLink));
-  const rows = filterResources(scan, query);
+  const inventory = filterResources(scan, query);
+  const rows = selectedRoot ? inventory.filter(item =>
+    (resourceRoot(scan.resourceRootMap, item.id) ?? unmappedRoot) === selectedRoot) : inventory;
   const resource = rows.find(item => item.id === query.get("resource_id")) ?? rows[0];
   const grouped = canReadDependencies && query.get("group") === "roots";
   const ecosystems = [...new Set(scan.resources.map(item => item.ecosystem || "unknown"))].sort();
@@ -48,8 +59,8 @@ export function Resources({
   const limits = scan.diagnostics?.filter(item => isMonorepoLimit(item.code)) ?? [];
   const aiRows = rows.filter(item => item.type === "Model" || item.type === "Dataset");
   const sections = grouped
-    ? groupObservedRoots(rows).map(({ directory, rows }) => ({
-        key: directory ?? "__missing__", label: directory === null ? "归属未记录" : directory === "." ? "扫描根目录（.）" : directory, rows,
+    ? groupObservedRoots(rows, scan.resourceRootMap).map(({ directory, rows }) => ({
+        key: directory ?? "__missing__", label: directory === null ? unknownRootLabel : directory === "." ? "扫描根目录（.）" : directory, rows,
       }))
     : resourceTypes.filter(type => type !== "Model" && type !== "Dataset")
         .map(type => ({ key: type, label: resourceSectionLabels[type], rows: rows.filter(item => item.type === type) }))
@@ -75,6 +86,7 @@ export function Resources({
           </DownloadControl>
         }
       />
+      {canReadDependencies && <RootCoverageMap scan={scan} selected={selectedRoot} onSelect={chooseRoot} />}
       {limits.length > 0 && <section className="og-resource-coverage" aria-label="多根扫描覆盖">
         <strong>{scan.status === "partial" ? "扫描部分完成" : "扫描覆盖限制"}</strong>
         <ul>{limits.map((diagnostic, index) => {
@@ -138,7 +150,7 @@ export function Resources({
       </div>
       {canReadDependencies && <div className="og-resource-group-controls">
         <Checkbox checked={grouped} onChange={event => filter("group", event.target.checked ? "roots" : "")}>
-          按已观测根目录分组
+          按权威根目录分组
         </Checkbox>
         <label className="og-field">包生态<select value={query.get("ecosystem") ?? ""} onChange={event => filter("ecosystem", event.target.value)}>
           <option value="">全部生态</option>
@@ -162,8 +174,8 @@ export function Resources({
         </div>
       </Panel>}
       <div className="og-v3-resource-grid"><Panel
-        title={grouped ? "按已观测根目录分组" : "其他资源 · " + sections.reduce((total, section) => total + section.rows.length, 0) + " / " + scan.resources.length}
-        caption={grouped ? "目录来自已记录的根清单证据。其余资源保留未记录归属。"
+        title={grouped ? "按权威根目录分组" : "其他资源 · " + sections.reduce((total, section) => total + section.rows.length, 0) + " / " + scan.resources.length}
+        caption={grouped ? "目录来自扫描响应的权威归属映射。"
           : scan.mode === "api" ? "筛选仅影响当前页面，下载包含完整资源清单" : "全量任务快照 · CSV 仅包含当前筛选结果"}
       >
         {!sections.length ? (
@@ -188,8 +200,8 @@ export function Resources({
               <dt>生态</dt>
               <dd>{resource.ecosystem}</dd>
             </>}
-            <dt>根清单证据</dt>
-            <dd>{resource.manifestPath ? <code>{resource.manifestPath}</code> : "归属未记录"}</dd>
+            <dt>权威根目录</dt>
+            <dd><code>{resourceRoot(scan.resourceRootMap, resource.id) ?? unknownRootLabel}</code></dd>
             <dt>发现方式</dt>
             <dd>{resource.detectedBy?.join("、") || "未记录"}</dd>
             <dt>provider</dt>

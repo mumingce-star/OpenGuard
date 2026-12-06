@@ -1,3 +1,4 @@
+import "./styles/workbench-v32.css";
 import { useEffect, useRef, useState } from "react";
 import type { Scan } from "./types/domain";
 import { useRoute, readRoute, historyPath, scanPath, currentResultReturnPath, resultReturnPath, type Page } from "./hooks/useRoute";
