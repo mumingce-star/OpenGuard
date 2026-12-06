@@ -1,15 +1,17 @@
-# OpenGuard v3.0.0
+# OpenGuard v3.1.0
 
 OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作台。它从项目输入中发现资源和依赖，关联许可证、声明用途和原文证据，并将研判及报告固定为可复核的版本。
 
 本包提供本机 `TEST_ONLY` 运行环境。版本和产品树见 [VERSION.json](VERSION.json)，文件校验见 [FILE_HASHES.json](FILE_HASHES.json)，实测范围见 [VALIDATION.md](VALIDATION.md)。这是本地里程碑，远程发布状态以 `VERSION.json` 为准。
 
-## v3.0.0 本地冻结
+## v3.1.0 本地冻结
 
-- **基线 Diff 门禁与合规对比。** CLI 使用 `--baseline` 对比两份快照，结合 `--fail-on` 执行增量门禁。可用 `--strict-baseline-context` 验证上下文一致性。SARIF 2.1.0 通过 `baselineState` 标记状态，工作台调用 `GET /api/v1/scans/{target}/compliance-diff`，在 ScanDiff 显示同项目或跨快照比较。
-- **导出标准 SBOM。** CLI 支持 `--format cyclonedx` 和 `--format spdx`，分别生成 CycloneDX 1.5 与 SPDX 2.3 JSON。工作台 Report 从 `GET /api/v1/scans/{scan_id}/sbom?format=cyclonedx|spdx` 下载附件，产品的 `parse_cyclonedx_json` 与 `parse_spdx_json` 已回读核验，禁止 Gap 均为 0。
-- **可复用 CI 与可信零候选。** 仓库根目录的 Composite GitHub Action `action.yml` 复用离线单次扫描入口 `deployment/action_runner.py`。下游工作流样例见 `deployment/examples/openguard-pr-gate.yml`。Report V2 1.2 读取与输入和库存摘要绑定的 `notice_source_zero_candidates`，兼容 v1/v2 数据库。可信零候选可归档，证明缺失仍返回 503。包内含 8 件预构建 Web 产物，共 1,327,973 B。
-- **真机范围。** TASK80B2 在 Chrome `158.0.8127.108` 和固定本机 Ollama `0.33.3` 完成四项工作台闭环。顶部「▼更多格式」下拉宽度轻微裁切，附件实际下载通过，视觉优化留待 v3.1 或后续版本。
+本地候选冻结日期为 2026-12-06。工程基线已通过官方 CI，当前 ZIP 待独立终验。支持以下工作台使用路径。
+
+- **扫描概览与结果往返。** 概览单独展示组织策略与兼容性摘要，保留 SBOM 快捷下载，并可跳入风险中心、资源清单及历史差分。选基线时明确区分同项目与跨上传快照。
+- **多根资源与报告。** 资源按已观测项目根分组，保留生态、发现方式和根归属筛选，明确显示截断和未记录归属。报告的更多格式菜单已通过 320px 可达性、双格式下载和七页打印实测。
+- **键盘和 DevOps。** 十三项导航分为三组，支持窄屏抽屉、键盘焦点及 Esc 返回。DevOps 指南提供版本锁定的 CPython 和可复制的 PR 工作流片段。
+- **沿用离线能力。** CLI 保留基线 Diff、SARIF 2.1.0、CycloneDX 1.5、SPDX 2.3 和一次离线扫描的 Composite Action。可信零候选可归档到 Report V2 1.2，缺证明仍返回 HTTP 503。包内含 8 件预构建 Web 产物，共 1,344,783 B。
 
 ## 核心能力
 
@@ -46,7 +48,7 @@ python3.12 openguard.py self-test
 python3.12 openguard.py start
 ```
 
-`verify_package.py` 核对清单中 1,014 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
+`verify_package.py` 核对清单中 1,022 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
 
 `self-test` 启动临时回环服务，使用隔离的 `TEST_ONLY` 账户与数据验证 `material-claims/4`、补材引起的 r1→r2 变化、历史 Result 的原字节和评估包下载。TASK54 产品基线的 37 项自检已实测通过。自检证据保存在该包的 `runtime/self-tests/`，服务在命令退出前停止。
 
@@ -142,6 +144,7 @@ TASK74B 使用同一固定本机模型（Ollama `0.33.3` 与 `qwen3:4b-instruct-
 - **v2.8.0** 已实现 Report V2 1.2 不可变治理归档与离线 SARIF 2.1.0 导出。
 - **v2.9.0** 已交付 OpenGuard-Bench v2 五生态离线评测底座与本地 Qwen3 4B 的 A0/A1/A2 真机消融实测。
 - **v2.10.0** 已发布并经 PR #8 收编至受保护主分支。涵盖 SPDX 递归下降解析、`2026.12.1` 的 40 条义务规则、TASK73B 七项修复、Monorepo 有界多根与 `--single-root`、五生态受控 v4，以及 TASK74B 真机复消融。
-- **v3.0.0** 工程 CI 4/4，本地冻结新增增量门禁、标准 SBOM、Action 接入和可信零候选归档。公开发布等待独立终验。
+- **v3.0.0** 已公开发布并经 PR #10 收编至受保护主分支。保留基线增量门禁、标准 SBOM、Action 和可信零候选归档。
+- **v3.1.0** 工作台完成概览、报告、资源、历史差分、导航和 DevOps 的改进。工程基线 `48fc591b8e4630a350701229c23cdcca56910374` 已通过官方 CI。终版冻结等待独立终验。
 
 OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。第三方组件按各自许可归属，见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。

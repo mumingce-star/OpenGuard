@@ -1,12 +1,12 @@
 {
-  "version": "3.0.0",
+  "version": "3.1.0",
   "release_channel": "local-verified-milestone",
   "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
   "release_tag": null,
   "release_url": null,
   "runtime_scope": "TEST_ONLY",
-  "source_branch": "feat/v3.0-baseline-diff-and-devops",
-  "source_parent_commit": "e6e500106876d692677d214e58cfd88c2029cee5",
+  "source_branch": "feat/v3.1-frontend-workbench",
+  "source_parent_commit": "48fc591b8e4630a350701229c23cdcca56910374",
   "source_commit_chain": [
     {
       "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
@@ -231,13 +231,45 @@
     {
       "commit": "e6e500106876d692677d214e58cfd88c2029cee5",
       "scope": "TASK81B step-level runner.temp context and static environment guard"
+    },
+    {
+      "commit": "704bea047e705d6a94c42a4728de7700b10e7797",
+      "scope": "OpenGuard v3.0.0 published freeze"
+    },
+    {
+      "commit": "6c22c23ef0fb0c2e5972e7dc9d192e074e5e5212",
+      "scope": "TASK83C protected main alignment with v3.0.0"
+    },
+    {
+      "commit": "74486965b7d118121e43123779d9924bbbe6a211",
+      "scope": "v3.1 scan summaries, exports and result navigation"
+    },
+    {
+      "commit": "c8b3ec914a2971b767a54e0979cfa757b070bfe7",
+      "scope": "v3.1 observed roots and DevOps examples"
+    },
+    {
+      "commit": "ee3e53435b3035325d6b5f94bc10845f0d5f63db",
+      "scope": "v3.1 workspace status, grouping and keyboard navigation"
+    },
+    {
+      "commit": "124e065b90b961e42dd059daea7ea7c03d6ae3a1",
+      "scope": "v3.1 compiled frontend assets"
+    },
+    {
+      "commit": "50f28fd2e835b0b3d66c2124254fccc1809114c9",
+      "scope": "TASK84 official CI integration and portable real Chrome navigation runner"
+    },
+    {
+      "commit": "48fc591b8e4630a350701229c23cdcca56910374",
+      "scope": "TASK84 identifier-only repair to preserve reproducible Tailwind production output"
     }
   ],
   "code_tree_sha1": {
-    "application": "4c78680d6b2f42951683942ff21a9e038ba1a18c",
+    "application": "a8f2f99eefeab993c58277100d3d36f3909be458",
     "application/backend": "92426e9c15b8e6b54760e685710ddf6633b06f8e",
-    "application/frontend": "e0c63b78e488ca4f75d0338cd21bea424849b804",
-    "web": "07e9473a380f7fc22b54996d1d44d827a1e3a43f",
+    "application/frontend": "ce37b80eaff035957334ac6a2e607da530fcaaba",
+    "web": "ebf912a2b8a6cbe6a0418181c20897062cb60bc4",
     "deployment": "f52337a695c929567c155783362216d32d38b682",
     "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
   },
@@ -311,8 +343,47 @@
   },
   "source_manifest": "FILE_HASHES.json",
   "validation_reference": "VALIDATION.md",
-  "zip_and_freeze_commit_binding": "The external TASK81B receipt at output/releases/v3.0.0/TASK81B_RECEIPT.md binds the local freeze commit, manifest, deterministic ZIP and clean cold verification.",
+  "zip_and_freeze_commit_binding": "See output/releases/v3.1.0/TASK84_RECEIPT.md for the freeze commit, ZIP SHA-256 and five clean-extraction results.",
   "official_ci": {
+    "provider": "GitHub Actions",
+    "workflow": "OpenGuard CI",
+    "run_id": 47636379903,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47636379903",
+    "head_sha": "48fc591b8e4630a350701229c23cdcca56910374",
+    "conclusion": "SUCCESS",
+    "jobs_passed": 4,
+    "jobs_total": 4,
+    "run_attempt": 1,
+    "jobs": {
+      "cross-platform-python-and-selftest (macos-latest)": 146040408943,
+      "docker-build-and-smoke": 146040409160,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 146040409172,
+      "frontend-node-and-build": 146040409188
+    }
+  },
+  "validation_reference_metrics": {
+    "python_ci": "847/847",
+    "notice_suites": "163/163",
+    "self_test": "37/37",
+    "bench_v2": {
+      "main": "39/40",
+      "assertions": "184/185",
+      "calibration": "1/1",
+      "critical_safety_errors": 0,
+      "missing_proof_control": "HTTP 200 with proof; HTTP 503 after deleting proof"
+    },
+    "ablation_stub": "22/22",
+    "frontend": {
+      "package": "206/206",
+      "v31": "15/15",
+      "workspace_navigation": "9/9",
+      "workflow": "195/195",
+      "scanners_and_config": "33/33",
+      "real_asgi": "5+1+1"
+    },
+    "counting": "Independent suites and scenarios; denominators are not added."
+  },
+  "v3_0_previous_official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
     "run_id": 47617372380,
@@ -336,30 +407,7 @@
       "fixed_by": "e6e500106876d692677d214e58cfd88c2029cee5"
     }
   },
-  "validation_reference_metrics": {
-    "python_ci": "847/847",
-    "notice_suites": "163/163",
-    "bench_v2": {
-      "main": "39/40",
-      "assertions": "184/185",
-      "calibration": "1/1",
-      "critical_safety_errors": 0,
-      "sole_mismatch": "gov_unstaged_archive (200 vs frozen gold 503)",
-      "missing_proof_control": "200_with_proof -> 503_after_delete"
-    },
-    "ablation_stub": "22/22",
-    "frontend": {
-      "workflow": "195/195",
-      "package": "206/206",
-      "scanners_and_config": "33/33",
-      "real_asgi": "5+1+1"
-    },
-    "self_test": "37/37",
-    "action_runner_modes": "4/4",
-    "task80b2_live_chrome_ollama": "4/4",
-    "counting": "Independent sets and scenarios; denominators are not added."
-  },
-  "unchanged_product_from_task80b2": {
+  "v3_0_task80b2_product_anchors": {
     "head": "d8af51461e2ea74860b92ce2ac797be93992e954",
     "subtrees": {
       "application/backend": "92426e9c15b8e6b54760e685710ddf6633b06f8e",
@@ -369,5 +417,21 @@
       "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
     },
     "action_yml_git_blob": "135318008fe5e2984f1e904a5ad790394b71b106"
+  },
+  "task84_original_stage_a": {
+    "run_id": 47634765551,
+    "head_sha": "50f28fd2e835b0b3d66c2124254fccc1809114c9",
+    "preserved_evidence_entries": 43
+  },
+  "v3_1_frontend_release_evidence": {
+    "phase2_receipt": "output/releases/v3.1-frontend-phase2/FRONTEND_V3.1_PHASE2_RECEIPT.md",
+    "phase2_receipt_sha256": "5055d84b8bfe0a38ddf069ca37f36821fdf01054605002101a01e82323e3da76",
+    "candidate_commit": "124e065b90b961e42dd059daea7ea7c03d6ae3a1",
+    "browser_cases": 12,
+    "print_pages": 7,
+    "page_non_loopback_requests": 0,
+    "external_tcp_endpoints": 0,
+    "compiled_web_bytes": 1344783,
+    "compiled_web_files": 8
   }
 }

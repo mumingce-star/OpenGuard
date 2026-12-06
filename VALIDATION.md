@@ -1,3 +1,32 @@
+# OpenGuard v3.1.0 验证记录
+
+2026-12-06 本地冻结的工程基线为 `48fc591b8e4630a350701229c23cdcca56910374`，分支为 `feat/v3.1-frontend-workbench`。官方首轮 4/4，重跑 0 次。 [OpenGuard CI Run 47636379903](https://github.com/mumingce-star/OpenGuard/actions/runs/47636379903)
+
+首次接入的官方 Run 47634765551 同样首轮 4/4。隔离候选重建发现 Tailwind 从测试标识符生成多余 CSS。经批准只改标识符后，完整 Web 产物已逐字节复现。原 CI 证据封存仍为 43/43。
+
+| 官方作业 | Job ID | 实测 |
+| --- | ---: | --- |
+| cross-platform-python-and-selftest (ubuntu-latest) | [146040409172](https://github.com/mumingce-star/OpenGuard/actions/runs/47636379903/job/146040409172) | Python 847/847，Bench 清单 41，SARIF、自检 37/37 |
+| cross-platform-python-and-selftest (macos-latest) | [146040408943](https://github.com/mumingce-star/OpenGuard/actions/runs/47636379903/job/146040408943) | Python 847/847，Bench 清单 41，SARIF、自检 37/37 |
+| docker-build-and-smoke | [146040409160](https://github.com/mumingce-star/OpenGuard/actions/runs/47636379903/job/146040409160) | 镜像构建、UID 10001、断网、37/37，HTTP 200/200/403，正常停止 |
+| frontend-node-and-build | [146040409188](https://github.com/mumingce-star/OpenGuard/actions/runs/47636379903/job/146040409188) | TypeScript、ASGI 5+1+1、206/206、195/195、15/15、真实导航 9/9、33/33、Vite |
+
+## 前端专班真机证据
+
+FRONTEND_V3.1_PHASE2 在 Chrome/158 隔离会话通过 12 步真实工作台验收。320px 报告菜单完整可用，CycloneDX 与 SPDX 均由原生下载并回读。打印实际生成 7 页。页面非回环请求和底层非回环 TCP 连接端点均为 0。Chrome 冷启动的非回环 URL 事件单列，未建立外部连接。原件索引为 `output/releases/v3.1-frontend-phase2/FRONTEND_V3.1_PHASE2_RECEIPT.md`。
+
+## 本地五项冷验
+
+| 冷验 | 实测结果 |
+| --- | --- |
+| 完整性 | 1,023 个成员，1,022/1,022 项摘要，五文档口径及 Web 8/8 一致 |
+| Python 与宿主 | 847/847，Notice 163/163，自检 37/37 |
+| 冻结 Bench 与消融 | 39/40，184/185，校准 1/1，严重错误 0。独立删证明对照 HTTP 200 → 503。stub 22/22 |
+| 前端与配置 | TypeScript、206/206、15/15、真实导航 9/9、195/195、33/33，Vite 重建 8/8 字节一致。ASGI 5+1+1 分列 |
+| 无头 CLI | 启动检查，JSON、SARIF 2.1.0（产品 3.1.0）、CycloneDX 1.5、SPDX 2.3，模型调用与私有身份命中均为 0 |
+
+Notice 的历史 `docs/p1/object-examples.json` 经原件 SHA-256 核验，仅用于 Notice 专用解压副本。冻结 Bench 保留旧考卷，唯一差异 `gov_unstaged_archive` 为可信证明返回 200。删证明后的 503 属于单列对照。各套件分母独立，正式 ZIP 的冷验摘要与最终冻结对象由 `output/releases/v3.1.0/TASK84_RECEIPT.md` 绑定。
+
 # OpenGuard v3.0.0 验证记录
 
 TASK81 官方 Run 47608487325 在创建作业前因作业级 runner.temp 表达式校验失败而硬停。TASK81B 修复提交 `e6e500106876d692677d214e58cfd88c2029cee5` 将两个捕获变量移至步骤级，并新增静态作用域护栏。
