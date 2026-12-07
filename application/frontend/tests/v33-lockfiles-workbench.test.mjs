@@ -9,9 +9,14 @@ const mode = process.env.OPENGUARD_V33_CAPTURE_MODE ?? 'sealed';
 assert.ok(path, 'Set OPENGUARD_V33_CAPTURE to the TASK89 capture');
 assert.ok(['sealed', 'live'].includes(mode), 'Capture mode must be sealed or live');
 const document = readFileSync(path);
+const captureHash = createHash('sha256').update(document).digest('hex');
 if (mode === 'sealed') {
   assert.equal(document.length, 854661);
-  assert.equal(createHash('sha256').update(document).digest('hex'), 'cb6f0a58880e17ec7be23c055cb2f39d61fb096623d0121aafb68986ba8b0594');
+  assert.equal(captureHash, 'cb6f0a58880e17ec7be23c055cb2f39d61fb096623d0121aafb68986ba8b0594');
+} else {
+  const producerHash = process.env.OPENGUARD_V33_CAPTURE_SHA256 ?? '';
+  assert.match(producerHash, /^[a-f0-9]{64}$/, 'TASK89 producer SHA-256 is required');
+  assert.equal(captureHash, producerHash, 'TASK89 capture differs from the producer output');
 }
 const capture = JSON.parse(document);
 assert.equal(capture.schema_version, 'openguard-task89-asgi-capture/1');
