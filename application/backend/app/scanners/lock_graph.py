@@ -27,7 +27,7 @@ def scoped_pnpm(result, scope):
             imports[item.instance_id] = directory
     names = {item.instance_id for item in result.importers}
     edges = tuple(edge for edge in result.edges if edge.parent not in names or edge.parent in imports)
-    if scope is None or not scope.single_root or len(result.importers) < 2:
+    if scope is None or not scope.single_root:
         return replace(result, edges=edges), imports
 
     outgoing = defaultdict(set)
@@ -99,7 +99,9 @@ def saved_lock_graph(components, evidence, root) -> LockGraph:
             entry = by_id.get(identifier)
             if not entry or entry.producer.name != _LOCK_NODE_PRODUCER or entry.producer.config_digest != root:
                 continue
-            if entry.verification_status is VerificationStatus.REJECTED or entry.content_hash is None:
+            if (entry.verification_status is VerificationStatus.REJECTED or entry.content_hash is None
+                    or entry.content_hash.algorithm != "sha256" or entry.producer.type != "parser"
+                    or entry.kind != "manifest_field" or entry.detected_by != "manifest_parser"):
                 continue
             position = modern_line_location(entry.locator)
             if position and modern_format(position[0].rpartition("/")[2]) in {"pnpm", "yarn"}:
@@ -108,6 +110,7 @@ def saved_lock_graph(components, evidence, root) -> LockGraph:
     for entry in evidence:
         if (entry.producer.name != LOCK_EDGE_PRODUCER or entry.producer.version != "1"
                 or entry.producer.config_digest != root or entry.kind != "metadata"
+                or entry.producer.type != "parser"
                 or entry.detected_by != "manifest_parser" or entry.verification_status is not VerificationStatus.PENDING
                 or not entry.excerpt or entry.content_hash is None or entry.content_hash.algorithm != "sha256"):
             continue
@@ -118,7 +121,10 @@ def saved_lock_graph(components, evidence, root) -> LockGraph:
         nodes = by_document[path, entry.content_hash.value]
         try:
             relative_path(path)
-            parent, child, directory = json.loads(entry.excerpt)
+            payload = json.loads(entry.excerpt)
+            if not isinstance(payload, list) or len(payload) != 3:
+                continue
+            parent, child, directory = payload
             if not isinstance(child, str) or child not in nodes:
                 continue
             if isinstance(parent, str) and parent in nodes and directory is None:
