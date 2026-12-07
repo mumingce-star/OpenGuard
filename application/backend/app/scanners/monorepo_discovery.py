@@ -8,6 +8,7 @@ from app.security.archive_path import normalize_member_path
 from app.security.errors import IngestionSecurityError
 from app.security.limits import ZipSafetyLimits
 from .modern_dependency_sources import modern_format
+from .ecosystem_coordinates import GRADLE_BUILD_FILES
 
 
 NOISE_DIRS = frozenset({
@@ -36,7 +37,7 @@ _OBSERVATION_NAMES = frozenset({
 }) | frozenset(name for names in MANIFEST_NAMES.values() for name in names)
 _OBSERVATION_SUFFIXES = (".cdx.json", ".cdx.xml", ".spdx.json", ".spdx")
 _PATH_LIMITS = ZipSafetyLimits()
-PROJECT_MANIFESTS = frozenset({"go.mod", *(name for names in MANIFEST_NAMES.values() for name in names)})
+PROJECT_MANIFESTS = GRADLE_BUILD_FILES | frozenset({"go.mod", *(name for names in MANIFEST_NAMES.values() for name in names)})
 
 
 def is_noise_dir(name: str) -> bool:

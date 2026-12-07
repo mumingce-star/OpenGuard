@@ -2,7 +2,10 @@
 
 import re
 
-MODERN_FILES = {"pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn"}
+MODERN_FILES = {
+    "pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn",
+    "build.gradle": "gradle-build", "build.gradle.kts": "gradle-build",
+}
 MODERN_PYTHON = {"requirements": (".lock", "requirements-lock"), "constraints": (".txt", "constraints-txt")}
 
 

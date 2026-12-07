@@ -663,6 +663,9 @@ def read_dependency_observations(session, path: str, *, format: str, allow_neste
     elif format in {"requirements-lock", "constraints-txt"}:
         from .python_manifest import parse_requirements_observations
         readers[format] = parse_requirements_observations
+    elif format == "gradle-build":
+        from .gradle_build import parse_gradle_build
+        readers["gradle-build"] = parse_gradle_build
     elif format in {"go-mod", "go-sum"}:
         from .go_dependencies import parse_go_mod, parse_go_sum
         readers.update({"go-mod": parse_go_mod, "go-sum": parse_go_sum})

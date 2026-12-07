@@ -229,7 +229,7 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
         "uv": "pypi", "poetry": "pypi", "pdm": "pypi", "pipfile": "pypi", "npm-lock": "npm",
         "pnpm": "npm", "yarn": "npm", "requirements-lock": "pypi", "constraints-txt": "pypi",
         "go-mod": "golang", "go-sum": "golang", "cargo-toml": "cargo", "cargo-lock": "cargo",
-        "maven-pom": "maven", "gradle-lock": "maven",
+        "maven-pom": "maven", "gradle-lock": "maven", "gradle-build": "maven",
     }
     for node in result.nodes:
         if len(node.name) > 200 or node.version is not None and len(node.version) > 200 or len(node.locator) > 2048:

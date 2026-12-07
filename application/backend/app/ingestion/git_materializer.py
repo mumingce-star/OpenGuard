@@ -161,7 +161,8 @@ def _selection_priority(entry: GitTreeEntry) -> tuple[int, int, bytes]:
     name = entry.parts[-1].lower()
     if name.startswith(("license", "licence", "copying", "notice")):
         priority = 0
-    elif (name in {"pyproject.toml", "package.json", "setup.py", "setup.cfg", "cargo.toml", "go.mod", "pom.xml"}
+    elif (name in {"pyproject.toml", "package.json", "setup.py", "setup.cfg", "cargo.toml", "go.mod", "pom.xml",
+                   "build.gradle", "build.gradle.kts"}
           or name.startswith("requirements") or name.startswith("constraints") and name.endswith(".txt")):
         priority = 1
     elif name in {"uv.lock", "poetry.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "cargo.lock", "go.sum", "gradle.lockfile"}:

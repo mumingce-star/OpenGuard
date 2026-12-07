@@ -9,6 +9,7 @@ from app.headless_scan_report import _safe_path
 from app.p1.dependency_evidence import saved_dependency_path
 from app.scan_report_safety import public_workbench_text
 from app.scanners.modern_dependency_sources import modern_format
+from app.scanners.ecosystem_coordinates import GRADLE_BUILD_FILES
 from app.scanners.lock_graph import saved_lock_graph
 from app.scanners.monorepo_discovery import (
     DISCOVERY_GAPS, PROJECT_MANIFESTS, PRODUCER, ROOT_INVENTORY_PRODUCER,
@@ -110,6 +111,8 @@ def project_root_coverage(run: ScanRun) -> tuple[list[ProjectRootCoverageView], 
             ecosystems.update(proven_ecosystems[directory])
             if any(PurePosixPath(path).name == "go.mod" for path in manifests):
                 ecosystems.add("golang")
+            if any(PurePosixPath(path).name in GRADLE_BUILD_FILES for path in manifests):
+                ecosystems.add("maven")
         rows.append(ProjectRootCoverageView(
             root_id=root.id if root else None, root_path=directory,
             name=public_workbench_text(root.name if root else None, directory),
