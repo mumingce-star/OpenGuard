@@ -53,21 +53,46 @@ const canonical=(value:unknown):string=>Array.isArray(value)?'['+value.map(canon
 const sameUsage=(value:unknown,r:Result):boolean=>obj(value)&&Object.keys(value).sort().join(',')===[...usageKeys].sort().join(',')&&usageKeys.every(k=>value[k]===r.usage[k as keyof Result['usage']]);
 const sameSubject=(left:unknown,right:unknown):boolean=>obj(left)&&obj(right)&&left.resource_id===right.resource_id&&left.version===right.version;
 const planUsageNames:Record<string,string>={commercial:'商业使用',modified:'修改代码',distributed:'向他人分发或交付',network_service:'在线服务',training:'模型训练',redistributed_assets:'资源再分发',source_disclosure:'公开源代码'};
+type BoundPlanCopy = 'current' | 'historical';
+type BoundPlanRead = 'new' | 'saved';
+
+// Stored plans may be checked against the complete historical renderer on read.
+function historicalBoundActionText(kind: string, component: string): string | null {
+  const negative = '不';
+  const rows: Record<string, string> = {
+    CHECK_COMPONENT_SOURCE: `核对实际使用的${component}文件与记录的Git提交是否一致，保留文件清单及Hash；当前原文${negative}证明npm发行包或其他依赖的范围。`,
+    CHECK_MODIFIED_COPY: `核对修改后的${component}文件中哪些属于该源码的副本或实质部分，记录版权和许可声明保留位置及待补项；${negative}代表义务已经履行。`,
+    CHECK_PLANNED_COMPONENT_DELIVERY: `核对拟交付的${component}文件清单，再对照所引条件记录声明保留位置；这是计划范围核验，${negative}表示交付已经发生。`,
+    CHECK_PUBLIC_SOURCE_SCOPE: `核对计划公开的${component}源码文件集合，对照所引条件记录声明保留位置；${negative}表示源码已经公开。`,
+    CHECK_COMMERCIAL_SCOPE: `补充商业使用方式、涉及文件及实际范围的记录；商业用途声明${negative}等于已取得许可认可。`,
+    CHECK_SERVICE_SCOPE: `核对在线服务是否另外向用户提供源码或文件，记录实际边界；仅运行服务${negative}等于已经分发。`,
+    CHECK_TRAINING_SCOPE: '补充训练输入、所用代码及各自来源清单，分别核对适用范围；本组件Git LICENSE不能覆盖训练数据、模型或其他资源。',
+    CHECK_ASSET_SCOPE: '补充拟再分发资源的实际对象、准确版本及各自许可来源清单；不能用本组件Git LICENSE替代其他资源的依据。',
+  };
+  return Object.hasOwn(rows, kind) ? rows[kind] : null;
+}
+
 /** Mirror the fixed-sample server renderer, so a valid protocol tag cannot bless substituted prose. */
-export function boundActionText(kind:string,subject:Subject):string|null{
- const component='http-server@'+subject.version;
- const rows:Record<string,string>={
-  CHECK_COMPONENT_SOURCE:`核对实际使用的${component}文件与记录的Git提交是否一致，保留文件清单及Hash；当前原文不证明npm发行包或其他依赖的范围。`,
-  CHECK_MODIFIED_COPY:`核对修改后的${component}文件中哪些属于该源码的副本或实质部分，记录版权和许可声明保留位置及待补项；不代表义务已经履行。`,
-  CHECK_PLANNED_COMPONENT_DELIVERY:`核对拟交付的${component}文件清单，再对照所引条件记录声明保留位置；这是计划范围核验，不表示交付已经发生。`,
-  CHECK_PUBLIC_SOURCE_SCOPE:`核对计划公开的${component}源码文件集合，对照所引条件记录声明保留位置；不表示源码已经公开。`,
-  CHECK_COMMERCIAL_SCOPE:'补充商业使用方式、涉及文件及实际范围的记录；商业用途声明不等于已取得许可认可。',
-  CHECK_SERVICE_SCOPE:'核对在线服务是否另外向用户提供源码或文件，记录实际边界；仅运行服务不等于已经分发。',
-  CHECK_TRAINING_SCOPE:'补充训练输入、所用代码及各自来源清单，分别核对适用范围；本组件Git LICENSE不能覆盖训练数据、模型或其他资源。',
-  CHECK_ASSET_SCOPE:'补充拟再分发资源的实际对象、准确版本及各自许可来源清单；不能用本组件Git LICENSE替代其他资源的依据。',
- };
- if(kind.startsWith('CONFIRM_')){const name=planUsageNames[kind.slice(8).toLowerCase()];return name?'确认'+name+'的实际计划，并记录是、否或仍未知；当前未知值不会自动改成否。':null;}
- return rows[kind]??null;
+export function boundActionText(kind: string, subject: Subject, copy: BoundPlanCopy = 'current'): string | null {
+  if (kind.startsWith('CONFIRM_')) {
+    const name = planUsageNames[kind.slice(8).toLowerCase()];
+    if (!name) return null;
+    const prefix = '确认' + name + '的实际计划，并记录是、否或仍未知';
+    return prefix + (copy === 'historical' ? '；当前未知值不会自动改成否。' : '，保留相应的用途记录。');
+  }
+  const component = 'http-server@' + subject.version;
+  if (copy === 'historical') return historicalBoundActionText(kind, component);
+  const rows: Record<string, string> = {
+    CHECK_COMPONENT_SOURCE: `对照 Git 提交核对实际使用的 ${component} 文件，保留文件清单及摘要。请另行核对 npm 发行包和其他依赖。`,
+    CHECK_MODIFIED_COPY: `核对修改后的 ${component} 文件中哪些包含副本或实质部分，记录版权和许可声明的保留位置及待补项。`,
+    CHECK_PLANNED_COMPONENT_DELIVERY: `列出拟交付的 ${component} 文件，对照所引条款核对声明的保留位置。`,
+    CHECK_PUBLIC_SOURCE_SCOPE: `列出计划公开的 ${component} 源码，对照所引条款记录声明的保留位置。`,
+    CHECK_COMMERCIAL_SCOPE: '列出实际商业使用方式及所涉文件，逐项核对许可原文的适用范围。',
+    CHECK_SERVICE_SCOPE: '核对在线服务是否另行提供源码或文件，并记录拟交付的范围。',
+    CHECK_TRAINING_SCOPE: '分别记录训练输入、所用代码和各自来源，再逐项核对代码、数据及模型的许可范围。',
+    CHECK_ASSET_SCOPE: '列出拟再分发资源、准确版本及各自许可证原文，逐项核对分发条件。',
+  };
+  return Object.hasOwn(rows, kind) ? rows[kind] : null;
 }
 function actionUsageRule(kind:string):{basis:'license_condition'|'usage_gap';field:string|null;expected:true|null}|null{
  const licence:Record<string,string|null>={CHECK_COMPONENT_SOURCE:null,CHECK_MODIFIED_COPY:'modified',CHECK_PLANNED_COMPONENT_DELIVERY:'distributed',CHECK_PUBLIC_SOURCE_SCOPE:'source_disclosure'};
@@ -79,7 +104,7 @@ function actionUsageRule(kind:string):{basis:'license_condition'|'usage_gap';fie
 }
 
 /** A separate discriminated protocol; legacy free text can never gain its guarantee by adding a label. */
-export function validateBoundPlan(value:unknown,a:Assessment,r:Result,sources:{id:string;subject:Subject;sha256:string;text?:string}[],clauses:Record<string,any>[],actions:Record<string,any>[]):void{
+export function validateBoundPlan(value:unknown,a:Assessment,r:Result,sources:{id:string;subject:Subject;sha256:string;text?:string}[],clauses:Record<string,any>[],actions:Record<string,any>[],read:BoundPlanRead='new'):void{
  if(!obj(value)||value.analysis_protocol!=='openguard-qwen-action-plan/2'||!obj(value.plan)||!obj(value.validation_details))return fail();
  const d=value.validation_details,c=d.context;
  if(d.protocol!==planProtocol||d.status!=='validated'||d.display_origin!==planOrigin||d.human_review_required!==false||!sha(d.context_sha256)||!sha(d.selection_sha256)
@@ -114,6 +139,12 @@ export function validateBoundPlan(value:unknown,a:Assessment,r:Result,sources:{i
    ||gap.observed_value!==r.usage[gap.usage_field as keyof Result['usage']]||![true,null].includes(gap.observed_value)||gap.state!=='NOT_OBSERVED'||typeof gap.description!=='string'||!gap.description)return fail();
   gaps.set(gap.gap_id,gap);
  }
+ const copies = new Set<BoundPlanCopy>(read === 'saved' ? ['current', 'historical'] : ['current']);
+ function checkCopy(given: unknown, expected: string | null, historical: string | null) {
+  if (given !== expected) copies.delete('current');
+  if (given !== historical) copies.delete('historical');
+  if (!copies.size) fail();
+ }
  const seen=new Set<string>();
  for(let index=0;index<actions.length;index++){
   const action=actions[index],binding=d.action_bindings[index],target=targets.get(action?.target_id),refs=action?.source_material_ids??action?.source_candidate_ids,selected=value.plan.actions[index],rule=actionUsageRule(action?.action_kind??'');
@@ -124,8 +155,9 @@ export function validateBoundPlan(value:unknown,a:Assessment,r:Result,sources:{i
    ||!ids(binding.eligible_basis_ids)||!action.basis_ids.every(x=>binding.eligible_basis_ids.includes(x))||canonical(action.usage_fields)!==canonical(binding.usage_fields)
    ||!obj(binding.required_usage)||!Object.keys(binding.required_usage).every(k=>usageKeys.includes(k)&&r.usage[k as keyof Result['usage']]===binding.required_usage[k])
    ||!rule||rule.basis!==action.basis_kind||(rule.field!==null&&r.usage[rule.field as keyof Result['usage']]!==rule.expected)
-   ||canonical(action.usage_fields)!==canonical(rule.field===null?[]:[rule.field])||action.text!==boundActionText(action.action_kind,c.subject)
+   ||canonical(action.usage_fields)!==canonical(rule.field===null?[]:[rule.field])
    ||!obj(selected)||Object.keys(selected).sort().join(',')!=='basis_ids,basis_kind,kind,target_id'||selected.kind!==action.action_kind||selected.target_id!==action.target_id||selected.basis_kind!==action.basis_kind||canonical(selected.basis_ids)!==canonical(action.basis_ids))return fail();
+  checkCopy(action.text, boundActionText(action.action_kind, c.subject), boundActionText(action.action_kind, c.subject, 'historical'));
   const key=action.action_kind+':'+action.target_id;if(seen.has(key))return fail();seen.add(key);
   if(action.basis_kind==='usage_gap'){
    if(target.scope_kind!=='assessment_usage_gap'||target.usage_field!==rule.field||refs.length||!action.basis_ids.every(gid=>gaps.get(gid)?.target_id===action.target_id))return fail();
@@ -141,12 +173,20 @@ export function validateBoundPlan(value:unknown,a:Assessment,r:Result,sources:{i
  for(const selected of value.plan.change_explanations){if(!obj(selected)||Object.keys(selected).sort().join(',')!=='index,kind'||!Number.isInteger(selected.index)||selected.index<0||selected.index>=changes.length||indexes.has(selected.index))return fail();indexes.add(selected.index);const row=changes[selected.index];if(!obj(row)||selected.kind!==(row.field?.startsWith('usage.')?'usage_change':'resource_change'))return fail();}
  for(const change of changes){
   if(!obj(change)||typeof change.field!=='string'||change.display_origin!==planOrigin)return fail();
-  let text:string;
+  let currentText: string, historicalText: string;
   if(change.field.startsWith('usage.')){const key=change.field.slice(6),label=(v:unknown)=>v===true?'是':v===false?'否':'暂不确定';
    if(!usageKeys.includes(key)||![true,false,null].includes(change.before)||change.after!==r.usage[key as keyof Result['usage']]||change.before===change.after)return fail();
-   text=`${planUsageNames[key]}用途声明由${label(change.before)}变为${label(change.after)}；这不是实际使用、交付或义务履行的证明。`;
-  }else{const label:Record<string,string>={state:'资源状态',material_ids:'材料引用',answer_ids:'回答引用',gaps:'待核验缺口'};if(!label[change.field])return fail();text=label[change.field]+'已按固定新旧结果发生变化；新增材料不等于许可通过。';}
-  if(change.explanation!==text)return fail();
+   const prefix = `${planUsageNames[key]}用途声明由${label(change.before)}变为${label(change.after)}`;
+   currentText = prefix + '。请按实际使用、交付和履行记录核对影响。';
+   historicalText = prefix + '；这不是实际使用、交付或义务履行的证明。';
+  } else {
+   const labels: Record<string, string> = {state:'资源状态',material_ids:'材料引用',answer_ids:'回答引用',gaps:'待核验缺口'};
+   if (!Object.hasOwn(labels, change.field)) return fail();
+   const label = labels[change.field];
+   currentText = label + '已更新。请按本版证据核对变化内容和适用范围。';
+   historicalText = label + '已按固定新旧结果发生变化；新增材料不' + '等于许可通过。';
+  }
+  checkCopy(change.explanation, currentText, historicalText);
  }
 }
 
@@ -157,7 +197,7 @@ export async function verifyBoundPlanHashes(value:BoundPlanEnvelope){
  if(await hash(context)!==context_sha256||await hash(value.plan)!==details.selection_sha256)return fail();
 }
 
-export function validateAiAnalysis(v:unknown,a:Assessment,r:Result,expectedId?:string):P2AiAnalysis{
+export function validateAiAnalysis(v:unknown,a:Assessment,r:Result,expectedId?:string,read:BoundPlanRead='new'):P2AiAnalysis{
  current(a,r);
  const structured=obj(v)&&v.analysis_protocol==='openguard-qwen-action-plan/2';
  const v4=obj(v)&&v.analysis_protocol===v4AnalysisProtocol;
@@ -188,7 +228,7 @@ export function validateAiAnalysis(v:unknown,a:Assessment,r:Result,expectedId?:s
  for(const c of v.clauses){if(!obj(c)||!materials.has(c.material_id)||typeof c.quote!=='string'||!c.quote
   ||!Number.isInteger(c.start)||c.start<0||!Number.isInteger(c.end)||c.end<=c.start||c.end-c.start!==[...c.quote].length
   ||!['permission','condition','disclaimer','other'].includes(c.category))return fail();}
- if(structured&&v.status==='succeeded')validateBoundPlan(v,a,r,[...materials.values()].map(s=>({id:s.material_id,subject:s.subject,sha256:s.source_sha256})),v.clauses,v.actions);
+ if(structured&&v.status==='succeeded')validateBoundPlan(v,a,r,[...materials.values()].map(s=>({id:s.material_id,subject:s.subject,sha256:s.source_sha256})),v.clauses,v.actions,read);
  else for(const action of v.actions){if(!obj(action)||typeof action.text!=='string'||!action.text||action.claim_level!=='verification_action_only'
   ||!ids(action.source_material_ids)||!action.source_material_ids.length||!action.source_material_ids.every(x=>materials.has(x)))return fail();}
  for(const c of v.changes){if(!obj(c)||typeof c.field!=='string'||!c.field||!('before'in c)||!('after'in c)||typeof c.explanation!=='string'||!c.explanation)return fail();}
@@ -236,7 +276,7 @@ function matchesRequestSubject(value:P2AiAnalysis,body:AiRequest){
   ?body.subject!==undefined&&sameSubject(body.subject,value.context.subject):body.subject===undefined;
 }
 export async function readAiAnalysis(a:Assessment,r:Result,analysisId:string,signal?:AbortSignal,scan?:Scan){
- const url=aiAnalysisUrl(a,r,analysisId);const value=validateAiAnalysis(await transport(url.slice(base.length),'GET',undefined,signal),a,r,analysisId);
+ const url=aiAnalysisUrl(a,r,analysisId);const value=validateAiAnalysis(await transport(url.slice(base.length),'GET',undefined,signal),a,r,analysisId,'saved');
  await verifyAnalysis(value,a,r,scan,signal);
  const old=pending.get(scope(r));
  if(old&&old.body.idempotency_key===value.idempotency_key){

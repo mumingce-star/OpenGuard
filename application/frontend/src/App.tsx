@@ -419,7 +419,7 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
               </strong>
               <span>
                 {route.mode === "mock"
-                  ? "合成快照 · 不代表真实项目扫描结果"
+                  ? "演示数据 · 查看示例扫描快照"
                   : isFixedSourceScan(scan)
                     ? officialSourcesEnabled
                       ? "固定 GitHub 源码快照 · 本次重新扫描 · 官方补证与 Qwen 状态见项目评估"
@@ -466,7 +466,7 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
                   {scan.diagnostics?.length ? (
                     <>
                       <span>
-                        已有资源与发现仍可查看，但当前结果不能视为完整覆盖。
+                        已有资源与发现可继续查看。请按扫描诊断补查未覆盖的范围。
                       </span>
 
                       {route.page !== "assessment" && (

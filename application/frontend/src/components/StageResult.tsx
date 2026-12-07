@@ -32,20 +32,20 @@ export function StageResult({assessment:a,tier,stage,hasResult,assisted,supporte
  return <section className="stage-result stage-advice" aria-label={stage+'本级评估结果'}>
   <header><h2>{stage==='L1'?'L1 · AI初步使用建议':stage==='L2'?'L2 · 证据增强使用建议':'L3 · 证据闭环结果'}</h2><span>{stage==='L2'&&status==='IN_PROGRESS'?'阶段性结果 · 增强中':status==='COMPLETE'&&ready?'本级结果已形成':status==='BLOCKED'?'尚未达到':status==='AVAILABLE'?'尚未开始':ready?'已有保存结果':'结果读取中／未留存'}</span></header>
   {!ready&&<p className="stage-state">{stage==='L3'?'L3尚未形成结果':stage==='L2'?'本级尚无可核对的已保存增强结果':'基础研判尚未完整读取；以下仅保留原评估中的判断和下一步。'}</p>}
-  {stage==='L3'&&ready&&<p>当前固定范围的关键证据已闭环；以下风险、条件与义务仍适用，不代表所有用途均可使用。</p>}
+  {stage==='L3'&&ready&&<p>当前固定范围的关键证据已整理。请按计划用途核对下列风险、条件与义务。</p>}
   {stage==='L2'&&ready&&tier&&<p>{tier.data_scope==='TEST_ONLY'?'TEST_ONLY 测试声明':'已核验来源的补充声明'}已被采用，涉及 {tier.evidence_summary.accepted_human_items} 项事项；原 L1 与正式评估未改变。</p>}
   <div className="usage-advice-list">{active.map(t=>{
    const ds=a.dimensions.filter(d=>t.dimension.some(id=>id===d.id));const restrictions=ds.filter(d=>d.status==='restricted');const positive=t.field==='training'||t.field==='redistributed_assets'?[]:conditional(ds);
    const ids=new Set(ds.flatMap(d=>d.resource_ids));
    const local=(t.field==='training'||t.field==='redistributed_assets'?[]:a.resource_evaluations??[]).filter(r=>ids.has(r.resource_id)&&(r as Resource).supported_permission===true&&(r as Resource).license_verified===true&&r.evidence_ids?.length&&(r as Resource).conditions?.length&&a.resource_evaluations?.filter(x=>x.resource_id===r.resource_id).length===1) as Resource[];
    return <article className="usage-advice-row" key={t.field}><h3>{t.label}</h3><div>
-    {restrictions.length?restrictions.map(d=><p key={d.id} className="usage-restriction">当前用途存在限制：{d.restrictions.join('；')||'已记录限制，须核对原范围'}。适用对象：{exactNames(a,d.resource_ids)}</p>):positive.length?positive.map(d=><p key={d.id}>既有判断：{exactNames(a,d.resource_ids)}有条件可用于{t.label}；{d.conditions.join('；')}。仅适用于列明对象。</p>):ds.length&&ds.every(d=>d.status==='not_applicable')?<p>当前保存维度标为不适用；不能据此推断允许或禁止。</p>:<p>{t.action}</p>}
+    {restrictions.length?restrictions.map(d=><p key={d.id} className="usage-restriction">当前用途存在限制：{d.restrictions.join('；')||'已记录限制，须核对原范围'}。适用对象：{exactNames(a,d.resource_ids)}</p>):positive.length?positive.map(d=><p key={d.id}>既有判断：{exactNames(a,d.resource_ids)}有条件可用于{t.label}；{d.conditions.join('；')}。仅适用于列明对象。</p>):ds.length&&ds.every(d=>d.status==='not_applicable')?<p>本版将此维度标为不适用。请对照保存的范围确认该标记适用于哪些对象。</p>:<p>{t.action}</p>}
     {!positive.length&&!restrictions.length&&local.map(r=><p className="usage-local-support" key={r.resource_id}>既有局部判断：{r.name}有条件可用于{t.label}；{r.conditions!.join('；')}。仅限该对象，含既有人审依据。</p>)}
    </div></article>;
   })}</div>
   {!active.length&&<p>{a.usage?'尚未确定相关用途；先查看保存用途与具体材料缺口。':'该历史评估未记录用途；保留原结果，不补造用途。'}</p>}
   {!!remainingObligations.length&&<div className="stage-obligation-summary"><strong>必要义务</strong>{remainingObligations.map(o=><p key={o.id}>{o.action==='retain_license_notice'?'交付包含对应材料时，须保留版权与许可声明。':'须履行已记录的义务。'}关联对象：{exactNames(a,o.resource_ids??[])} · {o.fulfillment==='pending'?'履行依据仍待确认':'以已保存的履行记录为准'}</p>)}</div>}
-  <p className="stage-boundary">基于当前已取得材料的初评，部分证据尚未核验；发布或交付前须确认相关条件，不代表授权确认。</p>
+  <p className="stage-boundary">本初评基于当前取得的材料，部分证据仍待核验。发布或交付前请逐项核对相关条件。</p>
   <details className="stage-other-uses"><summary>其他用途与条件</summary>{topics.filter(t=>!a.usage||!selected(a.usage,t)).map(t=><p key={t.field}>{a.usage?.[t.field]===false?'本次未选择：':'尚未确定：'}{t.label}</p>)}{a.dimensions.filter(d=>d.status!=='not_applicable').map(d=><section key={d.id}><strong>{d.title}</strong>{d.conditions.map((c,i)=><p key={'c'+i}>{c}</p>)}{d.restrictions.map((c,i)=><p key={'r'+i}>{c}</p>)}<p>适用对象：{exactNames(a,d.resource_ids)}</p></section>)}{obligations.map(o=><section key={o.id}><strong>触发条件与义务原文</strong><p>{o.trigger}</p><p>{o.requirement}</p></section>)}</details>
   {stage==='L3'&&!ready&&<p>仍有 {(exactTier?tier.upgrade_plan.upgrade_to_l3.open_requirement_count:undefined)??'未读到的'} 项关键证据要求；不是同等数量的用户待办。</p>}
  </section>;

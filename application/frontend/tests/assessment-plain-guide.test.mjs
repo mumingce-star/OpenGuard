@@ -34,7 +34,7 @@ test('unknown and false usage stay distinct and no missing usage is filled',()=>
 test('a saved pending material is an observed text, not approved applicability',()=>{
  const props=fixtures();props.result.material_ids=['mat_synthetic'];props.result.resources[0].material_ids=['mat_synthetic'];
  const html=render(props);assert.match(html,/已保存 1 份材料/);assert.match(html,/http-server@14\.1\.2/);
- assert.match(html,/待核验/);assert.match(html,/材料已保存不等于使用已批准/);
+ assert.match(html,/待核验/);assert.match(html,/分别核对材料真实性、适用范围和义务履行情况/);
 });
 test('NOT_CONFIGURED identifies the independent npm appraisal rather than denying online fetching',()=>{
  const html=render(fixtures());assert.match(html,/独立 npm 发行材料初评/);assert.match(html,/联网取得的资料以/);

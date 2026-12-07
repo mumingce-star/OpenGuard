@@ -284,7 +284,7 @@ export function ReportV2({ scan, query, open, openIndexed, scanReportLink, go }:
         <dl className="og-v2-meta"><dt>归档编号</dt><dd>{document.snapshot_id}</dd><dt>扫描编号</dt><dd>{document.binding.scan_ref.scan_id}</dd><dt>项目修订</dt><dd>{document.binding.scan_ref.revision ?? '未获取'}</dd><dt>扫描覆盖</dt><dd>{document.binding.scan_ref.status === 'partial' ? '部分完成' : document.binding.scan_ref.status}</dd><dt>正式评估</dt><dd>{document.binding.assessment_ref.assessment_id} · v{document.binding.assessment_ref.version}</dd><dt>生成版本</dt><dd>{document.generator_version}</dd></dl>
         <p>{has('formal_assessment') ? '正式评估来自归档绑定的同一对象与版本。' : '正式评估章节缺失。'} {has('ai_explanation') ? 'AI 章节仅保留历史状态与说明，不改变正式结论。' : '此归档没有 AI 说明。'}</p>
         <p>处理记录仅表示当时的完成进度；不能单凭已完成状态判断项目合规。</p>
-        <p>{observations.graph.length ? '包含已绑定的图谱观察。' : '未包含已绑定的图谱观察。'} {document.binding.notice_refs.length ? '包含后端固定的 NOTICE 草稿引用；草稿不等于授权证明。' : '未附 NOTICE 草稿；不表示没有相关声明义务。'}</p>
+        <p>{observations.graph.length ? '包含已绑定的图谱观察。' : '未包含已绑定的图谱观察。'} {document.binding.notice_refs.length ? '归档保存了 NOTICE 草稿引用。请对照许可原文和交付记录核对。' : '归档未附 NOTICE 草稿。请核对相关条款及交付时所需声明。'}</p>
         <ul>{sections.map((section, index) => <li key={index}><strong>{sectionName(section, graphSections, noticeSections, observations.dependency, observations.governance)}</strong> · {section.schema_version} · 来源 {section.source_ids.join('、') || '未获取'} · hash {section.content_hash}</li>)}</ul>
         <details><summary>查看原始来源字段</summary><pre>{JSON.stringify(document.provenance, null, 2)}</pre></details>
       </details>
@@ -295,7 +295,7 @@ export function ReportV2({ scan, query, open, openIndexed, scanReportLink, go }:
         <div><strong>保留历史版本</strong><p>在这里保存报告；每份归档有自己的固定链接。</p></div>
         <div><strong>分享与交付</strong><p>下载 HTML 离线阅读，或打印为 PDF；JSON 供技术核对。</p></div>
       </div>
-      <div className="og-report-version-boundary" role="note"><strong>评估版次与材料结果分别保留</strong><p>这里归档所选评估的用途、判断与处理进度。P2 补充材料生成的 Result 修订及同版摘要独立保存，不会自动写入这份归档；评估第 2 版也不等于 Result r2。</p></div>
+      <div className="og-report-version-boundary" role="note"><strong>评估版次与材料结果分别保留</strong><p>这里归档所选评估的用途、判断与处理进度。P2 补充材料生成的 Result 修订及同版摘要独立保存。请分别按评估版次与 Result 编号查找。</p></div>
     </details>
     <details ref={saveSection} tabIndex={-1} className="og-archive-save" open={showCreate} onToggle={event => setShowCreate(event.currentTarget.open)}><summary>保存新归档</summary>
     <Panel title="创建固定版本报告" caption="保存一份当前评估和处理进度的副本，便于交付、复查或对比。只在你点击保存按钮后创建。">
@@ -318,16 +318,16 @@ export function ReportV2({ scan, query, open, openIndexed, scanReportLink, go }:
           {noticeDraft && <div role="status">
             <strong>已固定 {noticeDraft.draft_id}</strong>
             <p>hash {noticeDraft.content_hash} · {noticeDraft.generator_version} · {noticeDraft.entries.length} 项</p>
-            <p>草稿不是授权证明，不代表义务已履行。缺少正式引用仍为未知；保留文本可能为摘录，以后端缺口为准。</p>
+            <p>草稿用于整理 Notice，摘录用于定位条款。缺少正式引用时，适用依据仍待核对。请对照完整原文及交付记录核对义务履行情况。</p>
             <details><summary>查看后端保留文本与缺口（{noticeDraft.coverage_gaps.length}）</summary>
               <ul>{noticeDraft.coverage_gaps.map(gap => <li key={gap}>{gap}</li>)}</ul>
               {noticeDraft.entries.map(entry => <section key={entry.entry_id}>
                 <h3>{entry.entry_id}</h3>
                 <p>资源引用：{entry.resource_ids.join('、') || '未映射 / 未知'}</p>
                 <p>正式许可证引用：{entry.license_expression_ids.join('、') || '未提供 / 未知'}</p>
-                <p>正式义务引用：{entry.obligation_refs.map(ref => `${ref.namespace}:${ref.source_id}:${ref.obligation_id}`).join('、') || '未提供 / 未知（不等于无义务）'}</p>
-                <p>missing：{entry.missing.join('、') || '后端未列出；不代表完整覆盖或合规'}</p>
-                {entry.text === null ? <p>未保留正文；不代表 NOTICE 不存在。</p> : <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{entry.text}</pre>}
+                <p>正式义务引用：{entry.obligation_refs.map(ref => `${ref.namespace}:${ref.source_id}:${ref.obligation_id}`).join('、') || '未提供正式引用，适用义务待核对'}</p>
+                <p>missing：{entry.missing.join('、') || '后端未列出缺项，请对照原文核对覆盖范围'}</p>
+                {entry.text === null ? <p>归档未保留正文。请在原件中查找 NOTICE。</p> : <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{entry.text}</pre>}
               </section>)}
             </details>
           </div>}

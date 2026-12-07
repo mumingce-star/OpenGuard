@@ -94,7 +94,7 @@ export function MaterialClaimsPanel({assessment,result,resourceName,declarationS
  const addedMaterials=new Set(view?.incremental_impact.added_material_ids);
  return <section className="p2-main-card" aria-label="材料与用途证据链" data-material-claims style={{overflowWrap:'anywhere'}}>
   <div className="p2-step">材料与用途 · r{result.revision} · v4</div><h2>材料与用途证据链</h2>
-  <p>商业使用、分发和内部修改分别判断；未提到的依赖和用途不会自动获得支持。条款匹配不代表许可适用性或实际履行已经签认。</p>
+  <p>商业使用、分发和内部修改分别评估。请按资源和用途核对条款的适用范围，再用实际交付记录核对履行情况。</p>
   {loading&&<p role="status">正在读取本版材料、解析状态和证据链…</p>}
   {currentError&&<p role="alert">{currentError} 已保存结果保持不变。</p>}
   {currentError&&<button onClick={()=>setReload(n=>n+1)}>重新读取本版</button>}
@@ -111,7 +111,7 @@ export function MaterialClaimsPanel({assessment,result,resourceName,declarationS
     <p><strong>条款适用性未人工签认。</strong></p>
     <p><strong>下一步：</strong>{nextClaimAction(view,counts)}</p>
    </section>
-   <p>上传与绑定：本版保存 {view.materials.length} 份材料。解析状态及采用范围如下；未上传不等于已经解析成功。</p>
+   <p>上传与绑定：本版保存 {view.materials.length} 份材料。下方列出各份材料的解析状态和采用范围，请核对缺失项。</p>
    {!view.materials.length&&<p>请通过“补充 LICENSE / NOTICE”面板上传材料并选择准确资源和证据。上传成功将保存新版本，本版不被覆盖。</p>}
    {view.incremental_impact.mode==='INCREMENTAL_DERIVED'&&<details open data-p5-incremental-impact="">
     <summary>增量重研判 · r{view.incremental_impact.previous_revision} → r{view.revision}</summary>
@@ -130,14 +130,14 @@ export function MaterialClaimsPanel({assessment,result,resourceName,declarationS
      <ul>{a.reasons.map(x=><li key={x}>{reasons[x]??'该项依据仍需审核。'}</li>)}</ul>
      {!!a.conditions.length&&<><h4>必须保留的条件</h4><ul>{a.conditions.map(x=><li key={x}>{x}</li>)}</ul></>}
      <details><summary>范围、反证与证据关联</summary><ul>{a.limitations.map(x=><li key={x}>{x}</li>)}</ul>
-      {link?.counter_evidence.map((e,i)=><p key={i}>{reasons[e.code]??'存在需复核的材料。'}<br/>材料：{e.material_ids.join('、')}<br/>Evidence：{e.evidence_ids.join('、')||'无可确认的扫描Evidence引用'}<br/>声明Evidence：{e.declaration_evidence_ids.join('、')||'无'}<br/>归档来源观察：{e.source_observation_ids.join('、')||'无'}<br/>来源状态：{e.evidence_status==='COMPLETE'?'引用完整（不代表法律结论已确认）':'UNKNOWN：来源不足'}</p>)}
+      {link?.counter_evidence.map((e,i)=><p key={i}>{reasons[e.code]??'存在需复核的材料。'}<br/>材料：{e.material_ids.join('、')}<br/>Evidence：{e.evidence_ids.join('、')||'无可确认的扫描Evidence引用'}<br/>声明Evidence：{e.declaration_evidence_ids.join('、')||'无'}<br/>归档来源观察：{e.source_observation_ids.join('、')||'无'}<br/>来源状态：{e.evidence_status==='COMPLETE'?'引用完整，法律结论待核对':'UNKNOWN：来源不足'}</p>)}
       <p>Evidence：{link?.evidence.map(e=>e.evidence_id).join('、')||'尚无可引用的材料证据'}</p>
       <p>ClaimLink：<code>{link?.claim_id}</code></p>
      </details>
     </article>;
    })}
    <h3>扫描许可证声明来源</h3>
-   <p>声明集合与既有扫描报告及本版Evidence Hash核对；这不等于独立认证服务器或许可证真实性。</p>
+   <p>声明集合已与扫描报告和本版证据摘要核对。请另查服务器来源及许可证原件，核实真实性。</p>
    {view.declaration_observations.map(d=><details key={d.subject.resource_id}><summary>{resourceName(d.subject.resource_id)} @ {d.subject.version??'版本未知'} · {d.expression} · {d.evidence_status}</summary>
     <p>归一化标识：{d.normalized_ids.join('、')||'缺失'}；来源不足时不能产生用途支持。</p>
     <ul>{d.evidence.map(e=><li key={e.evidence_id}>{e.evidence_id} · {e.source_sha256??'Hash未知'}</li>)}</ul>
@@ -162,7 +162,7 @@ export function MaterialClaimsPanel({assessment,result,resourceName,declarationS
      </span>
     </summary>
     <p>声明标识：{m.declared_spdx}；文本识别：{m.text_license}。{m.license_version===null?'上方为资源版本。':`许可证版本 ${m.license_version}，资源版本 ${m.subject.version??'未知'}。`}</p>
-    <p>资源角色：{m.role==='root_package'?'项目根包':m.role==='dependency'?'依赖':'未知'}（{m.role_state==='observed'?'直接观察':m.role_state==='inferred'?'依据扫描信息推断':'缺少角色证据'}），不表示已经交付。</p>
+    <p>资源角色：{m.role==='root_package'?'项目根包':m.role==='dependency'?'依赖':'未知'}（{m.role_state==='observed'?'直接观察':m.role_state==='inferred'?'依据扫描信息推断':'缺少角色证据'}）。请按实际交付清单核对涉及的资源。</p>
     {!!m.role_conflicts.length&&<p>角色证据冲突：{m.role_conflicts.map(code=>roleConflictLabels[code]??code).join('、')}</p>}
     <p>材料绑定Evidence：{m.evidence.map(e=>e.evidence_id).join('、')}；角色推断依据：{m.role_basis_evidence_ids.join('、')||'缺少可核对依据，保持未知'}。</p>
     <p>SHA256：<code>{m.source_sha256}</code> · {m.byte_count} 字节</p>

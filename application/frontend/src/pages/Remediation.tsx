@@ -101,7 +101,7 @@ export function Remediation({ scan, query, filter, openRisk }: Props) {
 
   if (scan.mode !== 'api') return <><Header title="整改任务" description="正式任务仅来自真实 Assessment 与 Task API；演示模式不生成任务。" /><Empty title="演示模式不可用" /></>;
   return <>
-    <Header eyebrow="P1 / REMEDIATION" title="整改任务工作台" description="任务是独立工作流，不改变 Formal Assessment。done 不等于项目合规；dismissed 不等于义务不适用。" />
+    <Header eyebrow="P1 / REMEDIATION" title="整改任务工作台" description="这里记录整改任务的进度。请对照正式评估与复扫证据，核对完成或搁置任务涉及的条件和义务。" />
     {readOnly && <p role="status" className="og-scan-coverage-notice">本地交付配置：整改任务仅供查看，生成任务和修改状态未开放；用途、材料和报告仍在对应页面操作。</p>}
     <div className="og-scan-coverage-notice"><strong>优先级：后端未提供</strong><span>冻结 Task 1.0 没有优先级字段；全部任务归入“未提供”组，前端不根据 Finding 严重度或标题猜测。</span></div>
     <Panel title="固定评估版本" caption="刷新只读服务器状态；生成任务需要明确点击，不由 GET 触发。" action={<button type="button" onClick={() => setAttempt(value => value + 1)} disabled={!!busy}>重新读取</button>}>

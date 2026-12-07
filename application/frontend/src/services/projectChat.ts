@@ -15,7 +15,7 @@ const natural=(v:unknown):v is number=>Number.isSafeInteger(v)&&Number(v)>=0;
 const fail=():never=>{throw new Error('问答与当前项目版本或引用不一致，已停止显示这份回答。请重新读取准确版本。');};
 // Derived citation of this immutable Result's saved usage, not a new Evidence or Material.
 export function savedUsageFactQuote(r:Result):string {
- return Object.entries(usageFields).map(([key,label])=>`${label}：${r.usage[key as keyof typeof usageFields]===true?'是':r.usage[key as keyof typeof usageFields]===false?'否':'未知'}`).join('\n')+'\n以上为本版保存的演示用途声明，不证明实际行为已经发生或完成。';
+ return Object.entries(usageFields).map(([key,label])=>`${label}：${r.usage[key as keyof typeof usageFields]===true?'是':r.usage[key as keyof typeof usageFields]===false?'否':'未知'}`).join('\n')+'\n以上为本版保存的演示用途声明。请对照实际使用与交付记录核验。';
 }
 export function validateProjectChat(v:unknown,a:Assessment,r:Result):ProjectChat {
  if(!obj(v)||v.schema_version!=='openguard-p2-project-chat/1'||v.formal_effect!=='none'||!obj(v.scope)||!obj(v.scope.binding)||!sameBinding(v.scope.binding as Binding,r.binding)||v.scope.binding.assessment_id!==a.id||v.scope.binding.scan_id!==a.scan_id||v.scope.binding.assessment_version!==a.version||v.scope.result_id!==r.result_id||v.scope.result_revision!==r.revision||v.scope.result_sha256!==r.result_sha256||!obj(v.context)||!text(v.context.project_name)||!obj(v.context.usage)||!Object.keys(usageFields).every(k=>v.context.usage[k]===r.usage[k as keyof typeof usageFields])||v.context.resource_count!==r.resources.length||v.context.material_count!==r.material_ids.length||!Array.isArray(v.context.evidence)||!Array.isArray(v.items)||!obj(v.limits))return fail();

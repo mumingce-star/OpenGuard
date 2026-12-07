@@ -91,6 +91,6 @@ export async function readLoopJob(a:Assessment,v:LoopView,id:string){
 // Closed, user-facing error mapping. Raw transport/model errors remain internal.
 export function loopJobMessage(job:{status:string;error?:string}){
  if(job.status==='cancelled')return '本次处理已取消；已保存回答与原研判保留。';
- const messages:Record<string,string>={dns_failed:'官方来源的安全解析未完成，本次未取得新材料；原研判保留。请稍后检查网络条件。',timeout:'官方材料读取超时，本次未取得新材料；原研判保留。',not_found:'官方来源此次未返回材料；不能据此判断资源不存在，原研判保留。',ai_provider_unavailable:'本地模型暂不可用；已保存回答与原研判保留。'};
+ const messages:Record<string,string>={dns_failed:'官方来源的安全解析未完成，本次未取得新材料；原研判保留。请稍后检查网络条件。',timeout:'官方材料读取超时，本次未取得新材料；原研判保留。',not_found:'官方来源本次未返回材料。原研判保留，请核对资源版本与可用来源。',ai_provider_unavailable:'本地模型暂不可用；已保存回答与原研判保留。'};
  return messages[job.error??'']??'本次处理未完成，已保存回答与原研判保留；可查看历史记录。';
 }

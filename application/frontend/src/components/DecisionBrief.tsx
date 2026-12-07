@@ -130,7 +130,7 @@ export function DecisionBrief({ assessment, compact=false, onEditUsage, readOnly
  const edit = usageReadOnly ? null : onEditUsage ? <button type="button" onClick={()=>onEditUsage()} aria-controls="og-assessment-usage">{editLabel}</button>
   : <a href={usageHref}>{editLabel} →</a>;
  const usageBlock=<div className="og-current-use"><div className="og-use-heading"><span>当前用途</span><strong>{presets[assessment.usage.preset]}</strong>{edit}</div><p className="og-use-facts">{usageDescription(assessment.usage)}</p>{dirty&&<p className="og-use-draft" role="status">新选择：{usageDescription(draftUsage)}。尚未生成新评估；下面仍是原用途的结果。</p>}</div>;
- if(!brief) return <section className="og-decision-brief og-usage-result">{usageBlock}<p role="status">{error||'正在读取当前用途的结论…'}</p><button type="button" onClick={()=>void refreshJobs()}>读取任务进度</button><p>当前结论暂不可读取，不能据此确认许可。已保存的必要条件仍保留如下。</p><ul>{assessment.dimensions?.flatMap(d=>[...d.conditions,...d.restrictions]).map((c,i)=><li key={i}>{c}</li>)}</ul>{assessment.obligations?.map(o=><article key={o.id}><strong>{presentObligation(o).requirement}</strong><p>触发条件：{presentObligation(o).trigger||'仍待确认'}</p><p>履行状态：{o.fulfillment==='satisfied'?'记录为已满足，请复核':'待履行／待确认'}</p></article>)}</section>;
+ if(!brief) return <section className="og-decision-brief og-usage-result">{usageBlock}<p role="status">{error||'正在读取当前用途的结论…'}</p><button type="button" onClick={()=>void refreshJobs()}>读取任务进度</button><p>当前结论暂不可读取。可重新读取任务进度，或先核对下列已保存条件。</p><ul>{assessment.dimensions?.flatMap(d=>[...d.conditions,...d.restrictions]).map((c,i)=><li key={i}>{c}</li>)}</ul>{assessment.obligations?.map(o=><article key={o.id}><strong>{presentObligation(o).requirement}</strong><p>触发条件：{presentObligation(o).trigger||'仍待确认'}</p><p>履行状态：{o.fulfillment==='satisfied'?'记录为已满足，请复核':'待履行／待确认'}</p></article>)}</section>;
  const conditions=[...new Set(brief.dimensions.flatMap(d=>[...d.conditions,...d.restrictions]))];
  const progress=materialProgress(brief),snapshots=orderedJobs(jobs).filter(j=>j.status==='completed');
  const action=primaryAction(brief,assessment.usage,{dirty,busy,active:!!active,needsSelection:needsResultSelection(currentJob,brief.resolution_snapshot_id)});
@@ -162,7 +162,7 @@ export function DecisionBrief({ assessment, compact=false, onEditUsage, readOnly
    {conditions.length>0&&<ul>{conditions.map((c,i)=><li key={i}>{c}</li>)}</ul>}
    {brief.obligations.map(o=>{const key='obligation:'+brief.resolution_snapshot_id+':'+o.id;return <article key={o.id}>
     <strong>{presentObligation(o).requirement}</strong><p>{obligationResources(o,brief)}</p>
-    <p>触发条件：{presentObligation(o).trigger||'尚待确认，不能视为不适用'}</p>
+    <p>触发条件：{presentObligation(o).trigger||'适用情况待确认，请核对实际用途'}</p>
     <p>{o.fulfillment==='satisfied'?'记录为已满足，请复核依据':'待履行／待确认'}</p>
     <button type="button" aria-expanded={openOriginals.includes(key)} onClick={()=>toggleOriginal(key)}>{openOriginals.includes(key)?'收起义务原文':'查看义务原文'}</button>
     {openOriginals.includes(key)&&<blockquote>{o.requirement}<p>{o.trigger}</p></blockquote>}
@@ -174,7 +174,7 @@ export function DecisionBrief({ assessment, compact=false, onEditUsage, readOnly
    </article>}
    {scope.sources.length>0&&<article><h4>资源在项目中的适用范围仍待核验</h4><p>{scope.text}</p><p>这涉及资源是项目自身、依赖还是开发示例的核验，不是再次填写分发选项。</p>
     <ul>{scope.sources.map((g,i)=><li key={i}>{scopeSourceLabel(g)}</li>)}</ul>
-    {scope.unclassified>0&&<p>部分记录的对象或核验种类尚待核对，不能据此视为已解决。</p>}
+    {scope.unclassified>0&&<p>部分记录的对象或核验种类待确认。请补充对应对象和核验依据。</p>}
    </article>}
    {groups.length?groups.map(group=><article key={group.owner}><h4>{group.title}</h4><ul>{(allGaps?group.gaps:group.gaps.slice(0,1)).map((g,i)=><li key={i}><strong>{presentGap(g,brief).title}</strong><p>{presentGap(g,brief).action}</p></li>)}</ul>
     {!allGaps&&group.gaps.length>1&&<p>另有 {group.gaps.length-1} 项待确认事项</p>}</article>):!hints.text&&!hints.uncertain&&!scope.sources.length&&<p>本结果未列出新增待确认事项；仍应结合用途、许可与必要条件判断。</p>}
@@ -190,7 +190,7 @@ export function DecisionBrief({ assessment, compact=false, onEditUsage, readOnly
    {brief.resolution_model&&!['not_requested','completed'].includes(brief.resolution_model.status)&&<p>{modelStatus(brief.resolution_model.reason)}</p>}
    {!!brief.resolution_model?.output?.conflict_clues?.length&&<p>材料之间仍有冲突线索，需要独立审核，模型没有裁定授权。</p>}
    {!!brief.resolution_cases?.length&&<p>{brief.resolution_cases.some(c=>c.matches.length)?'已有审核参考，仅帮助理解材料，不转移授权。':'当前没有可复用的审核参考；已有材料与局部判断仍保留。'}</p>}
-   {brief.resolution_cases?.some(c=>c.invalidations?.length)&&<p>部分历史参考已失效，不能据此确认当前用途。</p>}
+   {brief.resolution_cases?.some(c=>c.invalidations?.length)&&<p>部分历史参考已失效。请按本版用途重新核对证据。</p>}
   </div>
   {currentJob&&<div className="og-resolution-job"><p role="status">{resolutionStatus(currentJob).text}</p>{active&&!compact&&<button type="button" disabled={readOnly||busy} onClick={()=>void cancel()}>取消本次查找</button>}<button type="button" disabled={busy} onClick={()=>void refreshJobs()}>读取进度</button></div>}
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="og-error">{error}</p>}

@@ -181,11 +181,11 @@ export function P2Workbench({assessment:a,scan,readOnly=false}:{assessment:Asses
    <details key={materialScope} className="p2-detail p2-prior-evidence" onToggle={event=>{if(event.currentTarget.open)setPreliminaryRequestedScope(materialScope);}}><summary aria-label="兼容性初评与历史判断依据">查看已有材料初评与判断依据</summary>
     <div className="p2-main-card p2-advice-main"><div className="p2-step">兼容性初评 · 不替代新版证据链</div>
      <h2>{preliminary?.supported_resource_ids.length?`${preliminary.supported_resource_ids.length} 个资源具有旧规则条件初评`:preliminaryLoading?'正在核对材料支持的用途范围':'先确定有依据的范围，再推进项目使用'}</h2>
-     <p>{preliminary?.supported_resource_ids.length?'旧初评记录了完整许可文本与发行版本的对应；尚未完整检查发行包内未上传的NOTICE，不能据此认定可分发。':observedResources.length?'已保存的材料正在按对象、版本与完整条款核对。':'当前结果保留所有资源的证据；补入完整许可材料后，可形成相应资源的条件初评。'}</p>
+     <p>{preliminary?.supported_resource_ids.length?'旧初评记录了许可原文与发行版本的对应。请检查发行包内尚未上传的 NOTICE，并核对分发条件。':observedResources.length?'已保存的材料正在按对象、版本与完整条款核对。':'当前结果保留所有资源的证据；补入完整许可材料后，可形成相应资源的条件初评。'}</p>
      <p className="p2-scope-note" data-legacy-advice-boundary>兼容性初评不完整检查发行包内尚未上传的NOTICE，不是新版材料来源闭包的替代品。新旧状态不一致时，旧支持数量不能作为充分许可依据，也不能覆盖新版UNKNOWN、COUNTER_EVIDENCE或NOTICE阻塞。</p>
      <div className="p2-metrics"><div><strong>{result.resources.length}</strong><span>纳入核对的资源</span></div><div><strong>{preliminary?.supported_resource_ids.length??0}</strong><span>旧初评条款支持（兼容）</span></div><div><strong>{preliminary?.uncovered_resource_ids.length??result.resources.length}</strong><span>尚待补齐用途依据</span></div></div>
-     <div className="p2-usage-cards">{selectedUses.length?selectedUses.map(k=>{const advice=preliminary?.advice.find(d=>d.usage===k);return <article key={k} className={advice?.resources.length?'has-basis':''}><h3>{usageFields[k]} · 兼容性初评</h3><p>未完整核对未上传NOTICE；以下旧状态不能替代上方新版证据链，不能据此放行用途。</p>{advice?<UseAdviceCard advice={advice}/>:<p>{preliminaryLoading?'正在读取服务端初评…':'补齐当前用途与资源的材料依据后，显示对应初评。'}</p>}</article>;}):<p>当前未明确选择用途。七项用途原值保留；未选择与尚未确定不视为许可通过。</p>}</div>
-     {preliminary&&<p className="p2-scope-note">初评仅覆盖列明资源与版本，不代表整个项目已获许可；其余 {preliminary.uncovered_resource_ids.length} 个资源的依据缺口保留。</p>}
+     <div className="p2-usage-cards">{selectedUses.length?selectedUses.map(k=>{const advice=preliminary?.advice.find(d=>d.usage===k);return <article key={k} className={advice?.resources.length?'has-basis':''}><h3>{usageFields[k]} · 兼容性初评</h3><p>这张卡保留旧版初评。发行包内未上传的 NOTICE 仍待核对。当前用途判断请查看新版证据链。</p>{advice?<UseAdviceCard advice={advice}/>:<p>{preliminaryLoading?'正在读取服务端初评…':'补齐当前用途与资源的材料依据后，显示对应初评。'}</p>}</article>;}):<p>当前未选定用途，七项用途按原值保留。请在用途设置里核对未选择和未知项。</p>}</div>
+     {preliminary&&<p className="p2-scope-note">初评覆盖列明的资源与版本。其余 {preliminary.uncovered_resource_ids.length} 个资源的许可依据仍待核对。</p>}
      {unknownUses.length>0&&<p className="p2-muted">另有 {unknownUses.length} 项用途未声明，可在完整用途中查看；不会自动补成“否”或“允许”。</p>}
     </div>
     {result.revision>1&&<div className="p2-change"><strong>本次增量：</strong>{result.recomputed_resource_ids.length} 个资源重新核对，{result.reused_resource_ids.length} 个资源复用旧结果。正式评估仍为 v{a.version}，历史结果可直接读回。</div>}
@@ -207,7 +207,7 @@ export function P2Workbench({assessment:a,scan,readOnly=false}:{assessment:Asses
    {binding&&<P2VersionComparison key={materialScope} assessment={a} binding={binding} current={result} resourceName={resourceName}/>}
    <details className="p2-detail p2-history"><summary>已保存版本与下载 · 当前查看 r{result.revision}</summary><p>独立结果与原正式评估分别保存；刷新精确链接不会重新生成。</p><div className="p2-actions"><a className="p2-link" href={resultPageUrl(a,result.result_id)}>本版固定链接</a><button className="og-download-button" disabled={downloadBusy} aria-busy={downloadBusy} onClick={()=>void downloadSummary()}><DownloadGlyph /><span>{downloadBusy?'正在读取…':'下载本版材料核对摘要'}</span></button><a className="og-download-button" download href={assessmentReportUrl(a.scan_id,a.id,'html')}><DownloadGlyph /><span>原正式评估 HTML</span></a><a className="og-download-button" download href={assessmentReportUrl(a.scan_id,a.id,'json')}><DownloadGlyph /><span>原正式评估 JSON</span></a></div><p className="p2-muted">材料核对摘要为 P2 companion，不能替代正式评估报告。</p><ol>{index?.result_ids.map(id=><li key={id}><a href={resultPageUrl(a,id)}>{id===result.result_id?'当前查看的结果':id===index.head_result_id?'最新保存的结果':'历史不可变结果'} · <code>{id.slice(0,22)}…</code></a></li>)}</ol>{index?.has_more&&<button disabled={loading} onClick={()=>{void readIndex(a,undefined,index.result_ids.length).then(next=>setIndex(i=>i?{...next,result_ids:[...new Set([...i.result_ids,...next.result_ids])]}:next)).catch(showError);}}>读取更早结果</button>}<details><summary>完整绑定信息</summary><pre>{JSON.stringify({result_id:result.result_id,revision:result.revision,result_sha256:result.result_sha256,binding:result.binding},null,2)}</pre></details></details>
   </>}
-  <p className="p2-boundary">兼容性初评保留旧固定规则及未上传NOTICE盲区；自动整体评估的来源见上方说明。用户声明、材料观察与初评均独立于正式评估，不代表授权确认。</p>
+  <p className="p2-boundary">兼容性初评使用旧版固定规则，未上传的 NOTICE 仍待核对。请分别查看正式评估、用户声明和材料，核对各版的适用范围。</p>
  </section>;
 }
 
@@ -250,7 +250,7 @@ function SavedAdviceMainCard({assessment,binding,result,scan}:{assessment:Assess
  const {rows,notices,usage_hash_assurance}=selectBoundSavedAdvice(assessment,binding,result,scan);
  const noticeText={
   BINDING_OR_USAGE_MISMATCH:'当前保存结果与评估或用途绑定未核对一致；请重新读取准确版本，现有结果保持不变。',
-  SOURCE_REVISION_UNESTABLISHED:'当前来源没有可独立核对的版本标识；一致的空值不证明精确来源，请核对输入归档身份与文件范围。',
+  SOURCE_REVISION_UNESTABLISHED:'当前来源缺少可核对的版本标识。请核对输入归档的身份与文件范围。',
   SOURCE_REVISION_MISMATCH:'当前扫描与保存结果的来源版本不一致；请核对准确输入，暂不展示条件建议。',
   RESOURCE_BINDING_MISMATCH:'当前资源身份或准确版本未核对一致；请查看逐资源依据并核对原始输入。',
   BASIS_INCOMPLETE:'已有保存条件的依据登记尚不完整；请核对逐资源依据及材料身份，暂不作许可肯定判断。',
@@ -259,19 +259,19 @@ function SavedAdviceMainCard({assessment,binding,result,scan}:{assessment:Assess
  };
  return <section id="p2-actions" tabIndex={-1} className="p2-main-card" data-bound-advice-maincard="" data-result-id={result.result_id} data-result-revision={result.revision} aria-label="已保存的兼容性条件候选">
   <div className="p2-step">历史保存结果 · 兼容性候选</div><h2>已保存的兼容性条件候选</h2>
-  <p className="p2-advice-intro">以下内容来自当前查看的历史 Result，不是新版 v4 材料来源闭包结论；保留原有条件及缺口，不表示已获许可。</p>
-  <p className="p2-scope-note" data-saved-candidate-boundary>历史兼容性条件候选不能覆盖新版 UNKNOWN、COUNTER_EVIDENCE 或 NOTICE 阻塞；新旧状态不一致时，不能据此放行用途。请分别核对两种结果的来源与适用范围。</p>
+  <p className="p2-advice-intro">以下是历史 Result 保存的条件与缺口。请按所列资源、版本和用途核对，再到新版 v4 结果查看当前材料来源。</p>
+  <p className="p2-scope-note" data-saved-candidate-boundary>新版 UNKNOWN、COUNTER_EVIDENCE 和 NOTICE 阻塞继续按原状态保留。请对照新旧记录的来源与用途，优先核对尚未解决的缺口。</p>
   <details className="p2-inline-boundary"><summary>本版建议的依据与边界</summary><p>仅展示本版结果中已保存且能对应资源、用途和直接依据的条件；关联未核清时说明具体缺口，不新增许可判断。来源真实性、实际适用范围与义务履行仍须核对。</p></details>
-  {result.data_scope==='TEST_ONLY'&&<p className="p2-muted">隔离验证数据，不代表真实业务建议。</p>}
+  {result.data_scope==='TEST_ONLY'&&<p className="p2-muted">以下为隔离验证数据，仅用于演示。</p>}
   {rows.map(row=><article key={row.subject.resource_id+':'+row.usage} data-bound-advice-resource={row.subject.resource_id}>
-   <h3>{row.name} @ {row.subject.version} · {usageFields[row.usage]}</h3><p data-saved-candidate-scope>已保存的兼容性条件候选 · 仅来自历史 Result 的此资源版本与用途，不是 v4 来源闭包结论，也不代表已获许可。</p>
+   <h3>{row.name} @ {row.subject.version} · {usageFields[row.usage]}</h3><p data-saved-candidate-scope>已保存的兼容性条件候选。仅适用于本条历史记录所列的资源版本和用途，请按原文核对条件。</p>
    <ul>{row.conditions.map((condition,i)=><li key={i}>{condition}</li>)}</ul>
    {(row.advice_gaps.length>0||row.resource_gaps.length>0)&&<div><strong>仍需核对</strong><ul>{[...row.advice_gaps,...row.resource_gaps].map((gap,i)=><li key={i}>{gapLabel(gap)}</li>)}</ul></div>}
    <details><summary>本条保存身份与依据</summary><pre>{JSON.stringify({result_id:result.result_id,revision:result.revision,result_sha256:result.result_sha256,subject:row.subject,usage:row.usage,basis_evidence_ids:row.basis_evidence_ids,rule_ids:row.rule_ids},null,2)}</pre></details>
   </article>)}
   {notices.map((notice,i)=><div key={i}><p data-bound-advice-neutral="" data-bound-advice-notice={notice.code}>{noticeText[notice.code]}</p>{notice.subject&&<details><summary>本项保存身份</summary><pre>{JSON.stringify({result_id:result.result_id,revision:result.revision,subject:notice.subject,usage:notice.usage},null,2)}</pre></details>}</div>)}
   {usage_hash_assurance&&<details data-bound-advice-assurance={usage_hash_assurance}><summary>用途绑定核对方式</summary><p>{usage_hash_assurance==='PARENT_FIELD_MATCH'?'已比对父评估登记的用途Hash、现有绑定和七项用途值，未独立重算父用途Hash。':'父评估未提供用途Hash字段；仅依据现有九字段绑定、固定结果与七项用途值一致性核对，未独立重算父用途Hash。'}</p></details>}
-  <p className="p2-muted">未列出的资源或用途继续保留缺口。间接依据仍可在原逐资源明细核对；材料待核验不等于许可已接纳。</p>
+  <p className="p2-muted">未列出的资源或用途仍有依据缺口。请在逐资源明细查看间接依据，核对待确认材料及适用条款。</p>
  </section>;
 }
 

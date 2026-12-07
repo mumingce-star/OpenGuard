@@ -124,7 +124,7 @@ export function createSnapshot(
         verification: "unverified",
         fact: "合成项目 requirements.txt 引用了 transformers；快照中的发布文件清单未列出 NOTICE。",
         conclusion:
-          "需要核查上游是否附带 NOTICE、实际分发方式及适用条款。不能仅凭 Apache-2.0 名称判定必须新增 NOTICE。",
+          "请核对上游是否附带 NOTICE，再结合实际分发方式和 Apache-2.0 条款确认需要保留的声明。",
         remediation:
           "核对锁定版本的上游许可证与 NOTICE；如存在适用声明，按对应要求在发布产物中保留并复扫。",
         ai: {

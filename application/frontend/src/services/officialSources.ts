@@ -126,7 +126,7 @@ export async function verifyLocalActionsHash(value:LocalActions){
  if([...new Uint8Array(result)].map(x=>x.toString(16).padStart(2,'0')).join('')!==content_sha256)return fail();
 }
 
-export function validateOfficialSources(v:unknown,a:Assessment,r:Result):OfficialSources {
+export function validateOfficialSources(v:unknown,a:Assessment,r:Result,read:'new'|'saved'='new'):OfficialSources {
  current(a,r);
  if(!obj(v)||v.schema_version!=='openguard-official-sources/1'||v.result_id!==r.result_id||v.result_sha256!==r.result_sha256||!sameBinding(validateBinding(v.binding,a),r.binding)
   ||!obj(v.fetch)||!['not_scheduled','queued','running','ready','partial','failed','outcome_unknown','unsupported'].includes(v.fetch.state)
@@ -166,7 +166,7 @@ export function validateOfficialSources(v:unknown,a:Assessment,r:Result):Officia
   if(p.status==='failed'&&(p.clauses.length||p.actions.length||p.changes.length))return fail();
   for(const q of p.clauses)if(!obj(q)||q.source_candidate_id!==c.candidate_id||typeof q.quote!=='string'||!q.quote||!count(q.start)||!count(q.end)||q.end<=q.start
    ||[...c.license_text].slice(q.start,q.end).join('')!==q.quote||!['permission','condition','disclaimer','other'].includes(q.category))return fail();
-  if(structured&&p.status==='succeeded')validateBoundPlan(p,a,r,[{id:c.candidate_id,subject:c.subject,sha256:fixedLicenseHash,text:c.license_text}],p.clauses,p.actions);
+  if(structured&&p.status==='succeeded')validateBoundPlan(p,a,r,[{id:c.candidate_id,subject:c.subject,sha256:fixedLicenseHash,text:c.license_text}],p.clauses,p.actions,read);
   else for(const action of p.actions)if(!obj(action)||typeof action.text!=='string'||!action.text||action.claim_level!=='verification_action_only'||!ids(action.source_candidate_ids)||action.source_candidate_ids.length!==1||action.source_candidate_ids[0]!==c.candidate_id)return fail();
   for(const change of p.changes)if(!obj(change)||typeof change.field!=='string'||!change.field||!('before'in change)||!('after'in change)||typeof change.explanation!=='string'||!change.explanation)return fail();
   if(p.previous_result!=null&&(!obj(p.previous_result)||!id(p.previous_result.result_id)||!sha(p.previous_result.result_sha256)||!obj(p.previous_result.binding)||p.previous_result.binding.scan_id!==a.scan_id||p.previous_result.binding.project_revision!==r.binding.project_revision||typeof p.previous_result.selection!=='string'))return fail();
@@ -198,7 +198,7 @@ async function transport(path:string,method:'GET'|'POST',body?:string,signal?:Ab
 }
 export async function readOfficialSources(a:Assessment,r:Result,signal?:AbortSignal){
  current(a,r);
- const value=validateOfficialSources(await transport(prefix(a)+'?'+new URLSearchParams({assessment_version:String(a.version),result_id:r.result_id}),'GET',undefined,signal),a,r);
+ const value=validateOfficialSources(await transport(prefix(a)+'?'+new URLSearchParams({assessment_version:String(a.version),result_id:r.result_id}),'GET',undefined,signal),a,r,'saved');
  if(value.candidate){const bytes=new TextEncoder().encode(value.candidate.license_text),digest=await crypto.subtle.digest('SHA-256',bytes);if([...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('')!==fixedLicenseHash)return fail();}
  if(value.local_actions)await verifyLocalActionsHash(value.local_actions);
  if(value.analysis.preview)await verifyBoundPlanHashes(value.analysis.preview);
@@ -207,7 +207,7 @@ export async function readOfficialSources(a:Assessment,r:Result,signal?:AbortSig
  return value;
 }
 export async function requestOfficialFetch(a:Assessment,r:Result,value:OfficialSources,permit:()=>boolean):Promise<OfficialSources>{
- current(a,r);validateOfficialSources(value,a,r);
+ current(a,r);validateOfficialSources(value,a,r,'saved');
  if(!canRequestOfficialFetch(value))throw Error('当前任务不满足本轮明确联网范围；已有来源不重复获取。');
  const owner=accountOwner(),key=fetchStorageKey(r,owner);if(!owner||!key)throw Error('无法建立本账号的联网请求记录，未发送请求。');
  if(pendingOfficialFetch(r)||fetchInFlight.has(key))throw Error('本次联网请求已有记录；请仅刷新状态核对，不会重新发送。');
@@ -254,7 +254,7 @@ function adoptionReceipt(value:unknown,a:Assessment,r:Result,subject:Subject){
  return receipt;
 }
 async function sendAdoption(a:Assessment,r:Result,row:PendingOfficialAdoption,permit:()=>boolean):Promise<Receipt>{
- const owner=accountOwner(),key=storageKey(r,owner);if(!owner||!key)throw Error('尚未建立本账号的请求记录，未发送采用请求。');
+ const owner=accountOwner(),key=storageKey(r,owner);if(!owner||!key)throw Error('本账号的请求记录缺失，采用请求未发送。');
  const allowed=()=>accountOwner()===owner&&permit();
  if(!allowed()||inFlight.has(key))throw Error('当前对象、账号或采用许可已变化，未发送请求。');
  row={...row,state:'sent',checked:false,checked_head_id:null,checked_head_revision:null};

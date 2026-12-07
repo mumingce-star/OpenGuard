@@ -35,7 +35,7 @@ test('material progress reports what was found and keeps applicability and forma
  const p=runtime().load('services/usageExperience.ts');
  const result=p.materialProgress(brief({resolution_observations:[{atomic_facts:{version_located:true,document_acquired:true}}],gaps:[{code:'APPLICABILITY_UNVERIFIED',owner:'reviewer'}]}));
  assert.equal(result.documents,1);assert.equal(result.versions,1);assert.equal(result.remaining,1);
- assert.match(result.formal,/未改变/);assert.match(result.next,/审核/);
+ assert.match(result.formal,/正式评估保留原版.*核对新材料与当前对象的授权关系/);assert.match(result.next,/审核/);
  assert.match(p.materialProgress(brief()).summary,/未附加/);
 });
 test('refresh restores active jobs while the displayed snapshot remains the exact initial result',()=>{
@@ -50,7 +50,7 @@ test('refresh restores active jobs while the displayed snapshot remains the exac
   assert.equal(p.resolutionStatus(job({status})).completed,false);
   assert.match(p.resolutionStatus(job({status})).text,/保留/);
  }
- assert.match(p.resolutionStatus(job({status:'completed',snapshot_id:'s1'})).text,/不代表授权/);
+ assert.match(p.resolutionStatus(job({status:'completed',snapshot_id:'s1'})).text,/本地材料查找已结束.*核对已找到材料的真实性和适用范围/);
 });
 test('a restored completed task is not presented as the currently displayed snapshot',()=>{
  const p=runtime().load('services/usageExperience.ts');
@@ -172,7 +172,7 @@ test('T03 unrelated and partially matched resource IDs cannot complete a multi-r
 test('T04 a genuine supported system material gap keeps the existing explicit POST handler in mixed states',async()=>{
  const b=saved({gaps:[versionReview(),versionReview({owner:'system',action:'RESOLVE_LOCAL',safe_automation:true,resource_ids:['component-b']})]});
  const view=componentView(b),tree=view.render(),find=button(tree,'继续检查本地材料');assert.ok(find);
- assert.match(textOf(tree),/已.*材料/);assert.match(textOf(tree),/现有检查范围/);
+ assert.match(textOf(tree),/已.*材料/);assert.match(textOf(tree),/沿用现有范围并保留已保存材料/);
  find.props.onClick();await flush();
  assert.equal(view.calls.filter(c=>c.method==='POST').length,1);
  assert.equal(JSON.parse(view.calls.find(c=>c.method==='POST').body).assessment_id,'a');
@@ -243,7 +243,7 @@ test('T12 nonzero and all-supported records keep exact row counts, conditions, a
   [{...saved().local_results[0],supported_permission:true}]]) {
   const b=saved({local_results:rows,dimensions:[{title:'条件',conditions:['保留声明'],restrictions:[]}]}),tree=componentView(b).render();
   const boundary=nodesOf(tree).find(n=>n.props?.className==='og-resolution-boundary');
-  assert.match(textOf(boundary),/1.*条资源记录.*局部许可支持/);assert.match(textOf(boundary),/条件.*不代表项目整体/);
+  assert.match(textOf(boundary),/1.*条资源记录.*局部许可支持/);assert.match(textOf(boundary),/核对这些资源的适用条件，并逐项核查其余资源/);
   assert.match(textOf(tree),/保留声明/);assert.equal(b.permission_state,'unknown');assert.equal(b.formal,false);
  }
 });

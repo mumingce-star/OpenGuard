@@ -29,7 +29,7 @@ test('fixed saved result drives a deterministic preparation checklist with exact
  assert.match(html,/使用准备清单/);assert.match(html,/data-saved-result="r-demo"/);
  assert.match(html,/由本版已保存用途与材料引用整理，不是模型输出/);
  assert.match(html,/评估 v2 · 保存结果 r3/);assert.match(html,/2 个资源/);assert.match(html,/3 条扫描证据/);assert.match(html,/演示假设/);
- assert.match(html,/<strong>当前能明确的是准备步骤。<\/strong>/);assert.match(html,/上述清单不新增许可判定/);assert.match(html,/扫描完成表示处理流程结束，不代表全项目已获许可/);
+ assert.match(html,/<strong>当前能明确的是准备步骤。<\/strong>/);assert.match(html,/上述清单不新增许可判定/);assert.match(html,/扫描完成后，请按资源与用途核对许可/);
  assert.doesNotMatch(html,/Qwen3辅助判断|预生成示例|本次未实时调用Qwen3|57 个|106 条|<strong>(?:允许商业使用|已获得许可|所有组件已经取得许可认可)<\/strong>/);
  assert.doesNotMatch(html,/<button|<form|<input/);assert.equal(JSON.stringify({scan,assessment,result}),before);
 });
@@ -38,13 +38,13 @@ test('saved true usage alone gets preparation actions while unknown and false re
  const actionFields=[...html.matchAll(/data-usage-preparation="([^"]+)"/g)].map(match=>match[1]);
  assert.deepEqual(actionFields,['commercial','distributed','source_disclosure']);assert.equal(new Set(actionFields).size,3);
  assert.match(html,/2 项用途待确认：对外提供在线服务、用于模型训练/);
- assert.match(html,/本次未选择：修改项目代码、再分发模型／数据等资源/);assert.match(html,/这些值保留为“否”；不代表许可证禁止，也不会代替未知项/);
+ assert.match(html,/本次未选择：修改项目代码、再分发模型／数据等资源/);assert.match(html,/本版用途声明将这些项保存为“否”，未知项仍待核对/);
  assert.match(html,/列出实际发给他人的代码、安装包和依赖/);assert.match(html,/对应版本的 LICENSE／NOTICE/);
  assert.equal(result.usage.network_service,null);assert.equal(result.usage.training,null);assert.equal(result.usage.modified,false);assert.equal(result.usage.redistributed_assets,false);assert.equal(JSON.stringify(result.usage),before);
 });
 test('saved pending references do not assert approved applicability, official npm appraisal or maintenance success',()=>{
  const html=copy();assert.match(html,/已保存 1 份材料/);assert.match(html,/1 个资源有材料引用，仍待核验/);assert.match(html,/demo-root@1.2.3/);
- assert.match(html,/材料已保存不等于使用已批准；材料真实性、适用范围和义务履行仍分别待核验/);
+ assert.match(html,/分别核对材料真实性、适用范围和义务履行情况/);
  assert.match(html,/独立 npm 发行材料初评来源尚未配置/);assert.match(html,/联网取得的资料以下方“联网查找官方依据”的实际记录为准。两者不是同一项核验/);
  assert.doesNotMatch(html,/<(?:strong|p)>已核对官方发行包|已核对 \d+ 个官方|维护状态已确认|没有弃用问题/);
  const empty=copy({result:{...result,material_ids:[],resources:result.resources.map(row=>({...row,material_ids:[]}))}});

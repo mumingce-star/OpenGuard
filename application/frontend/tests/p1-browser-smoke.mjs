@@ -156,7 +156,7 @@ try {
 
   if (partial) {
     await goto(`/app/scans/${encodeURIComponent(partial.scan_id)}/progress?mode=api`, /扫描已结束 · 部分结果/);
-    await page.getByText(/当前结果不能视为完整覆盖/).first().waitFor();
+    await page.getByText(/请按扫描诊断补查未覆盖的范围/).first().waitFor();
     await shot('03-progress-partial');
     passed('partial Progress preserves coverage limits');
   }
@@ -230,7 +230,7 @@ try {
 
   await goto(`/app/scans/${encodeURIComponent(assessed.scan_id)}/remediation?mode=api&assessment_id=${encodeURIComponent(assessmentId)}`, '整改任务工作台');
   await page.getByText(/暂无整改任务|任务 ·/).first().waitFor();
-  await page.getByText(/done 不等于项目合规/).first().waitFor();
+  await page.getByText(/对照正式评估与复扫证据，核对完成或搁置任务涉及的条件和义务/).first().waitFor();
   await shot('10-remediation-current-state');
   passed('Remediation reads server state without deriving or patching tasks');
 

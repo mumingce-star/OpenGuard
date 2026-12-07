@@ -62,6 +62,6 @@ for(const [label,mutate] of [['Assessment',r=>r.binding.assessment_id='other'],[
 });
 test('comparison preserves raw gaps in details and names pending state without licensing approval',()=>{
  const text=fs.readFileSync(new URL('../src/components/P2VersionComparison.tsx',import.meta.url),'utf8');
- assert.match(text,/gapLabel\(/);assert.match(text,/原始缺口代码/);assert.match(text,/重新计算不等于结论已经改变/);assert.match(text,/状态变化/);
+ assert.match(text,/gapLabel\(/);assert.match(text,/原始缺口代码/);assert.match(text,/按各版依据、缺口和正式评估核对结论/);assert.match(text,/状态变化/);
  assert.doesNotMatch(text,/已确认允许商业使用|已获得正式许可/);
 });

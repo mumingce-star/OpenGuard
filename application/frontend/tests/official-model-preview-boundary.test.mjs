@@ -74,7 +74,7 @@ test('delivery-premise warning is adjacent to the actual unsupported already-del
   assert.ok(row?.includes(actual.preview.actions[3].text));
   assert.ok(row?.includes('data-model-action-warning="delivery-premise"'));
   assert.ok(row?.includes('当前用途未声明向他人交付'));
-  assert.ok(row?.includes('已交付前提尚无证据，不代表交付已经发生'));
+  assert.ok(row?.includes('模型提到的交付缺少记录，请先核对实际交付范围'));
   noRequests(value);
 });
 
@@ -96,8 +96,8 @@ test('actual training and asset actions each retain their own explicit source-sc
 test('program success is displayed as human-review preview, with pending and npm404 limitations intact', () => {
   const value = render();
   assert.match(value.html, /Qwen3 · 待人工复核预览/);
-  assert.match(value.html, /程序检查通过不代表每条语义已确认/);
-  assert.match(value.html, /不作为已确认的许可结论或实际用途事实/);
+  assert.match(value.html, /模型提出的核验方向，内容待人工复核.*用许可原文和实际用途记录逐项核对/);
+  assert.doesNotMatch(value.html, /data-bound-action-plan|许可适用性已确认|用途事实已核验/);
   assert.match(value.html, /资料尚未写入 Material，也未改变规则建议/);
   assert.match(value.html, /npm 14\.1\.2元数据端点明确返回404/);
   assert.match(value.html, /不是已保存 Material 引用/);
@@ -113,7 +113,8 @@ test('delivery warning follows current declared false, without inventing a new u
     const value = render(props);
     assert.doesNotMatch(value.html, /data-model-action-warning="delivery-premise"/);
     assert.ok(value.html.includes(actual.preview.actions[3].text));
-    assert.match(value.html, /不作为已确认的许可结论或实际用途事实/);
+    assert.match(value.html, /模型提出的核验方向，内容待人工复核/);
+    assert.doesNotMatch(value.html, /data-bound-action-plan|许可适用性已确认|用途事实已核验/);
     noRequests(value);
   }
 });

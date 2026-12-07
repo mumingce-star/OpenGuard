@@ -280,7 +280,7 @@ export function Resources({
           <ResourceFormatBadges formats={formats(resource)} verified={resource.sourceFormats !== undefined} />
           {formats(resource).includes("constraints-txt") && <p className="og-v32-note">{constraintScopeNote}</p>}
           <EvidenceReader key={resource.id} scan={scan} ids={resource.evidenceIds} />
-          <p className="og-v3-boundary">核验边界：清单中的许可声明不代表完整原文或授权证明，未知与待核验状态保持不变。</p>
+          <p className="og-v3-boundary">这里展示清单记录的许可声明。请打开对应版本的许可原文，核对适用范围与待确认项。</p>
           <details><summary>完整资源身份与来源</summary>
           <dl className="og-meta">
             <dt>资源 ID</dt>

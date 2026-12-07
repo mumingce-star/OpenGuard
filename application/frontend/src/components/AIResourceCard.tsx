@@ -87,7 +87,7 @@ export function AIResourceCard({
 
       <dl className="og-ai-resource-facts">
         <div><dt>provider</dt><dd>{facts.provider ?? "未获取"}</dd></div>
-        <div><dt>version <HelpTip label="资源版本说明">版本只展示 Resource 与 Profile 返回的事实；未获取不代表最新版本。</HelpTip></dt><dd>{facts.version ?? "未获取"}</dd></div>
+        <div><dt>version <HelpTip label="资源版本说明">版本来自资源和资料记录。显示「未获取」时，请查询原始来源的准确版本。</HelpTip></dt><dd>{facts.version ?? "未获取"}</dd></div>
         <div><dt>revision</dt><dd>{facts.revision ?? (facts.revisionConflicted ? "证据不足（观测冲突）" : "未获取")}</dd></div>
         <div><dt>Evidence 来源</dt><dd>{sources.length ? sources.join("、") : "证据不足"}</dd></div>
       </dl>

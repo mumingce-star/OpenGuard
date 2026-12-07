@@ -11,7 +11,7 @@ const questions = [
  ['network_service','会提供在线服务吗？','例如部署网站或接口，让用户通过网络访问；与分发软件是两件事。'],
  ['training','会用于模型训练吗？','例如使用该项目的代码、模型或数据开展训练、微调。'],
  ['redistributed_assets','会另行发布模型或数据等资源吗？','例如把模型权重、数据集或素材作为交付物的一部分。'],
- ['source_disclosure','会公开项目源代码吗？','例如公开代码仓库；“会发布软件”并不代表“会公开源码”。'],
+ ['source_disclosure','会公开项目源代码吗？','例如公开代码仓库。请按实际计划分别记录软件发布和源码公开。'],
 ] as const;
 const choices = [['true','是',true],['false','否',false],['unknown','暂不确定',null]] as const;
 export function ProjectUsageQuestions({value,onChange,disabled=false}:{value:Usage;onChange:(value:Usage)=>void;disabled?:boolean}) {
