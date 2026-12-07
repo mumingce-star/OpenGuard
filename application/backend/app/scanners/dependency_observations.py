@@ -39,6 +39,7 @@ class Node:
     locator: str
     source_kind: str
     excerpt: str | None = None
+    metadata: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, order=True)
@@ -46,6 +47,12 @@ class Edge:
     parent: str
     child: str
     locator: str
+
+
+@dataclass(frozen=True)
+class Importer:
+    instance_id: str
+    directory: str
 
 
 @dataclass(frozen=True)
@@ -67,6 +74,7 @@ class DependencyObservations:
     gaps: tuple[Gap, ...]
     semantics: str = "parsed_observation_not_installation_or_authorization"
     root: RootObservation | None = None
+    importers: tuple[Importer, ...] = ()
 
     @property
     def status(self) -> str:
@@ -646,7 +654,10 @@ def read_dependency_observations(session, path: str, *, format: str, allow_neste
                "spdx-json": parse_spdx_json, "spdx-tag-value": parse_spdx_tag_value, "npm-v1": parse_npm_lock_v1}
     for kind in ("poetry", "pdm", "pipfile"):
         readers[kind] = lambda raw, path, kind=kind: parse_python_lock(raw, format=kind, path=path)
-    if format in {"go-mod", "go-sum"}:
+    if format == "pnpm":
+        from .pnpm_lock import parse_pnpm_lock
+        readers["pnpm"] = parse_pnpm_lock
+    elif format in {"go-mod", "go-sum"}:
         from .go_dependencies import parse_go_mod, parse_go_sum
         readers.update({"go-mod": parse_go_mod, "go-sum": parse_go_sum})
     elif format in {"cargo-toml", "cargo-lock"}:

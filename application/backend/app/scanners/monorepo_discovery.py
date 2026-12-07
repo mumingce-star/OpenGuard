@@ -7,6 +7,7 @@ from app.ingestion.inventory import Inventory, InventoryEntry
 from app.security.archive_path import normalize_member_path
 from app.security.errors import IngestionSecurityError
 from app.security.limits import ZipSafetyLimits
+from .modern_dependency_sources import modern_format
 
 
 NOISE_DIRS = frozenset({
@@ -49,7 +50,7 @@ def is_discovery_path(path: str) -> bool:
 
 def _candidate(name: str) -> bool:
     return (name in _OBSERVATION_NAMES or name.endswith(_OBSERVATION_SUFFIXES)
-            or (name.startswith("requirements") and name.endswith(".txt")))
+            or (name.startswith("requirements") and name.endswith(".txt")) or modern_format(name) is not None)
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,7 @@ class DiscoveryScope:
     directories: tuple[str, ...]
     omitted: tuple[tuple[str, tuple[InventoryEntry, ...]], ...]
     root_inventory: tuple[InventoryEntry, ...] = ()
+    single_root: bool = False
 
     def contains(self, path: str) -> bool:
         return path.rpartition("/")[0] in self.directories
@@ -74,7 +76,7 @@ def discover(inventory: Inventory, *, single_root: bool = False) -> DiscoverySco
         else:
             by_directory.setdefault(entry.relative_path.rpartition("/")[0], []).append(entry)
     if single_root:
-        return DiscoveryScope(("",), (), _root_inventory(by_directory.get("", [])))
+        return DiscoveryScope(("",), (), _root_inventory(by_directory.get("", [])), single_root=True)
     directories = sorted(by_directory, key=lambda path: path.encode("utf-8"))
     excess = [entry for path in directories[MAX_DISCOVERED_ROOTS:] for entry in by_directory[path]]
     omitted = tuple((code, tuple(entries)) for code, entries in (

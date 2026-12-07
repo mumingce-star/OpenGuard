@@ -33,6 +33,7 @@ from app.scanners.ecosystem_coordinates import (
     MANIFEST_FILENAMES, MANIFEST_PRODUCER, MULTI_ECOSYSTEMS, observation_version,
 )
 from app.scanners.javascript_manifest import _exact as exact_npm_version
+from app.scanners.modern_dependency_sources import modern_line_location
 from app.scanners.python_p0_mapper import _GROUP_LOCATOR, _OPTIONAL_LOCATOR, _REQ_LOCATOR
 from app.security.archive_path import normalize_member_path
 from app.security.errors import IngestionSecurityError
@@ -138,6 +139,13 @@ def _file_location(entry: Evidence, source: DependencySource) -> tuple[str | Non
         return None, ""
     if entry.kind is EvidenceKind.FILE:
         return _safe_path(entry.locator), ""
+    if entry.producer.name in {_B58_LOCK, MANIFEST_PRODUCER}:
+        position = modern_line_location(entry.locator)
+        if position is not None:
+            path, first, last = position
+            if (entry.start_line, entry.end_line) == (first, last):
+                return _safe_path(path, native=True), entry.locator[len(path):]
+            return None, ""
 
     path, separator, field = entry.locator.partition(":")
     if entry.producer.name == _PYTHON:

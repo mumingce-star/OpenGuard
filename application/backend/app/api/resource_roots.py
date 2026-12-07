@@ -8,6 +8,8 @@ from app.domain.models import EvidenceKind, ScanRun, ScanStage, VerificationStat
 from app.headless_scan_report import _safe_path
 from app.p1.dependency_evidence import saved_dependency_path
 from app.scan_report_safety import public_workbench_text
+from app.scanners.modern_dependency_sources import modern_format
+from app.scanners.lock_graph import saved_lock_graph
 from app.scanners.monorepo_discovery import (
     DISCOVERY_GAPS, PROJECT_MANIFESTS, PRODUCER, ROOT_INVENTORY_PRODUCER,
     application_manifest_paths, is_discovery_path, scoped_root_paths,
@@ -22,6 +24,10 @@ def _saved_path(entry) -> str | None:
     if (entry.producer in (PRODUCER, ROOT_INVENTORY_PRODUCER) and entry.kind is EvidenceKind.FILE
             and entry.content_hash and entry.content_hash.algorithm == "sha256"
             and entry.verification_status is not VerificationStatus.REJECTED):
+        return _safe_project_path(entry.locator)
+    if (entry.producer.name == "openguard.dependency-observations.diagnostic" and entry.kind is EvidenceKind.FILE
+            and entry.content_hash and entry.content_hash.algorithm == "sha256"
+            and modern_format(entry.locator.rpartition("/")[2]) and entry.verification_status is VerificationStatus.PENDING):
         return _safe_project_path(entry.locator)
     return _safe_project_path(saved_dependency_path(entry))
 
@@ -62,6 +68,7 @@ def project_root_coverage(run: ScanRun) -> tuple[list[ProjectRootCoverageView], 
             component_roots[id_] = directory
 
     proven_ecosystems = defaultdict(set)
+    owners = saved_lock_graph(run.components, run.evidence, run.project.root_digest).owners()
     for component in run.components:
         if component.id in bindings:
             continue
@@ -69,6 +76,8 @@ def project_root_coverage(run: ScanRun) -> tuple[list[ProjectRootCoverageView], 
             PurePosixPath(paths[id_]).parent.as_posix()
             for id_ in component.evidence_ids if paths.get(id_)
         }
+        if component.id in owners:
+            directories = {directory or "." for directory in owners[component.id]}
         if len(directories) == 1 and (directory := next(iter(directories))) in roots:
             component_roots[component.id] = directory
             if component.ecosystem != "unknown":
@@ -115,4 +124,5 @@ def project_root_coverage(run: ScanRun) -> tuple[list[ProjectRootCoverageView], 
 
 def _is_manifest(path: str) -> bool:
     name = PurePosixPath(path).name
-    return name in PROJECT_MANIFESTS or (name.startswith("requirements") and name.endswith(".txt"))
+    return (name in PROJECT_MANIFESTS or (name.startswith("requirements") and name.endswith(".txt"))
+            or modern_format(name) is not None)

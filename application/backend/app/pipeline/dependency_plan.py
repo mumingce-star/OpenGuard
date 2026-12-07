@@ -43,6 +43,8 @@ from app.scanners import (
     parse_python_manifests,
 )
 from app.scanners.dependency_observation_mapper import ObservationMapping, coalesce_go_subjects
+from app.scanners.modern_dependency_sources import modern_format
+from app.scanners.lock_graph import LOCK_EDGE_PRODUCER, saved_lock_graph
 from app.scanners.monorepo_discovery import DiscoveryScope, PRODUCER as DISCOVERY_PRODUCER, ROOT_INVENTORY_PRODUCER
 from app.scan_report_safety import public_workbench_text
 from app.scanners.ecosystem_coordinates import (
@@ -324,9 +326,10 @@ def build_dependency_plan(
             components = coalesce_go_subjects(components, observations)
         new_gaps = {}
         for mapping in observations:
-            if mapping.format not in MANIFEST_FORMATS | LOCK_FORMATS:
+            if (mapping.format not in MANIFEST_FORMATS | LOCK_FORMATS
+                    and modern_format(mapping.source_path.rpartition("/")[2]) is None):
                 continue
-            references = {item.locator: item.id for item in mapping.evidence}
+            references = {item.locator: item.id for item in mapping.evidence if item.producer.name != LOCK_EDGE_PRODUCER}
             for gap in mapping.gaps:
                 if re.fullmatch(r"[a-z][a-z0-9_]{0,63}", gap.code) and (gap.code in new_gaps or len(new_gaps) < 64):
                     ids = new_gaps.setdefault(gap.code, set())
