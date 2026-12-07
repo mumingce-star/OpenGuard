@@ -1,0 +1,18 @@
+.og-v33-scope-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  max-inline-size: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--og-v32-line, #cedbd3);
+  border-radius: 6px;
+  background: var(--og-v32-tint, #eef5ef);
+  color: #24513e;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.og-v33-scope-notice { overflow-wrap: anywhere; }
+.og-v33-scope-notice p { margin-block: 5px; }
+.og-v33-scope-notice button { margin-block-start: 4px; }

@@ -1,3 +1,4 @@
+import { ScanModeBadge, SingleRootManifestNotice } from "../components/ScanModeNotice";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Scan } from "../types/domain";
 import { statusLabels } from "../types/domain";
@@ -91,10 +92,11 @@ export function Progress({ scan, reload, onResults, pollingError }: {
   }
   return <div className={`og-progress-page status-${scan.status}${pollingError ? " is-disconnected" : ""}`} data-motion={motion} data-presentation={replaying ? "replay" : "live"}>
     <header className="og-progress-heading">
-      <div><div className="og-progress-task"><span>任务 / {scan.id}</span><StatusBadge status={scan.status}/></div>
+      <div><div className="og-progress-task"><span>任务 / {scan.id}</span><StatusBadge status={scan.status}/><ScanModeBadge mode={scan.scanMode} /></div>
         <h1>{title}</h1><p className="og-progress-source">{scan.input}</p></div>
       <button className={`og-progress-refresh${queryFeedback && !reduced ? " is-querying" : ""}`} onClick={queryTask}><RefreshIcon/>重新查询任务</button>
     </header>
+    <SingleRootManifestNotice scan={scan} />
     {pollingError && <p className="og-progress-warning" role="alert">状态查询失败，进度已暂停更新：{pollingError}。可重新查询任务。</p>}
     {replaying && <p className="og-progress-replay" role="status">{scan.status === "completed" ? "扫描已完成，正在展示处理过程" : "按真实记录逐步展示，后台扫描继续执行"}。高亮表示正在展示的步骤，实际状态和时间以下方记录为准。</p>}
     <section className="og-progress-console" aria-label="扫描执行进度">

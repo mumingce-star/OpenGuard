@@ -1,3 +1,4 @@
+import "./styles/workbench-v33.css";
 import { RulesWorkbench } from "./pages/RulesWorkbench";
 import { BenchmarksWorkbench } from "./pages/BenchmarksWorkbench";
 import "./styles/workbench-v32.css";
@@ -306,7 +307,9 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
         <button type="button" onClick={() => navigate("progress")}>查看进度</button>
       </div>
     );
-  else if (scan.mode === "api" && scan.resultsReady === false)
+  else if (scan.mode === "api" && scan.resultsReady === false &&
+    !(route.page === "overview" && scan.scanMode === "single-root" &&
+      scan.diagnostics?.some(item => item.code === "dependency_manifest_not_found")))
     content = <Empty title="结果尚未就绪" detail={scan.error ?? "任务尚未产生可读取的结果，请查看扫描进度。"}><button onClick={() => navigate("progress")}>查看扫描进度</button></Empty>;
   else if (route.page === "chat" && p2WorkbenchEnabled)
     content = <ProjectChat key={scan.id} scan={scan} query={route.query} go={go} />;

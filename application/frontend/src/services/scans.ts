@@ -434,7 +434,9 @@ export function adaptApiScan(id: string, statusRaw: unknown, resourceRaw: unknow
   });
   const errors = list(state.errors);
   if (errors.some(e => !text(e.code) || !text(e.message))) throw new Error("后端诊断不符合冻结 API 契约。");
-  return { id, mode: "api", declaredUsage: usageFromProject(run?.project), project: run?.project?.name ?? progressEvents?.project_name ?? "扫描任务", revision: typeof run?.project?.revision === "string" ? run.project.revision : null, input: run?.project?.source ?? progressEvents?.source ?? "未提供",
+  const scanMode = state.scan_mode === "single-root" ? "single-root" : "monorepo";
+  if (state.scan_mode !== undefined && state.scan_mode !== scanMode) throw new Error("扫描范围不符合 API 契约。");
+  return { id, mode: "api", scanMode, declaredUsage: usageFromProject(run?.project), project: run?.project?.name ?? progressEvents?.project_name ?? "扫描任务", revision: typeof run?.project?.revision === "string" ? run.project.revision : null, input: run?.project?.source ?? progressEvents?.source ?? "未提供",
     // Status is the live source while a scan runs.  A JSON report is only
     // available after it reaches a terminal state, so retain it as a
     // backwards-compatible fallback for older API responses.
@@ -530,11 +532,12 @@ export async function createApiScan(input: ScanInput, requestId: string): Promis
     form.append("source_type", "zip");
     form.append("idempotency_key", requestId);
     form.append("file", input.file!);
+    if (input.singleRoot === true) form.append("single_root", "true");
     if (input.usage) form.append("usage", JSON.stringify(input.usage));
     body = form;
   } else {
     headers["Content-Type"] = "application/json";
-    body = JSON.stringify({ source_type: "git", source: input.url?.trim(), idempotency_key: requestId, ...(input.usage ? { usage: input.usage } : {}) });
+    body = JSON.stringify({ source_type: "git", source: input.url?.trim(), idempotency_key: requestId, ...(input.singleRoot === true ? { single_root: true } : {}), ...(input.usage ? { usage: input.usage } : {}) });
   }
   const accepted = object(await request("/scans", { method: "POST", headers, body }));
   if (!text(accepted.scan_id) || !accepted.scan_id || !one(accepted.status, ["queued", "running", "completed", "partial", "failed", "cancelled"]) || accepted.status_url !== "/api/v1/scans/" + accepted.scan_id) throw new Error("创建响应不符合冻结 API 契约。");
