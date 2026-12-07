@@ -6,6 +6,8 @@ export type Page =
   | "chat"
   | "assistant"
   | "history"
+  | "rules"
+  | "benchmarks"
   | "overview"
   | "new-scan"
   | "progress"
@@ -36,6 +38,10 @@ export function readRoute() {
     return { page: "assistant" as Page, scanId: "", riskId: "", query, mode: "api" as Mode };
   if (pathname === "/app/new-scan")
     return { page: "new-scan" as Page, scanId: "", riskId: "", query, mode };
+  if (pathname === "/app/rules" || pathname === "/app/rules/")
+    return { page: "rules" as Page, scanId: "", riskId: "", query, mode: "api" as Mode };
+  if (pathname === "/app/benchmarks" || pathname === "/app/benchmarks/")
+    return { page: "benchmarks" as Page, scanId: "", riskId: "", query, mode: "api" as Mode };
   if (pathname === "/app/history" || pathname === "/app/history/")
     return { page: "history" as Page, scanId: "", riskId: "", query, mode: "api" as Mode };
   const m = pathname.match(
@@ -96,10 +102,10 @@ const scanContextKeys = ["assessment_id", "assessment_version", "snapshot_id", "
 const returnKeys = {
   overview: [],
   risks: ["q", "type", "severity", "handling", "panel"],
-  resources: ["q", "type", "risk", "unknown", "resource_id", "resource_view", "group", "ecosystem", "detected_by"],
+  resources: ["q", "type", "risk", "unknown", "resource_id", "resource_view", "group", "root", "ecosystem", "detected_by"],
   report: [],
   "report-v2": [],
-  diff: ["base", "compliance", "facts_page"],
+  diff: ["base", "compliance", "facts_page", "target_license"],
 };
 
 export function complianceFilter(query: URLSearchParams) {

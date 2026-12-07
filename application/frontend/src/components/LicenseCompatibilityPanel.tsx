@@ -1,3 +1,4 @@
+import { EvidenceIds, ScanEvidenceDrawer } from "./ScanEvidenceDrawer";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { Scan } from "../types/domain";
 import { statusLabels } from "../types/domain";
@@ -44,10 +45,11 @@ function StatusPill({ status }: { status: CompatibilityStatus }) {
   </span>;
 }
 
-function AssessmentRow({ item, expanded, onToggle }: {
+function AssessmentRow({ item, expanded, onToggle, openEvidence }: {
   item: TargetAssessment;
   expanded: boolean;
   onToggle: () => void;
+  openEvidence?: (id: string) => void;
 }) {
   const detailId = useId();
   return <li>
@@ -65,7 +67,7 @@ function AssessmentRow({ item, expanded, onToggle }: {
       </span>
       <span className="og-compat-license">
         <code>{item.declared_license ?? "未声明"}</code>
-        {item.chosen_branch && <small>可选分支：{item.chosen_branch}</small>}
+        {item.chosen_branch && <small className="og-v32-branch">采用分支 <code>{item.chosen_branch}</code></small>}
       </span>
       <span><StatusPill status={item.status} /></span>
       <span className="og-compat-action">{expanded ? "收起详情" : "查看依据"}</span>
@@ -76,12 +78,12 @@ function AssessmentRow({ item, expanded, onToggle }: {
       {item.obligations.length > 0 && <ul className="og-compat-obligations">
         {item.obligations.map(text => <li key={text}>{text}</li>)}
       </ul>}
-      {item.evidence_ids.length > 0 && <p className="og-muted">关联证据：{item.evidence_ids.join("、")}</p>}
+      <EvidenceIds ids={item.evidence_ids} open={openEvidence} />
     </div>}
   </li>;
 }
 
-function PairwiseCard({ conflict }: { conflict: PairwiseConflict }) {
+function PairwiseCard({ conflict, openEvidence }: { conflict: PairwiseConflict; openEvidence?: (id: string) => void }) {
   return <article className="og-compat-pair-card" data-pair-status={conflict.status}>
     <header>
       <div>
@@ -95,6 +97,7 @@ function PairwiseCard({ conflict }: { conflict: PairwiseConflict }) {
       {conflict.license_a}（{conflict.components_a.map(c => c.name).join("、")}） vs{" "}
       {conflict.license_b}（{conflict.components_b.map(c => c.name).join("、")}）
     </p>
+    <EvidenceIds ids={[...conflict.components_a, ...conflict.components_b].flatMap(item => item.evidence_ids)} open={openEvidence} />
   </article>;
 }
 
@@ -144,6 +147,31 @@ function usageLabel(key: keyof NonNullable<Scan["declaredUsage"]>, calculated: b
   return effective;
 }
 
+function RootLicenseChecks({ report }: { report: LicenseCompatibilityReport }) {
+  const checks = report.root_checks ?? [];
+  return <section className="og-compat-section" aria-label="逐根许可证原件体检">
+    <h4>逐根许可证原件体检</h4>
+    {report.root_license_source_available !== true ? <p className="og-v32-note">
+      当前快照未附带在线根原件读取能力。根原件的冲突与适用性仍待核验。
+    </p> : checks.length === 0 ? <p>本次没有可返回的根原件检查记录。</p> :
+      <div className="og-v32-root-grid">{checks.map((check, index) =>
+        <article className="og-v32-root-check" data-conflict={check.spdx_text_conflict} key={index}>
+          <header><strong><code>{check.file_path}</code></strong>
+            <span className="og-v32-tag" data-tone={check.spdx_text_conflict ? "error" : "unknown"}>
+              {check.spdx_text_conflict ? "声明与原件冲突" : "当前记录未标记冲突"}
+            </span></header>
+          <dl>
+            <dt>根目录</dt><dd>{check.root_path ?? "未记录"}</dd>
+            <dt>声明许可证</dt><dd>{check.declared_license ?? "未声明"}</dd>
+            <dt>原文识别</dt><dd>{check.text_license}</dd>
+            <dt>Copyleft 家族</dt><dd>{check.copyleft_family ?? "未记录"}</dd>
+            <dt>SHA-256</dt><dd><code title={check.sha256}>{check.sha256.slice(0, 12)}…</code></dd>
+            <dt>适用支持</dt><dd>{check.support_state} · 仍待核验</dd>
+          </dl>
+        </article>)}</div>}
+  </section>;
+}
+
 export function LicenseCompatibilityView({
   report,
   supportedTargets = defaultTargets,
@@ -156,11 +184,12 @@ export function LicenseCompatibilityView({
   onTargetChange,
   onStatusFilterChange,
   onRetry,
+  openEvidence,
 }: {
   report: LicenseCompatibilityReport | null;
   supportedTargets?: string[];
   usageSource?: UsageSource;
-  subprojectRoots?: Scan["resources"];
+  subprojectRoots?: Scan["projectRoots"];
   loading: boolean;
   error: string | null;
   targetChoice: string;
@@ -168,18 +197,33 @@ export function LicenseCompatibilityView({
   onTargetChange: (value: string) => void;
   onStatusFilterChange: (value: StatusFilter) => void;
   onRetry: () => void;
+  openEvidence?: (id: string) => void;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [targetFilter, setTargetFilter] = useState("");
   const targets = report?.supported_targets.length ? report.supported_targets : supportedTargets;
   const visibleTargets = filterCompatibilityTargets(targets, targetFilter, targetChoice);
-  const filteredRows = report
-    ? (statusFilter ? report.target_assessments.filter(item => item.status === statusFilter) : report.target_assessments)
-    : [];
+  const [pair, setPair] = useState<{ left: string; right: string } | null>(null);
+  const rowsId = useId();
+  const cellMap = new Map(report?.matrix.cells.map(cell => [cell.row + ":" + cell.col, cell]));
+  const filteredPairs = report?.pairwise_conflicts.filter(item =>
+    (!statusFilter || item.status === statusFilter) &&
+    (!pair || (item.license_a === pair.left && item.license_b === pair.right) ||
+      (item.license_a === pair.right && item.license_b === pair.left))) ?? [];
+  const pairResources = new Set(filteredPairs.flatMap(item =>
+    [...item.components_a, ...item.components_b].map(component => component.resource_id)));
+  const filteredRows = report?.target_assessments.filter(item =>
+    (!statusFilter || item.status === statusFilter) &&
+    (!pair || item.declared_license === pair.left || item.declared_license === pair.right || pairResources.has(item.resource_id))) ?? [];
+  function resetSelection() {
+    setExpandedId(null);
+    setPair(null);
+    onStatusFilterChange("");
+  }
 
   return <section className="og-compat-panel" aria-label="项目级许可证兼容矩阵" data-license-compatibility>
     {subprojectRoots.length > 0 && <ul aria-label="子项目根清单">
-      {subprojectRoots.map(root => <li key={root.id}>{root.name} · <code>{root.manifestPath}</code></li>)}
+      {subprojectRoots.map(root => <li key={root.root_path}>{root.name} · <code>{root.root_path}</code></li>)}
     </ul>}
     <Panel
       title="项目级许可证兼容矩阵"
@@ -197,7 +241,7 @@ export function LicenseCompatibilityView({
             aria-label="目标发布许可证"
             value={targetChoice}
             onChange={event => {
-              setExpandedId(null);
+              resetSelection();
               onTargetChange(event.target.value);
             }}
           >
@@ -215,7 +259,9 @@ export function LicenseCompatibilityView({
         <span>{error}</span>
         <button type="button" onClick={onRetry}>重新加载兼容矩阵</button>
       </div>}
+      <p className="og-v32-legal">OpenGuard 不构成法律意见</p>
       {report && <>
+        <RootLicenseChecks report={report} />
         <div className="og-compat-banner">
           <div className="og-compat-target-meta">
             <span>综合结论：<StatusPill status={report.summary.overall_status} /></span>
@@ -242,7 +288,7 @@ export function LicenseCompatibilityView({
           <button
             type="button"
             className={statusFilter === "" ? "is-selected" : ""}
-            onClick={() => onStatusFilterChange("")}
+            onClick={resetSelection}
           >
             全部 <strong>{report.target_assessments.length}</strong>
           </button>
@@ -251,47 +297,18 @@ export function LicenseCompatibilityView({
               key={status}
               type="button"
               className={`is-${status.toLowerCase()}` + (statusFilter === status ? " is-selected" : "")}
-              onClick={() => onStatusFilterChange(statusFilter === status ? "" : status)}
+              onClick={() => {
+                setPair(null);
+                setExpandedId(null);
+                onStatusFilterChange(statusFilter === status ? "" : status);
+              }}
             >
               {compatibilityStatusLabels[status]} <strong>{report.summary.target_counts[status]}</strong>
             </button>
           ))}
         </div>
 
-        <div className="og-compat-section">
-          <h4>目标 ← 依赖兼容性明细（{filteredRows.length} / {report.target_assessments.length}）</h4>
-          {filteredRows.length === 0 ? (
-            <Empty
-              title={statusFilter ? "当前筛选状态下无依赖组件" : "本次扫描未发现外部依赖组件"}
-              detail={statusFilter ? "可切换上方状态筛选或选择“全部”查看完整列表。" : undefined}
-            />
-          ) : (
-            <ul className="og-resource-list og-compat-list">
-              {filteredRows.map(item => (
-                <AssessmentRow
-                  key={item.resource_id}
-                  item={item}
-                  expanded={expandedId === item.resource_id}
-                  onToggle={() => setExpandedId(cur => cur === item.resource_id ? null : item.resource_id)}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="og-compat-section">
-          <h4>依赖 ↔ 依赖两两冲突与兼容矩阵（冲突 {report.summary.pairwise_counts.INCOMPATIBLE} · 复核 {report.summary.pairwise_counts.REVIEW_REQUIRED}）</h4>
-          {report.pairwise_conflicts.length === 0 ? (
-            <p className="og-muted">已观察到的依赖许可证之间未发现互斥或待复核冲突。</p>
-          ) : (
-            <div className="og-compat-pairs">
-              {report.pairwise_conflicts.map(conflict => (
-                <PairwiseCard key={`${conflict.license_a}::${conflict.license_b}`} conflict={conflict} />
-              ))}
-            </div>
-          )}
-
-          {report.matrix.licenses.length >= 2 && (
+          {report.matrix.licenses.length > 0 && (
             <div className="og-compat-matrix-wrap">
               <table className="og-compat-matrix" aria-label="依赖许可证 N×N 兼容矩阵">
                 <thead>
@@ -307,24 +324,65 @@ export function LicenseCompatibilityView({
                     <tr key={rowLic}>
                       <th scope="row" title={rowLic}>#{rowIdx + 1} <code>{rowLic}</code></th>
                       {report.matrix.licenses.map((colLic, colIdx) => {
-                        const cell = report.matrix.cells[rowIdx * report.matrix.licenses.length + colIdx];
-                        return (
-                          <td
-                            key={colLic}
-                            className={`is-${cell.status.toLowerCase()}`}
-                            title={`${rowLic} × ${colLic}: ${compatibilityStatusLabels[cell.status]} (${compatibilityRuleLabel(cell.rule_id) ?? cell.rule_id})`}
-                          >
-                            {matrixShortLabels[cell.status]}
-                          </td>
-                        );
+                        const cell = cellMap.get(rowIdx + ":" + colIdx);
+                        if (!cell) return <td key={colLic}>未提供</td>;
+                        const active = pair?.left === rowLic && pair?.right === colLic;
+                        const label = rowLic + " × " + colLic + ": " + compatibilityStatusLabels[cell.status];
+                        return <td key={colLic} className={"is-" + cell.status.toLowerCase()}>
+                          <button type="button" className="og-v32-matrix-cell" aria-label={label} aria-pressed={active}
+                            aria-controls={rowsId} title={label + " · " + (compatibilityRuleLabel(cell.rule_id) ?? cell.rule_id)}
+                            onClick={() => {
+                              resetSelection();
+                              if (!active) setPair({ left: rowLic, right: colLic });
+                            }}>{matrixShortLabels[cell.status]}</button>
+                        </td>;
                       })}
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {report.matrix.truncated && <p className="og-muted">矩阵仅展示前 30 种去重许可证，完整冲突列表以上方为准。</p>}
+              {report.matrix.truncated && <p className="og-muted">矩阵仅展示前 30 种去重许可证，可重置筛选查看下方完整冲突列表。</p>}
             </div>
           )}
+        {(pair || statusFilter) && <div className="og-v32-matrix-selection" role="status">
+          <span>{pair ? pair.left + " × " + pair.right : compatibilityStatusLabels[statusFilter as CompatibilityStatus]} · 匹配 {filteredRows.length} 条目标明细，{filteredPairs.length} 条两两记录</span>
+          <button type="button" onClick={resetSelection}>重置矩阵筛选</button>
+        </div>}
+        <div className="og-compat-section" id={rowsId}>
+          <h4>目标 ← 依赖兼容性明细（{filteredRows.length} / {report.target_assessments.length}）</h4>
+          {filteredRows.length === 0 ? (
+            <Empty
+              title={statusFilter ? "当前筛选状态下无依赖组件" : "本次扫描未发现外部依赖组件"}
+              detail={statusFilter ? "可切换上方状态筛选或选择“全部”查看完整列表。" : undefined}
+            />
+          ) : (
+            <ul className="og-resource-list og-compat-list">
+              {filteredRows.map(item => (
+                <AssessmentRow
+                  key={item.resource_id}
+                  item={item}
+                  expanded={expandedId === item.resource_id}
+                  onToggle={() => setExpandedId(cur => cur === item.resource_id ? null : item.resource_id)}
+                  openEvidence={openEvidence}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="og-compat-section">
+          <h4>依赖 ↔ 依赖两两冲突与兼容矩阵（冲突 {report.summary.pairwise_counts.INCOMPATIBLE} · 复核 {report.summary.pairwise_counts.REVIEW_REQUIRED}）</h4>
+          {filteredPairs.length === 0 ? (
+            <p className="og-muted">当前筛选没有对应的两两冲突或复核记录。</p>
+          ) : (
+            <div className="og-compat-pairs">
+              {filteredPairs.map(conflict => (
+                <PairwiseCard key={`${conflict.license_a}::${conflict.license_b}`} conflict={conflict} openEvidence={openEvidence} />
+              ))}
+            </div>
+          )}
+
+
         </div>
 
         <footer className="og-compat-limits">
@@ -335,7 +393,9 @@ export function LicenseCompatibilityView({
   </section>;
 }
 
-function LiveLicenseCompatibilityPanel({ scanId, usageSource, subprojectRoots }: { scanId: string; usageSource: UsageSource; subprojectRoots?: Scan["resources"] }) {
+function LiveLicenseCompatibilityPanel({ scan, usageSource, subprojectRoots }: { scan: Scan; usageSource: UsageSource; subprojectRoots?: Scan["projectRoots"] }) {
+  const scanId = scan.id;
+  const [evidence, setEvidence] = useState("");
   const [targetChoice, setTargetChoice] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [panelState, setPanelState] = useState<CompatibilityPanelState>(initialCompatibilityPanelState);
@@ -364,7 +424,7 @@ function LiveLicenseCompatibilityPanel({ scanId, usageSource, subprojectRoots }:
     return () => active.current?.abort();
   }, [load, targetChoice]);
 
-  return <LicenseCompatibilityView
+  return <><LicenseCompatibilityView
     usageSource={usageSource}
     subprojectRoots={subprojectRoots}
     report={panelState.report}
@@ -376,15 +436,18 @@ function LiveLicenseCompatibilityPanel({ scanId, usageSource, subprojectRoots }:
     onTargetChange={setTargetChoice}
     onStatusFilterChange={setStatusFilter}
     onRetry={() => void load(targetChoice)}
-  />;
+    openEvidence={setEvidence}
+  />
+  {evidence && <ScanEvidenceDrawer scan={scan} id={evidence} close={() => setEvidence("")} />}
+  </>;
 }
 
 export function LicenseCompatibilityPanel({ scan }: { scan: Scan }) {
   if (scan.mode !== "api" || (scan.status !== "completed" && scan.status !== "partial")) return null;
   return <LiveLicenseCompatibilityPanel
     key={JSON.stringify([scan.id, scan.status, scan.revision, scan.finishedAt])}
-    scanId={scan.id}
-    subprojectRoots={scan.resources?.filter(resource => resource.manifestPath?.includes("/"))}
+    scan={scan}
+    subprojectRoots={scan.projectRoots?.filter(root => root.root_path !== ".")}
     usageSource={scan.declaredUsage === undefined ? "unavailable" : scan.declaredUsage}
   />;
 }

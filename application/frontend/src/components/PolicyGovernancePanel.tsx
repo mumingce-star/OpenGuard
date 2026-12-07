@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { EvidenceIds, ScanEvidenceDrawer } from "./ScanEvidenceDrawer";
+import { PolicyRuleEditor } from "./PolicyRuleEditor";
+import { PolicyAuditTimeline } from "./PolicyAuditTimeline";
+import { saveWorkbenchAttachment } from "../services/workbenchAttachment";
 import type { FormEvent } from 'react';
 import type { Scan } from '../types/domain';
 import { compatibilityStatusLabels } from '../services/licenseCompatibility';
 import {
   activatePolicy, createPolicy, createWaiver, decideWaiver, evaluationFailed, evaluationLoading,
-  exportWaivers, readPolicyData, waiverScopeFor,
+  exportPolicyJson, exportWaivers, readPolicyData, waiverScopeFor,
   type PolicyEvaluation, type PolicyRegistry, type WaiverChoice, type WaiverRecord,
   type WaiverRegistry, type WaiverScope,
 } from '../services/policyGovernance';
@@ -17,13 +21,6 @@ const actionNames = { REQUEST: '申请', APPROVE: '批准', REJECT: '拒绝', RE
 const usageNames = { commercial: '商业用途', distributed: '对外分发', modified: '源码修改', network_service: '网络服务' };
 type Mutate = (action: () => Promise<unknown>, success: string) => Promise<boolean>;
 type GovernanceData = Awaited<ReturnType<typeof readPolicyData>>;
-
-const policyExample = JSON.stringify({
-  schema_version: 'openguard-policy/1', policy_id: 'team-release', name: '团队发布策略', version: '1',
-  rules: [{ rule_id: 'review-copyleft', action: 'review_required', licenses: ['GPL-3.0-only'],
-    when_usage: { distributed: true }, rationale: '对外分发前复核源码提供方案。' }],
-  package_overrides: [],
-}, null, 2);
 
 function message(error: unknown) {
   return error instanceof Error ? error.message : '请求未完成，请重试。';
@@ -39,19 +36,46 @@ function Badge({ value }: { value: keyof typeof decisionNames }) {
 function Policies({ data, busy, change }: { data: PolicyRegistry; busy: boolean; change: Mutate }) {
   const [actor, setActor] = useState('');
   const [chosen, setChosen] = useState('');
-  const [source, setSource] = useState(policyExample);
+  const [exporting, setExporting] = useState(false);
+  const [exportScope, setExportScope] = useState("all");
+  const [exportError, setExportError] = useState("");
+  const exportController = useRef<AbortController>(null);
+  useEffect(() => () => exportController.current?.abort(), []);
   const selected = data.versions.find(v => v.version_id === chosen)
     ?? data.versions.find(v => v.is_active) ?? data.versions[0];
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  async function save(source: string) {
     await change(async () => {
       const saved = await createPolicy(source, actor.trim());
       setChosen(saved.version_id);
     }, '策略版本已保存，可核对内容后激活。');
   }
+  async function savePolicyExport() {
+    if (exportController.current) return;
+    const controller = new AbortController();
+    exportController.current = controller;
+    setExporting(true);
+    setExportError("");
+    try {
+      const result = await exportPolicyJson(exportScope === "selected" ? selected?.version_id : undefined, controller.signal);
+      if (!controller.signal.aborted) saveWorkbenchAttachment(result, "openguard-policy-export.json");
+    } catch (failure) {
+      if (!controller.signal.aborted) setExportError(message(failure));
+    } finally {
+      exportController.current = null;
+      if (!controller.signal.aborted) setExporting(false);
+    }
+  }
   return <section className="og-policy-section" aria-label="策略版本管理">
     <h4>策略版本</h4>
+    <div className="og-policy-controls">
+      <label className="og-field">导出范围<select value={exportScope} onChange={event => setExportScope(event.target.value)}>
+        <option value="all">全部策略版本</option>
+        {selected && <option value="selected">仅所选策略版本</option>}
+      </select></label>
+      <button type="button" disabled={exporting || busy} onClick={() => void savePolicyExport()}>导出策略 JSON</button>
+    </div>
+    {exportError && <p role="alert">{exportError}</p>}
     <label className="og-field">操作人
       <input value={actor} onChange={e => setActor(e.target.value)} maxLength={80} autoComplete="off" />
     </label>
@@ -78,18 +102,13 @@ function Policies({ data, busy, change }: { data: PolicyRegistry; busy: boolean;
     </> : <p className="og-muted">本账号尚无策略版本。</p>}
     <details>
       <summary>新建策略版本</summary>
-      <form onSubmit={save} className="og-policy-form">
-        <label className="og-field">策略 JSON
-          <textarea required rows={10} spellCheck={false} value={source} onChange={e => setSource(e.target.value)} />
-        </label>
-        <button type="submit" disabled={busy || !actor.trim() || !source.trim()}>保存策略版本</button>
-      </form>
+      <PolicyRuleEditor busy={busy} canSave={!!actor.trim()} save={source => void save(source)} />
     </details>
   </section>;
 }
 
-export function PolicyEvaluationView({ report, onApply, busy }: {
-  report: PolicyEvaluation; onApply: (scope: WaiverScope) => void; busy: boolean;
+export function PolicyEvaluationView({ report, onApply, busy, openEvidence }: {
+  report: PolicyEvaluation; onApply: (scope: WaiverScope) => void; busy: boolean; openEvidence?: (id: string) => void;
 }) {
   return <section className="og-policy-section" aria-label="当前扫描策略评估">
     <div className="og-policy-heading"><h4>当前扫描策略评估</h4>
@@ -115,7 +134,7 @@ export function PolicyEvaluationView({ report, onApply, busy }: {
             <p>原规则 <code>{row.baseline_rule_id}</code> · {row.baseline_rationale}</p>
             <p>策略规则 <code>{row.policy_rule_id}</code> · {row.policy_rationale}</p>
             <p>豁免前：{decisionNames[row.pre_waiver_decision]}</p>
-            <p>Evidence ID：{row.evidence_ids.length ? row.evidence_ids.join('、') : '待补充'}</p>
+            <EvidenceIds ids={row.evidence_ids} open={openEvidence} />
             {row.waiver && <p>批准人 {row.waiver.approver} · 到期 {row.waiver.expires_at} · {row.waiver.reason}</p>}
           </details>
           {scope && !blocked && <button type="button" disabled={busy} onClick={() => onApply(scope)}>申请豁免</button>}
@@ -127,6 +146,7 @@ export function PolicyEvaluationView({ report, onApply, busy }: {
       <ul>{report.pairwise_decisions.map((p, i) => <li key={i}>
         <code>{p.license_a}</code> ↔ <code>{p.license_b}</code> · <Badge value={p.decision} />
         <p>{p.rule_id} · {p.rationale}</p>
+        <EvidenceIds ids={[...p.components_a, ...p.components_b].flatMap(component => component.evidence_ids)} open={openEvidence} />
       </li>)}</ul>
     </details>}
     {!!report.ignored_waivers.length && <details>
@@ -194,7 +214,10 @@ function WaiverRow({ row, busy, change }: { row: WaiverRecord; busy: boolean; ch
   </li>;
 }
 
-function Governance({ scanId }: { scanId: string }) {
+function Governance({ scan }: { scan: Scan }) {
+  const scanId = scan.id;
+  const [evidence, setEvidence] = useState("");
+  const [auditRevision, setAuditRevision] = useState(0);
   const [registries, setRegistries] = useState<{ policies: PolicyRegistry; waivers: WaiverRegistry } | null>(null);
   const [state, setState] = useState<ReturnType<typeof evaluationLoading>>({ evaluation: null, loading: true, error: null });
   const [binding, setBinding] = useState<WaiverScope | null>(null);
@@ -243,7 +266,10 @@ function Governance({ scanId }: { scanId: string }) {
     setState(evaluationLoading);
     try {
       await operation();
-      if (alive.current) notice(success);
+      if (alive.current) {
+        notice(success);
+        setAuditRevision(value => value + 1);
+      }
       return true;
     } catch (error) {
       if (alive.current) setActionError(message(error));
@@ -273,7 +299,7 @@ function Governance({ scanId }: { scanId: string }) {
       {state.error && <p className="og-policy-alert" role="alert">{state.error}</p>}
       {state.loading && <p role="status" className="og-policy-message">正在读取策略与豁免…</p>}
       {registries && <Policies data={registries.policies} busy={pending} change={change} />}
-      {state.evaluation && <PolicyEvaluationView report={state.evaluation} busy={pending} onApply={setBinding} />}
+      {state.evaluation && <PolicyEvaluationView report={state.evaluation} busy={pending} onApply={setBinding} openEvidence={setEvidence} />}
       {binding && <WaiverForm key={JSON.stringify(binding)} scope={binding} scanId={scanId} busy={pending}
         change={change} close={() => setBinding(null)} />}
       {registries && <section className="og-policy-section" aria-label="豁免审批">
@@ -283,11 +309,13 @@ function Governance({ scanId }: { scanId: string }) {
           <WaiverRow key={row.waiver_id} row={row} busy={pending} change={change} />)}</ul>
           : <p className="og-muted">本账号暂无豁免申请。</p>}
       </section>}
+      <PolicyAuditTimeline revision={auditRevision} />
+      {evidence && <ScanEvidenceDrawer scan={scan} id={evidence} close={() => setEvidence("")} />}
     </Panel>
   </section>;
 }
 
 export function PolicyGovernancePanel({ scan }: { scan: Scan }) {
   if (scan.mode !== 'api' || !['completed', 'partial'].includes(scan.status)) return null;
-  return <Governance key={JSON.stringify([scan.id, scan.revision, scan.finishedAt])} scanId={scan.id} />;
+  return <Governance key={JSON.stringify([scan.id, scan.revision, scan.finishedAt])} scan={scan} />;
 }

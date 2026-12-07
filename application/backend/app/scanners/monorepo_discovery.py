@@ -21,6 +21,7 @@ DEPTH_LIMIT = "monorepo_depth_limit_exceeded"
 ROOT_LIMIT = "monorepo_root_limit_exceeded"
 DISCOVERY_GAPS = frozenset({DEPTH_LIMIT, ROOT_LIMIT})
 PRODUCER = ProducerRef(type="parser", name="openguard.monorepo-discovery", version="1")
+ROOT_INVENTORY_PRODUCER = ProducerRef(type="parser", name="openguard.monorepo-root-inventory", version="1")
 MANIFEST_NAMES = {
     "npm": frozenset({"package.json"}),
     "pypi": frozenset({"pyproject.toml"}),
@@ -34,6 +35,7 @@ _OBSERVATION_NAMES = frozenset({
 }) | frozenset(name for names in MANIFEST_NAMES.values() for name in names)
 _OBSERVATION_SUFFIXES = (".cdx.json", ".cdx.xml", ".spdx.json", ".spdx")
 _PATH_LIMITS = ZipSafetyLimits()
+PROJECT_MANIFESTS = frozenset({"go.mod", *(name for names in MANIFEST_NAMES.values() for name in names)})
 
 
 def is_noise_dir(name: str) -> bool:
@@ -54,14 +56,13 @@ def _candidate(name: str) -> bool:
 class DiscoveryScope:
     directories: tuple[str, ...]
     omitted: tuple[tuple[str, tuple[InventoryEntry, ...]], ...]
+    root_inventory: tuple[InventoryEntry, ...] = ()
 
     def contains(self, path: str) -> bool:
         return path.rpartition("/")[0] in self.directories
 
 
 def discover(inventory: Inventory, *, single_root: bool = False) -> DiscoveryScope:
-    if single_root:
-        return DiscoveryScope(("",), ())
     by_directory: dict[str, list[InventoryEntry]] = {}
     too_deep = []
     for entry in inventory.entries:
@@ -72,12 +73,23 @@ def discover(inventory: Inventory, *, single_root: bool = False) -> DiscoverySco
             too_deep.append(entry)
         else:
             by_directory.setdefault(entry.relative_path.rpartition("/")[0], []).append(entry)
+    if single_root:
+        return DiscoveryScope(("",), (), _root_inventory(by_directory.get("", [])))
     directories = sorted(by_directory, key=lambda path: path.encode("utf-8"))
     excess = [entry for path in directories[MAX_DISCOVERED_ROOTS:] for entry in by_directory[path]]
     omitted = tuple((code, tuple(entries)) for code, entries in (
         (DEPTH_LIMIT, too_deep), (ROOT_LIMIT, excess),
     ) if entries)
-    return DiscoveryScope(tuple(directories[:MAX_DISCOVERED_ROOTS]), omitted)
+    selected = tuple(directories[:MAX_DISCOVERED_ROOTS])
+    root_inventory = tuple(entry for directory in selected for entry in _root_inventory(by_directory[directory]))
+    return DiscoveryScope(selected, omitted, root_inventory)
+
+
+def _root_inventory(entries: list[InventoryEntry]) -> tuple[InventoryEntry, ...]:
+    """Seal primary manifest identities, or one representative for an observation-only root."""
+    ordered = sorted(entries, key=lambda entry: entry.relative_path.encode("utf-8"))
+    manifests = tuple(entry for entry in ordered if entry.relative_path.rsplit("/", 1)[-1] in PROJECT_MANIFESTS)
+    return manifests or tuple(ordered[:1])
 
 
 def uses_scoped_projection(run) -> bool:

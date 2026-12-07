@@ -1,6 +1,6 @@
 import { boundedText } from './textBounds';
 import { request } from './scans';
-import { validateDependencyEvidenceScanRef, type DependencyEvidenceScanRef } from './dependencyEvidence';
+import { relativePath, validateDependencyEvidenceScanRef, type DependencyEvidenceScanRef } from './dependencyEvidence';
 
 export const COMPATIBILITY_SCHEMA = 'openguard-license-compatibility/1';
 export const COMPATIBILITY_RULE_VERSION = 'license-compatibility-matrix/1';
@@ -84,6 +84,12 @@ export type CompatibilityMatrix = {
   cells: CompatibilityMatrixCell[];
 };
 
+export type LiveRootLicenseCheck = {
+  root_path: string | null; file_path: string; sha256: string; text_license: string;
+  copyleft_family: string | null; root_package_id: string | null; declared_license: string | null;
+  spdx_text_conflict: boolean; support_state: "UNKNOWN";
+};
+
 export type LicenseCompatibilityReport = {
   schema_version: typeof COMPATIBILITY_SCHEMA;
   rule_version: typeof COMPATIBILITY_RULE_VERSION;
@@ -95,6 +101,8 @@ export type LicenseCompatibilityReport = {
   target_assessments: TargetAssessment[];
   pairwise_conflicts: PairwiseConflict[];
   matrix: CompatibilityMatrix;
+  root_checks?: LiveRootLicenseCheck[];
+  root_license_source_available?: boolean;
   formal_effect: 'none';
   model_calls: 0;
   limitations: string[];
@@ -205,7 +213,23 @@ function parseComponentRef(value: unknown, expectedKeys: readonly string[] = ['r
 }
 
 export function validateLicenseCompatibility(raw: unknown, scanId: string): LicenseCompatibilityReport {
-  const root = recordFields(raw, topFields);
+  const hasRootFields = raw !== null && typeof raw === "object"
+    && (Object.hasOwn(raw, "root_checks") || Object.hasOwn(raw, "root_license_source_available"));
+  const root = recordFields(raw, hasRootFields ? [...topFields, "root_checks", "root_license_source_available"] as const : topFields);
+  if (hasRootFields) {
+    assertCompatDto(typeof root.root_license_source_available === "boolean"
+      && Array.isArray(root.root_checks));
+    assertCompatDto(root.root_license_source_available || root.root_checks.length === 0);
+    for (const item of root.root_checks) {
+      const check = recordFields(item, ["root_path", "file_path", "sha256", "text_license", "copyleft_family",
+        "root_package_id", "declared_license", "spdx_text_conflict", "support_state"]);
+      assertCompatDto((check.root_path === null || check.root_path === "." || relativePath(check.root_path))
+        && relativePath(check.file_path) && typeof check.sha256 === "string" && /^[a-f0-9]{64}$/.test(check.sha256)
+        && nonEmptyText(check.text_license) && [check.copyleft_family, check.root_package_id, check.declared_license]
+          .every(value => value === null || nonEmptyText(value))
+        && typeof check.spdx_text_conflict === "boolean" && check.support_state === "UNKNOWN");
+    }
+  }
   assertCompatDto(
     root.schema_version === COMPATIBILITY_SCHEMA &&
     root.rule_version === COMPATIBILITY_RULE_VERSION &&

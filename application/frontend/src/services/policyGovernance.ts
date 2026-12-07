@@ -1,3 +1,5 @@
+import { decodePage, isRecord, type WorkbenchPage } from "./workbenchWire";
+import { readWorkbenchAttachment } from "./workbenchAttachment";
 import { accountRequestOptions, handleAccountResponse } from './auth';
 import { validateDependencyEvidenceScanRef } from './dependencyEvidence';
 import { compatibilityStatuses, ecosystems } from './licenseCompatibility';
@@ -200,4 +202,67 @@ export async function exportWaivers(signal: AbortSignal) {
   const raw = await response.text();
   decodeWaiverExport(JSON.parse(raw));
   return raw;
+}
+
+const auditActions = {
+  policy_version: ["CREATE_VERSION"],
+  policy_activation: ["ACTIVATE", "DEACTIVATE"],
+  waiver_event: ["REQUEST", "APPROVE", "REJECT", "REVOKE"],
+} as const;
+export type PolicyAuditKind = keyof typeof auditActions;
+export type PolicyAuditEvent = ReturnType<typeof decodeAuditEvent>;
+function decodeAuditEvent(raw: unknown) {
+  const decodeKind = one(["policy_version", "policy_activation", "waiver_event"]);
+  const event = object({
+    event_id: text, kind: decodeKind, action: one(["CREATE_VERSION", "ACTIVATE", "DEACTIVATE", "REQUEST", "APPROVE", "REJECT", "REVOKE"]),
+    actor: text, occurred_at: timestamp, target_id: nullable(text), target_label: nullable(text),
+    summary: text, digest_sha256: hash,
+    metadata(input: unknown) {
+      ensure(isRecord(input) && Object.values(input).every(item => item === null || typeof item === "string"));
+      return input as Record<string, string | null>;
+    },
+  })(raw);
+  ensure(auditActions[event.kind].some(value => value === event.action));
+  return event;
+}
+
+export function decodePolicyAudit(raw: unknown, kind?: PolicyAuditKind, expected?: { limit: number; offset: number }) {
+  const page = decodePage(raw, "openguard-policy-audit-events/1", decodeAuditEvent, expected);
+  ensure(new Set(page.items.map(event => event.event_id)).size === page.items.length
+    && (!kind || page.items.every(event => event.kind === kind)));
+  return page;
+}
+
+export async function readPolicyAudit(kind: PolicyAuditKind | "", offset: number, limit: number, signal?: AbortSignal): Promise<WorkbenchPage<PolicyAuditEvent>> {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (kind) params.set("kind", kind);
+  const raw = await request("/policy-audit-events?" + params, { method: "GET", cache: "no-store" }, signal, 200);
+  return decodePolicyAudit(raw, kind || undefined, { limit, offset });
+}
+
+export function decodePolicyExport(raw: unknown, onlyVersion?: string) {
+  const bundle = object({
+    schema_version: literal("openguard-policy-export/1"), exported_at: timestamp,
+    active_version_id: nullable(versionId), versions: array(versionRecord), bundle_sha256: hash,
+  })(raw);
+  ensure(new Set(bundle.versions.map(row => row.version_id)).size === bundle.versions.length);
+  if (onlyVersion) ensure(bundle.versions.length === 1 && bundle.versions[0].version_id === onlyVersion);
+  else ensure((bundle.versions.find(row => row.is_active)?.version_id ?? null) === bundle.active_version_id);
+  ensure(bundle.versions.every(row => row.is_active === (row.version_id === bundle.active_version_id)));
+  return bundle;
+}
+
+export async function exportPolicyJson(onlyVersion?: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ download: "true" });
+  if (onlyVersion) params.set("version_id", versionId(onlyVersion));
+  try {
+    const blob = await readWorkbenchAttachment("/policies/export?" + params, "application/json", signal);
+    decodePolicyExport(JSON.parse(await blob.text()), onlyVersion);
+    return blob;
+  } catch (failure) {
+    if (failure instanceof ApiError && failure.code === "policy_export_sensitive_content") {
+      throw new Error("策略导出已停止。后端检测到敏感内容，未返回任何所选策略。");
+    }
+    throw failure;
+  }
 }

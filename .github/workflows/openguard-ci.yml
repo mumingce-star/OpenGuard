@@ -71,7 +71,8 @@ jobs:
             tests/unit/test_task74_monorepo_and_v4.py \
             tests/unit/test_task78_baseline_diff.py \
             tests/unit/test_task79_sbom_export.py \
-            tests/unit/test_task80_action_and_zero_candidate.py
+            tests/unit/test_task80_action_and_zero_candidate.py \
+            tests/unit/test_task86_workbench_backend.py
       - name: Smoke-test the offline headless scan
         run: |
           scan=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json)
@@ -129,6 +130,15 @@ jobs:
           OPENGUARD_TASK79_CAPTURE: ${{ runner.temp }}/task79-sbom-capture.json
         run: |
           python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task79_sbom_export.py::test_sbom_gateway_and_capture
+      - name: Generate TASK86 workbench evidence
+        id: task86_capture
+        env:
+          PYTHONPATH: application/backend:application
+          GIT_ALLOW_PROTOCOL: file
+          OPENGUARD_TASK86_CAPTURE: ${{ runner.temp }}/task86-workbench-capture.json
+        run: |
+          python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task86_workbench_backend.py
+          python -B -c 'import hashlib, os, pathlib; raw = pathlib.Path(os.environ["OPENGUARD_TASK86_CAPTURE"]).read_bytes(); print("sha256=" + hashlib.sha256(raw).hexdigest())' >> "$GITHUB_OUTPUT"
       - name: Set up pnpm and install the frozen frontend dependencies
         working-directory: application/frontend
         run: |
@@ -139,6 +149,9 @@ jobs:
         env:
           OPENGUARD_TASK78_CAPTURE: ${{ runner.temp }}/task78-compliance-diff.json
           OPENGUARD_TASK79_CAPTURE: ${{ runner.temp }}/task79-sbom-capture.json
+          OPENGUARD_V32_CAPTURE: ${{ runner.temp }}/task86-workbench-capture.json
+          OPENGUARD_V32_CAPTURE_MODE: live
+          OPENGUARD_V32_CAPTURE_SHA256: ${{ steps.task86_capture.outputs.sha256 }}
         run: |
           pnpm exec tsc --noEmit --pretty false
           pnpm test
@@ -156,6 +169,7 @@ jobs:
             tests/task79-sbom-export.test.mjs \
             tests/task80-zero-candidate-report.test.mjs
           node --test tests/v31-devops-guide.test.mjs tests/v31-monorepo-resources.test.mjs tests/v31-overview-summary.test.mjs tests/v31-result-navigation.test.mjs tests/v31-workspace-states.test.mjs
+          node --test tests/v32-workbench.test.mjs
           navigation_tools=$(mktemp -d "${RUNNER_TEMP:?}/openguard-navigation.XXXXXX")
           trap 'rm -rf -- "$navigation_tools"' EXIT
           npm install --prefix "$navigation_tools" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright-core@1.62.1

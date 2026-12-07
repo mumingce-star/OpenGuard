@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import stat
@@ -17,10 +18,11 @@ from uuid import uuid4
 from app.assessment.engine import canonical_bytes
 from app.policy.models import (
     MAX_POLICY_FILE_BYTES, MAX_WAIVER_TTL_DAYS,
-    PolicyVersionListResponse, PolicyVersionRecord, WaiverCreateRequest,
+    PolicyActivateRequest, PolicyAuditEventView, PolicyAuditEvents, PolicyVersionListResponse, PolicyVersionRecord, WaiverCreateRequest,
     WaiverEventRecord, WaiverListResponse, WaiverRecordView,
     canonical_digest, format_utc_iso, make_waiver_bundle, parse_utc_iso,
 )
+from app.scan_report_safety import redact_workbench_values
 
 
 class PolicyStoreError(Exception):
@@ -54,7 +56,7 @@ _NEXT = {"PENDING": {"APPROVE", "REJECT", "REVOKE"}, "APPROVED": {"REVOKE"}}
 def _checked_payload(raw, digest):
     try:
         value = json.loads(raw)
-        if not isinstance(value, dict) or canonical_digest(value) != digest:
+        if not isinstance(value, dict) or canonical_bytes(value) != raw or canonical_digest(value) != digest:
             raise ValueError
         return value
     except (ValueError, TypeError, UnicodeError, RecursionError) as exc:
@@ -174,8 +176,14 @@ class PolicyStore:
     def _version(row, active):
         id_, policy_id, version, raw, digest = row
         payload = _checked_payload(raw, digest)
-        record = PolicyVersionRecord.model_validate(payload)
+        try:
+            record = PolicyVersionRecord.model_validate(payload)
+            parse_utc_iso(record.created_at)
+        except (ValueError, TypeError) as exc:
+            raise PolicyStoreError("policy_storage_unavailable") from exc
         if (record.version_id != id_ or record.policy_id != policy_id or record.version != version
+                or (record.policy.policy_id, record.policy.version, record.policy.name) != (policy_id, version, record.name)
+                or record.is_active
                 or record.policy_sha256 != canonical_digest(record.policy.model_dump(mode="json"))):
             raise PolicyStoreError("policy_storage_unavailable")
         return record.model_copy(update={"is_active": id_ == active})
@@ -188,6 +196,88 @@ class PolicyStore:
     def list_versions(self):
         with self._transaction() as db:
             return self._versions(db)
+
+    def _audited_versions_and_activations(self, db):
+        versions, activations = {}, []
+        for index, row in enumerate(db.execute(
+            "SELECT rowid,id,policy_id,version,payload,digest FROM policy_versions ORDER BY rowid"
+        ), 1):
+            if row[0] != index:
+                raise PolicyStoreError("policy_storage_unavailable")
+            record = self._version(row[1:], None)
+            versions[record.version_id] = (index, record, row[-1])
+        try:
+            for index, (seq, version, actor, occurred, digest) in enumerate(db.execute(
+                "SELECT seq,version_id,actor,occurred_at,digest FROM activations ORDER BY seq"
+            ), 1):
+                fields = {"version_id": version, "actor": actor, "occurred_at": occurred}
+                checked = PolicyActivateRequest.model_validate({"version_id": version, "actor": actor})
+                if (seq != index or checked.actor != actor or (version is not None and version not in versions)
+                        or canonical_digest(fields) != digest):
+                    raise ValueError
+                parse_utc_iso(occurred)
+                activations.append((seq, version, actor, occurred, digest))
+        except (ValueError, TypeError) as exc:
+            raise PolicyStoreError("policy_storage_unavailable") from exc
+        return versions, activations
+
+    def version_export_inputs(self, version_id):
+        with self._transaction() as db:
+            versions, activations = self._audited_versions_and_activations(db)
+            if version_id is not None and version_id not in versions:
+                raise PolicyStoreError("policy_version_not_found")
+            active = activations[-1][1] if activations else None
+            records = [
+                record.model_copy(update={"is_active": id_ == active})
+                for id_, (_, record, _) in reversed(versions.items()) if version_id in (None, id_)
+            ]
+            return records, active, self.clock()
+
+    def audit_events(self, *, kind, limit, offset):
+        with self._transaction() as db:
+            versions, activations = self._audited_versions_and_activations(db)
+            try:
+                waivers = self._waiver(db, self.clock())
+            except (ValueError, KeyError, TypeError, RecursionError) as exc:
+                raise PolicyStoreError("policy_storage_unavailable") from exc
+
+        rows = []
+
+        def add(seq, event_id, category, action, actor, occurred_at, target_id, target_label, digest, metadata):
+            if kind not in ("all", category):
+                return
+            fields = redact_workbench_values({
+                "actor": actor, "target_label": target_label, "metadata": metadata,
+            })
+            view = PolicyAuditEventView(
+                event_id=event_id, kind=category, action=action, occurred_at=occurred_at, target_id=target_id,
+                summary=action.lower().replace("_", " "), digest_sha256=digest, **fields,
+            )
+            rows.append((parse_utc_iso(occurred_at), seq, event_id, view))
+
+        for seq, record, digest in versions.values():
+            add(seq, record.version_id, "policy_version", "CREATE_VERSION", record.created_by, record.created_at,
+                record.version_id, record.name, digest, {"version": record.version})
+        active = None
+        for seq, version, actor, occurred, digest in activations:
+            target = version if version is not None else active
+            record = versions[target][1] if target is not None else None
+            add(seq, f"activation-{seq}", "policy_activation", "ACTIVATE" if version is not None else "DEACTIVATE",
+                actor, occurred, target, record.name if record else None, digest,
+                {"version": record.version if record else None})
+            active = version
+        for waiver in waivers:
+            for event in waiver.events:
+                add(event.seq, event.event_id, "waiver_event", event.action, event.actor, event.occurred_at,
+                    waiver.waiver_id, waiver.scope.name, event.event_sha256,
+                    {"scope_name": waiver.scope.name, "expires_at": waiver.expires_at, "comment": event.comment})
+
+        rows.sort(key=lambda row: row[:3], reverse=True)
+        total = len(rows)
+        return PolicyAuditEvents(
+            total=total, limit=limit, offset=offset, has_more=offset + limit < total,
+            items=[row[3] for row in rows[offset:offset + limit]],
+        )
 
     def create_policy(self, request):
         with self._transaction(write=True) as db:
@@ -229,11 +319,16 @@ class PolicyStore:
         for id_, seq, raw, digest in rows:
             try:
                 payload = json.loads(raw)
-                if (canonical_digest({"waiver_id": id_, **payload}) != digest or payload["seq"] != seq
+                if (canonical_bytes(payload) != raw or canonical_digest({"waiver_id": id_, **payload}) != digest or payload["seq"] != seq
                         or seq != len(by_waiver[id_]) + 1):
                     raise ValueError
                 event = WaiverEventRecord.model_validate({**payload, "event_sha256": digest})
-            except (ValueError, KeyError, TypeError) as exc:
+                parse_utc_iso(event.occurred_at)
+                prior = by_waiver[id_]
+                if (event.action not in (_NEXT.get(_STATUS[prior[-1].action], ()) if prior else {"REQUEST"})
+                        or not re.fullmatch(r"wev_[0-9a-f-]{36}", event.event_id)):
+                    raise ValueError
+            except (ValueError, KeyError, TypeError, RecursionError) as exc:
                 raise PolicyStoreError("policy_storage_unavailable") from exc
             by_waiver[id_].append(event)
         return by_waiver
@@ -248,7 +343,7 @@ class PolicyStore:
         result = []
         for id_, raw, digest in subjects:
             base = _checked_payload(raw, digest)
-            history = events[id_]
+            history = events.pop(id_, [])
             if (base.get("waiver_id") != id_ or not history or history[0].action != "REQUEST"
                     or history[0].occurred_at != base["created_at"] or history[0].actor != base["requester"]):
                 raise PolicyStoreError("policy_storage_unavailable")
@@ -258,7 +353,12 @@ class PolicyStore:
             approver = next((event.actor for event in history if event.action == "APPROVE"), None)
             view = {**base, "approver": approver, "status": status, "updated_at": history[-1].occurred_at,
                     "events": [event.model_dump(mode="json") for event in history]}
-            result.append(WaiverRecordView.model_validate({**view, "record_sha256": canonical_digest(view)}))
+            try:
+                result.append(WaiverRecordView.model_validate({**view, "record_sha256": canonical_digest(view)}))
+            except (ValueError, TypeError) as exc:
+                raise PolicyStoreError("policy_storage_unavailable") from exc
+        if events:
+            raise PolicyStoreError("policy_storage_unavailable")
         if waiver_id is not None and not result:
             raise PolicyStoreError("waiver_not_found")
         return result

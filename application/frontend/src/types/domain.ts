@@ -99,6 +99,19 @@ export interface DeclarationSnapshot {
 }
 export type ScanUsageFlags = Record<"commercial" | "distributed" | "modified" | "network_service", boolean | null>;
 
+export interface ProjectRootCoverage {
+  root_id: string | null;
+  root_path: string;
+  name: string;
+  ecosystem: string | null;
+  manifest_paths: string[];
+  resource_count: number;
+  licensed_resource_count: number;
+  unlicensed_resource_count: number;
+  finding_count: number;
+  status: "ok" | "partial" | "unobserved";
+}
+
 export interface Scan {
   id: string;
   mode: Mode;
@@ -114,6 +127,9 @@ export interface Scan {
   error: string | null;
   diagnostics?: { code: string; message: string; stage?: string; tool?: string | null; recoverable?: boolean; evidence_ids?: string[] }[];
   resources: Resource[];
+  projectRoots?: ProjectRootCoverage[];
+  resourceRootMap?: Readonly<Record<string, string>>;
+  projectRootInventoryComplete?: boolean;
   risks: Risk[];
   evidence: Evidence[];
   progress?: number;

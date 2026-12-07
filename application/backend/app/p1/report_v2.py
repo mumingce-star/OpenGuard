@@ -156,6 +156,7 @@ class ReportV2Service:
         enable_v12_writes: bool = False,
         policy_store=None,
         root_license_reader=None,
+        initialize_on_first_write: bool = False,
     ):
         self.registry = registry
         self.assessment_store = assessment_store
@@ -169,6 +170,7 @@ class ReportV2Service:
         self.enable_v12_writes = enable_v12_writes
         self.policy_store = policy_store
         self.root_license_reader = root_license_reader
+        self.initialize_on_first_write = initialize_on_first_write
         if any(type(v) is not int or v<1 for v in (max_included_items,max_document_bytes)):
             raise ValueError('invalid report generation budget')
         self.max_included_items=max_included_items
@@ -876,6 +878,8 @@ class ReportV2Service:
         )
 
         try:
+            if self.initialize_on_first_write:
+                self.report_store.initialize_if_absent()
             saved = self.report_store.create(
                 scan_id,
                 assessment_id,
@@ -918,6 +922,9 @@ class ReportV2Service:
         return report_v2_snapshot_adapter.validate_python(
             saved
         )
+
+    def list_snapshots(self, *, scan_id=None, assessment_id=None, limit=25, offset=0):
+        return self.report_store.list_snapshots(scan_id=scan_id, assessment_id=assessment_id, limit=limit, offset=offset)
 
     def get(
         self,

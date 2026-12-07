@@ -8,6 +8,7 @@ inputs and are never mutated here.
 from __future__ import annotations
 
 from contextlib import closing
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -15,10 +16,11 @@ from pathlib import Path
 import shutil
 import sqlite3
 import stat
+from threading import RLock
 from urllib.parse import quote
 from uuid import UUID
 
-from .models import report_v2_snapshot_adapter
+from .models import REPORT_GOVERNANCE_SNAPSHOT_SCHEMA, report_v2_snapshot_adapter
 from .report_v2_dependency_evidence import MAX_REPORT_DOCUMENT_BYTES
 from .report_v2_integrity import (
     binding_identity,
@@ -82,6 +84,7 @@ class ReportV2Store:
         self.max_artifact_bytes = max_artifact_bytes
         self.max_database_bytes = max_database_bytes
         self.min_free_bytes = min_free_bytes
+        self._initialization_lock = RLock()
 
         if (
             min(
@@ -169,6 +172,10 @@ class ReportV2Store:
         )
 
     def _connect(self, *, readonly: bool = False):
+        with self._initialization_lock:
+            return self._open(readonly=readonly)
+
+    def _open(self, *, readonly: bool):
         if not self._guard():
             if readonly:
                 return None
@@ -210,6 +217,12 @@ class ReportV2Store:
         except Exception:
             db.close()
             raise
+
+    def initialize_if_absent(self) -> None:
+        """Only a successful write path may create an account's missing sidecar."""
+        with self._initialization_lock:
+            if not self._guard():
+                self.initialize()
 
     def initialize(self) -> None:
         """Explicitly initialize the Report V2 sidecar."""
@@ -900,6 +913,50 @@ class ReportV2Store:
 
         except (OSError, sqlite3.Error) as error:
             raise self._error(error) from error
+
+    def list_snapshots(self, *, scan_id=None, assessment_id=None, limit=25, offset=0) -> dict:
+        if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
+            raise ReportV2StoreError("invalid_argument")
+        clauses, values = [], []
+        if scan_id is not None:
+            clauses.append("scan_id=?")
+            values.append(scan_id)
+        if assessment_id is not None:
+            clauses.append("assessment_id=?")
+            values.append(assessment_id)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        items = []
+        try:
+            db = self._connect(readonly=True)
+            if db is not None:
+                with closing(db):
+                    db.execute("BEGIN")
+                    for rid, sid, aid in db.execute(
+                        "SELECT snapshot_id,scan_id,assessment_id FROM report_snapshots" + where, values,
+                    ):
+                        saved = self._load(db, sid, aid, rid)
+                        if saved is None:
+                            raise ReportV2StoreError("storage_unavailable")
+                        snapshot, artifacts, _ = saved
+                        document = strict_json(artifacts["json"])
+                        project = next(section["content"]["project"] for section in document["sections"]
+                                       if section["authority"] == "scan_facts")
+                        governance = next((section["content"] for section in document["sections"]
+                                           if section["schema_version"] == REPORT_GOVERNANCE_SNAPSHOT_SCHEMA), None)
+                        links = {item["format"]: item["href"] for item in snapshot["artifacts"]}
+                        items.append({
+                            "snapshot_id": rid, "scan_id": sid, "assessment_id": aid,
+                            "schema_version": snapshot["schema_version"], "created_at": snapshot["created_at"],
+                            "content_hash": snapshot["content_hash"], "project_name": project.get("name"),
+                            "overall_decision": governance["policy_evaluation"]["overall_decision"] if governance else None,
+                            "artifact_formats": sorted(links), "download_urls": links,
+                        })
+        except (OSError, sqlite3.Error, ValueError, KeyError, StopIteration, TypeError) as error:
+            raise self._error(error) from error
+        items.sort(key=lambda row: (datetime.fromisoformat(row["created_at"]), row["snapshot_id"]), reverse=True)
+        total = len(items)
+        return {"items": items[offset:offset + limit], "total": total, "limit": limit,
+                "offset": offset, "has_more": offset + limit < total}
 
     def get(self, scan_id: str, assessment_id: str, snapshot_id: str) -> dict | None:
         try:

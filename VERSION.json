@@ -1,12 +1,12 @@
 {
-  "version": "3.1.0",
+  "version": "3.2.0",
   "release_channel": "local-verified-milestone",
   "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
   "release_tag": null,
   "release_url": null,
   "runtime_scope": "TEST_ONLY",
-  "source_branch": "feat/v3.1-frontend-workbench",
-  "source_parent_commit": "48fc591b8e4630a350701229c23cdcca56910374",
+  "source_branch": "feat/v3.2-workbench-elevation",
+  "source_parent_commit": "1a7d01960bb0510c2c708169b82912efa4a570b9",
   "source_commit_chain": [
     {
       "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
@@ -263,14 +263,70 @@
     {
       "commit": "48fc591b8e4630a350701229c23cdcca56910374",
       "scope": "TASK84 identifier-only repair to preserve reproducible Tailwind production output"
+    },
+    {
+      "commit": "0bb62f2b993f6d361a4b953c50787f7ef9e0a44f",
+      "scope": "TASK86 Project saved monorepo roots and live license checks"
+    },
+    {
+      "commit": "65bb1afba00644aa5afe1190a2da3c2d354b48c1",
+      "scope": "TASK86 Serve account-local SARIF with shared baseline comparison"
+    },
+    {
+      "commit": "b248e457f5a8bdd0d490de3db6c92b3cabac5681",
+      "scope": "TASK86 Export intact policy versions and audit verified governance events"
+    },
+    {
+      "commit": "46322952b0c4a1deefbbc2867afbfed063cc81ee",
+      "scope": "TASK86 Index verified account-local Report V2 archives"
+    },
+    {
+      "commit": "d598f7d360d6130f01b0ec0a26772634cf0e37e9",
+      "scope": "TASK86 Expose frozen obligations and bounded advisory SPDX evaluation"
+    },
+    {
+      "commit": "95c212554927a63cb9cd59686ce6520a3c2e8cde",
+      "scope": "TASK86 Serve verified offline benchmarks and historical evidence"
+    },
+    {
+      "commit": "33b5f4dc4d8d373f84b701fb888cb9dc56b8bb34",
+      "scope": "TASK86 Exercise TASK86 contracts through the local account gateway"
+    },
+    {
+      "commit": "e45fa5d8c5414a6334c249e4031f6ecc2c1fe2ae",
+      "scope": "TASK86 Correct final evidence projections at integration boundaries"
+    },
+    {
+      "commit": "d9ec115aaaa7b7106e00c4984f08c3f43aee1032",
+      "scope": "TASK86 Preserve legacy policy errors and locate monorepo coverage gaps"
+    },
+    {
+      "commit": "cc4ef97d05f5dd05313fb6b2b6e7b526fd24b90f",
+      "scope": "FRONTEND_V3.2 Connect authoritative root coverage and online SARIF"
+    },
+    {
+      "commit": "bc5acbb73fcf002f3f24444e76a34a1a1c6e0091",
+      "scope": "FRONTEND_V3.2 Build governance, graph and archive workbench views"
+    },
+    {
+      "commit": "c5ecc5660bfc0b6d722f3f6c437f328274c4b0bb",
+      "scope": "FRONTEND_V3.2 Add scan-independent rule and benchmark workbenches"
+    },
+    {
+      "commit": "4839c8adc0aa42516e1a002bdd0d8415e73b6b2e",
+      "scope": "FRONTEND_V3.2 Verify v3.2 contracts and sync production frontend"
+    },
+    {
+      "commit": "1a7d01960bb0510c2c708169b82912efa4a570b9",
+      "scope": "TASK87 Stage 0 Wire OpenGuard v3.2 workbench evidence into CI"
     }
   ],
   "code_tree_sha1": {
-    "application": "a8f2f99eefeab993c58277100d3d36f3909be458",
-    "application/backend": "92426e9c15b8e6b54760e685710ddf6633b06f8e",
-    "application/frontend": "ce37b80eaff035957334ac6a2e607da530fcaaba",
-    "web": "ebf912a2b8a6cbe6a0418181c20897062cb60bc4",
-    "deployment": "f52337a695c929567c155783362216d32d38b682",
+    "application": "87992655dc62d860b8b32b6b03a845e75db09feb",
+    "application/backend": "e144dd0497a62eb9c6894384ceb725f9a2232568",
+    "application/frontend": "a54cda241edea4e3bdbd443d76dca0d4ec0ec2c2",
+    "web": "00b575b25b6987e265f1e6756848a4117677df68",
+    "deployment": "b8b2a587584c62863eee73c3c1bfe6a6fcb2ad7b",
     "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
   },
   "model": {
@@ -343,26 +399,31 @@
   },
   "source_manifest": "FILE_HASHES.json",
   "validation_reference": "VALIDATION.md",
-  "zip_and_freeze_commit_binding": "See output/releases/v3.1.0/TASK84_RECEIPT.md for the freeze commit, ZIP SHA-256 and five clean-extraction results.",
+  "zip_and_freeze_commit_binding": "See output/releases/v3.2.0/TASK87_RECEIPT.md for the freeze commit, ZIP SHA-256 and final cold runs.",
   "official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
-    "run_id": 47636379903,
-    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47636379903",
-    "head_sha": "48fc591b8e4630a350701229c23cdcca56910374",
+    "run_id": 47662138630,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47662138630",
+    "head_sha": "1a7d01960bb0510c2c708169b82912efa4a570b9",
+    "run_attempt": 1,
     "conclusion": "SUCCESS",
     "jobs_passed": 4,
     "jobs_total": 4,
-    "run_attempt": 1,
+    "reruns": 0,
     "jobs": {
-      "cross-platform-python-and-selftest (macos-latest)": 146040408943,
-      "docker-build-and-smoke": 146040409160,
-      "cross-platform-python-and-selftest (ubuntu-latest)": 146040409172,
-      "frontend-node-and-build": 146040409188
+      "cross-platform-python-and-selftest (macos-latest)": 146121851413,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 146121851552,
+      "docker-build-and-smoke": 146121851066,
+      "frontend-node-and-build": 146121851357
+    },
+    "evidence_manifest": {
+      "entries": 39,
+      "sha256": "ff3d3c64371c455cb99373c59e9bd109d5c8633a163e80feac8971da62dfe3f3"
     }
   },
   "validation_reference_metrics": {
-    "python_ci": "847/847",
+    "python_ci": "860/860",
     "notice_suites": "163/163",
     "self_test": "37/37",
     "bench_v2": {
@@ -370,18 +431,25 @@
       "assertions": "184/185",
       "calibration": "1/1",
       "critical_safety_errors": 0,
-      "missing_proof_control": "HTTP 200 with proof; HTTP 503 after deleting proof"
+      "missing_proof_control": {
+        "case": "gov_unstaged_archive",
+        "with_proof_http": 200,
+        "without_proof_http": 503
+      }
     },
     "ablation_stub": "22/22",
+    "package_hashes": "1052/1052",
+    "sarif_semantic_version": "3.2.0",
     "frontend": {
       "package": "206/206",
-      "v31": "15/15",
-      "workspace_navigation": "9/9",
       "workflow": "195/195",
+      "v31": "15/15",
+      "v32": "17/17",
+      "workspace_navigation": "9/9",
       "scanners_and_config": "33/33",
-      "real_asgi": "5+1+1"
+      "asgi_producers": "5+1+1+13"
     },
-    "counting": "Independent suites and scenarios; denominators are not added."
+    "counting": "Independent denominators."
   },
   "v3_0_previous_official_ci": {
     "provider": "GitHub Actions",
@@ -433,5 +501,94 @@
     "external_tcp_endpoints": 0,
     "compiled_web_bytes": 1344783,
     "compiled_web_files": 8
+  },
+  "workflow_git_blob": "749fe35918b47ad0db4fa3acaae06739c269b87d",
+  "action_git_blob": "135318008fe5e2984f1e904a5ad790394b71b106",
+  "v3_1_previous_official_ci": {
+    "provider": "GitHub Actions",
+    "workflow": "OpenGuard CI",
+    "run_id": 47636379903,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47636379903",
+    "head_sha": "48fc591b8e4630a350701229c23cdcca56910374",
+    "conclusion": "SUCCESS",
+    "jobs_passed": 4,
+    "jobs_total": 4,
+    "run_attempt": 1,
+    "jobs": {
+      "cross-platform-python-and-selftest (macos-latest)": 146040408943,
+      "docker-build-and-smoke": 146040409160,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 146040409172,
+      "frontend-node-and-build": 146040409188
+    }
+  },
+  "v3_2_backend_evidence": {
+    "head": "d9ec115aaaa7b7106e00c4984f08c3f43aee1032",
+    "evidence_entries": 42,
+    "original_ci_python": "847/847",
+    "dedicated_python": "13/13",
+    "task87_combined_python": "860/860",
+    "evidence_manifest_sha256": "794a07fc826a6a6ede62c67b9b3cccaec1e4c35c187050b5859dcd429c5021e6"
+  },
+  "v3_2_frontend_evidence": {
+    "head": "4839c8adc0aa42516e1a002bdd0d8415e73b6b2e",
+    "evidence_entries": 63,
+    "evidence_manifest_sha256": "57010b03488752ee93b2c31bff1236775184d1477c7157fbb97284aa106ebf56",
+    "receipt_sha256": "21c9dd7693af9835b865c855ee30d262fe796384c8fe056bda350afc6dda59d1",
+    "chrome_major": 158,
+    "browser_cases": 12,
+    "screenshots": 38,
+    "mobile_width_px": 320,
+    "sarif": {
+      "new": 5,
+      "unchanged": 1,
+      "absent": 5
+    },
+    "dual_sbom_each": {
+      "nodes": 5,
+      "edges": 4,
+      "forbidden_gaps": 0
+    },
+    "print_pages": 7,
+    "external_tcp_endpoints": 0
+  },
+  "v3_2_verified_evidence_summary": {
+    "git_path": "application/benchmarks/verified_evidence_summary.json",
+    "bytes": 5158,
+    "sha256": "263bcc784b237c50f739589e7ed5fe86a0e6dd9c96badea116ab11bbd5ec7750",
+    "is_live_run": false
+  },
+  "web_blob_sha256": {
+    "web/about.html": {
+      "bytes": 898,
+      "sha256": "b599f37f9183c7ce6de692027d522dbb1c2c209d392d4ed17f91e2a9908d5f44"
+    },
+    "web/assets/main-4jhW0va9.css": {
+      "bytes": 451479,
+      "sha256": "74ec0d4bb2cf7833f968dd4ab3ca2dfdbe4a3e60aadf509f06707f5cab832324"
+    },
+    "web/assets/main-D-yi5hCh.js": {
+      "bytes": 408635,
+      "sha256": "299657db6787abeb78157b4a703caecf5e11b0d43c5ea51f82fd08391bd09e92"
+    },
+    "web/assets/p2-workbench-BBvEmK2p.js": {
+      "bytes": 316863,
+      "sha256": "98b7da3f62913cc6398ce2ebc9a16523b680638ba6922de7aff50333319e800a"
+    },
+    "web/assets/p2-workbench-BpK-WfaC.css": {
+      "bytes": 50269,
+      "sha256": "52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2"
+    },
+    "web/assets/react-runtime-YahHAMAi.js": {
+      "bytes": 189620,
+      "sha256": "c5f08825cdca736a015fe6303f97a64ec1e4511a38b5f2f6f589ecb35e815c65"
+    },
+    "web/index.html": {
+      "bytes": 898,
+      "sha256": "b599f37f9183c7ce6de692027d522dbb1c2c209d392d4ed17f91e2a9908d5f44"
+    },
+    "web/third-party-licenses.txt": {
+      "bytes": 5794,
+      "sha256": "6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53"
+    }
   }
 }

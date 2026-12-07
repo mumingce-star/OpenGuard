@@ -203,6 +203,33 @@ def _scan_identity(run):
     return identity(run, *public_source(run))
 
 
+def current_report_projector(service, root_license_reader, *, license_id, policy_version_id=None):
+    """Take one account-local policy, waiver and clock snapshot for all sides."""
+    if service is None:
+        raise _error(503, "policy_source_unavailable", "Current policy inputs are unavailable.")
+    policy, waivers, now = service.store.evaluation_inputs(policy_version_id)
+
+    def report(run):
+        try:
+            if root_license_reader is None and run.project.source_type is SourceType.ZIP:
+                raise NoticeSourceStoreError("storage_unavailable")
+            files = root_license_reader(run) if root_license_reader is not None else {}
+        except NoticeSourceStoreError:
+            raise _error(503, "policy_source_unavailable", "Required scan evidence is unavailable.") from None
+        if run.project.root_digest is None:
+            raise _error(503, "policy_source_unavailable", "The scan has no verified input inventory.")
+        return build_report(
+            run, input_kind=run.project.source_type.value, input_name="Scan snapshot",
+            input_sha256=run.provenance.input_digest.value, excluded_dirs=[],
+            usage=run.project.usage.model_dump(mode="json") if run.project.usage else {},
+            license_files=files, fail_on=(), target_license=license_id,
+            organization_policy=policy.policy if policy else None, waivers=waivers,
+            policy_version_id=policy.version_id if policy else None, policy_now=now,
+        )
+
+    return report
+
+
 def router(root_license_reader):
     routes = APIRouter(prefix="/api/v1", tags=["Compliance comparison"])
 
@@ -227,28 +254,8 @@ def router(root_license_reader):
         except ValueError:
             raise _error(400, "invalid_target_license", "Unsupported target license.") from None
 
-        service = request.app.state.policy_service
-        if service is None:
-            raise _error(503, "policy_source_unavailable", "Current policy inputs are unavailable.")
-        policy, waivers, now = service.store.evaluation_inputs(policy_version_id)
-
-        def report(run):
-            try:
-                if root_license_reader is None and run.project.source_type is SourceType.ZIP:
-                    raise NoticeSourceStoreError("storage_unavailable")
-                files = root_license_reader(run) if root_license_reader is not None else {}
-            except NoticeSourceStoreError:
-                raise _error(503, "policy_source_unavailable", "Required scan evidence is unavailable.") from None
-            if run.project.root_digest is None:
-                raise _error(503, "policy_source_unavailable", "The scan has no verified input inventory.")
-            return build_report(
-                run, input_kind=run.project.source_type.value, input_name="Scan snapshot",
-                input_sha256=run.provenance.input_digest.value, excluded_dirs=[],
-                usage=run.project.usage.model_dump(mode="json") if run.project.usage else {},
-                license_files=files, fail_on=(), target_license=license_id,
-                organization_policy=policy.policy if policy else None, waivers=waivers,
-                policy_version_id=policy.version_id if policy else None, policy_now=now,
-            )
+        report = current_report_projector(request.app.state.policy_service, root_license_reader,
+                                          license_id=license_id, policy_version_id=policy_version_id)
 
         base_identity, target_identity = _scan_identity(base.run), _scan_identity(target.run)
         same_project = (base_identity["method"] == target_identity["method"] == "canonical_github_repo_v1"

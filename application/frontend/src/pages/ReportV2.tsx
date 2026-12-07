@@ -1,3 +1,4 @@
+import { ReportSnapshotIndex } from "../components/ReportSnapshotIndex";
 import { useEffect, useRef, useState } from 'react';
 import type { ReportGovernance } from '../services/reportV2Governance';
 import type { Scan } from '../types/domain';
@@ -54,10 +55,11 @@ export function ReportGovernanceSummary({ governance }: { governance: ReportGove
   </section>;
 }
 
-export function ReportV2({ scan, query, open, scanReportLink, go }: {
+export function ReportV2({ scan, query, open, openIndexed, scanReportLink, go }: {
   scan: Scan;
   query: URLSearchParams;
   open: (assessmentId: string, snapshotId: string) => void;
+  openIndexed?: (scanId: string, assessmentId: string, snapshotId: string) => void;
   scanReportLink?: string;
   go?: (url: string) => void;
 }) {
@@ -65,6 +67,7 @@ export function ReportV2({ scan, query, open, scanReportLink, go }: {
   const assessmentId = query.get('assessment_id')?.trim() ?? '';
   const snapshotId = query.get('snapshot_id')?.trim() ?? '';
   const [entryAssessment, setEntryAssessment] = useState(assessmentId);
+  const [indexRevision, setIndexRevision] = useState(0);
   const [entrySnapshot, setEntrySnapshot] = useState(snapshotId);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [loadedPreview, setLoadedPreview] = useState('');
@@ -201,7 +204,10 @@ export function ReportV2({ scan, query, open, scanReportLink, go }: {
         reportVersion === '1.0' ? undefined : reportVersion,
         reportVersion === '1.2' && targetLicense.trim() ? targetLicense.trim() : undefined,
       );
-      if (stillCurrent()) open(createAssessmentId, snapshot.snapshot_id);
+      if (stillCurrent()) {
+        setIndexRevision(value => value + 1);
+        open(createAssessmentId, snapshot.snapshot_id);
+      }
     } catch (error) {
       if (stillCurrent()) setCreateError(error instanceof Error ? error.message : 'Report V2 创建失败。');
     } finally { if (stillCurrent()) setCreating(false); }
@@ -254,6 +260,10 @@ export function ReportV2({ scan, query, open, scanReportLink, go }: {
       }}>回看合规报告</a>}
       {p2ContextUrl && <a href={p2ContextUrl}>回看当前固定 P2 结果与同版摘要</a>}
     </div>
+    {scan.mode === "api" && openIndexed && <div className="og-v32-account-index">
+      <ReportSnapshotIndex scanId={scan.id} assessmentId={assessmentId || createAssessmentId} revision={indexRevision}
+        open={item => openIndexed(item.scan_id, item.assessment_id, item.snapshot_id)} />
+    </div>}
     <Panel title="本机最近打开" caption="仅列出这台浏览器在当前扫描与评估下成功读取过的报告，不是服务器全部归档。点击后会重新核对并读取原件。">
       <div className="og-archive-toolbar"><p>{recent.length ? `保留 ${recent.length} 份最近打开记录` : '尚无本机打开记录。可通过报告链接打开已有归档，或保存当前评估。'}</p><button type="button" className="og-primary" disabled={scan.mode !== 'api'} onClick={() => setShowCreate(value => !value)}>{showCreate ? '收起保存选项' : '保存当前评估的新归档'}</button></div>
       {recent.length > 0 && <ul className="og-archive-list">{recent.map(ref => <li key={ref.snapshotId} className={snapshotId === ref.snapshotId ? 'selected' : ''}>

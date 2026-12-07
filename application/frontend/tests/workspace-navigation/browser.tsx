@@ -18,6 +18,9 @@ window.fetch = async (input, init) => {
   const method = init?.method ?? 'GET';
   ledger.push({ method, path: url.pathname + url.search });
   if (url.origin === location.origin && method === 'GET') {
+    if (['/api/v1/rules/obligations', '/api/v1/benchmarks/overview'].includes(url.pathname)) {
+      return Response.json({ error: { code: 'synthetic_catalog_unavailable', message: 'SYNTHETIC_TEST_ONLY' } }, { status: 503 });
+    }
     if (url.pathname === '/api/v1/scans') return Response.json({ schema_version: '1.0', items: [], next_cursor: null });
     if (url.pathname === '/api/v1/assistant/conversations') return Response.json({ schema_version: 'openguard-assistant/1', items: [], limits, has_more: false, cursor: null });
     if (/^\/api\/v1\/scans\/SYNTHETIC_[a-z]+$/.test(url.pathname)) return Response.json({ error: { code: 'synthetic_missing_scan', message: 'SYNTHETIC_TEST_ONLY missing scan' } }, { status: 404 });

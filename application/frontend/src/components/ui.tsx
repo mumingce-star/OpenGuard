@@ -265,11 +265,13 @@ export function Dialog({
   children,
   onClose,
   restoreFocus,
+  className,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   restoreFocus?: () => boolean;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -287,7 +289,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="og-dialog"
+      className={className ? "og-dialog " + className : "og-dialog"}
       aria-label={title}
       onCancel={onClose}
       onClick={(e) => {

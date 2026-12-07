@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from app.scanners.monorepo_discovery import scoped_root_paths
+from app.scanners.monorepo_discovery import root_license_directories, safe_root_license_path, scoped_root_paths
+from app.api.resource_roots import project_root_coverage
+from app.scan_report_safety import public_workbench_text
 
 import hashlib
 import hmac
@@ -386,7 +388,10 @@ class ScanApiService:
                     continue
                 items.append(ResourceView(kind="ai_asset", resource=asset))
         items.sort(key=lambda item: (item.kind, item.resource.id))
-        return ResourcesResponse(items=items, total=len(items), filters=filters)
+        roots, root_map, complete = project_root_coverage(run)
+        return ResourcesResponse(items=items, total=len(items), filters=filters,
+                                 project_roots=roots, resource_root_map=root_map,
+                                 project_root_inventory_complete=complete)
 
     def risks(self, scan_id: str, filters: RiskFilters) -> RisksResponse:
         run = self._ready_run(scan_id)
@@ -477,7 +482,23 @@ class ScanApiService:
         payload = evaluate_scan_compatibility(
             run, usage=usage, target_license=normalized_target, root_license_checks=root_checks,
         )
-        return LicenseCompatibilityResponse(scan_ref=self._scan_ref(stored), **payload)
+        directories = root_license_directories(scoped_root_paths(run))
+        has_candidate = any(
+            evidence.kind.value == "file" and evidence.content_hash is not None
+            and evidence.content_hash.algorithm == "sha256"
+            and public_workbench_text(evidence.locator) is not None
+            and safe_root_license_path(evidence.locator, directories)
+            for evidence in run.evidence
+        )
+        checks_view = [
+            {**row, "root_path": row["file_path"].rpartition("/")[0] or ".",
+             "declared_license": public_workbench_text(row["declared_license"])}
+            for row in root_checks if public_workbench_text(row["file_path"]) is not None
+        ]
+        return LicenseCompatibilityResponse(
+            scan_ref=self._scan_ref(stored), root_checks=checks_view,
+            root_license_source_available=self._root_license_reader is not None or has_candidate, **payload,
+        )
 
     def report(self, scan_id: str, report_format: ReportFormat) -> ReportLink:
         run = self._get_run(scan_id)

@@ -386,7 +386,7 @@ def create_gateway(port,model_origin=LOCAL_MODEL_ORIGIN):
     os.environ['OPENGUARD_WEB_ORIGINS']=','.join(origins)
     return LocalAccountGateway(root=RUNTIME/'account-data',origins=origins,
         cookie_name='og_session_'+hashlib.sha256(str(ROOT).encode()).hexdigest()[:12],
-        app_factory=lambda data:create_default_app(data_dir=data,
+        app_factory=lambda data:create_default_app(data_dir=data,report_v2_lazy=True,
             git_ingestion_factory=lambda workspace:GitIngestionService(workspace,snapshot=profile,git_executable=git_path())),
         frontend=frontend)
 
@@ -637,7 +637,7 @@ def _run_headless_scan(args, raw_scan_args):
     try:
         use_package_backend()
         from app.headless_scan import HeadlessScanError, scan_target
-        from app.baseline_diff import compare_baselines, incremental_gate
+        from app.baseline_diff import attach_baseline_diff, incremental_gate
         from app.baseline_input import MAX_BASELINE_FILE_BYTES, load_baseline_report
         from app.headless_scan_report import build_report, render_report
         from app.licenses.compatibility import normalize_target_license
@@ -661,14 +661,14 @@ def _run_headless_scan(args, raw_scan_args):
             organization_policy=policy_document, waivers=waiver_bundle, single_root=args.single_root,
         )
         if baseline is not None:
-            delta = compare_baselines(baseline, document)
-            warnings = delta.pop("context_warnings")
-            if args.strict_baseline_context and warnings:
+            document = attach_baseline_diff(document, baseline)
+            delta = document["baseline_diff"]
+            if args.strict_baseline_context and document["context_warnings"]:
                 raise HeadlessScanError("baseline_context_mismatch")
             policy = incremental_gate(baseline, document, delta)
             delta["gate"] = {"evaluation_scope": "incremental", "full_triggered": document["policy"]["triggered"],
                              "triggered": policy["triggered"]}
-            document.update(baseline_diff=delta, context_warnings=warnings, policy=policy)
+            document["policy"] = policy
         if args.format in {"cyclonedx", "spdx"}:
             from app.headless_scan_sarif import _package_version
             from app.sbom_export import SbomExportError, export_sbom

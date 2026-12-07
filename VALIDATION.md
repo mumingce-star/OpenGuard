@@ -1,3 +1,31 @@
+# OpenGuard v3.2.0 验证记录
+
+工程 SHA 为 `1a7d01960bb0510c2c708169b82912efa4a570b9`，分支 `feat/v3.2-workbench-elevation`。OpenGuard CI Run `47662138630` 为该 SHA 的 push 首轮 4/4，重跑 0 次。 [官方运行](https://github.com/mumingce-star/OpenGuard/actions/runs/47662138630)
+
+- Ubuntu 与 macOS 各 860/860 Python、41 例 Bench 清单、SARIF 离线冒烟和 37/37 自检。完整基准跑分按下方本地冷验记录。
+- 前端生成 TASK37 5、TASK78 1、TASK79 1、TASK86 13 份测试结果。v3.2 17/17 绑定同一 Run 生产步骤的 ASGI 捕获摘要。导航 9/9，配置 33/33，TypeScript 与 Vite 通过。
+- Docker 使用非 root UID 10001 并通过 `--network none` 检查与自检。映射接口成功步骤核对 200、200、403 和正常退出 0。
+
+## 已签收的前后端实证
+
+- TASK86 `d9ec115aaaa7b7106e00c4984f08c3f43aee1032`，42/42 证据。历史原选择器 847/847、专项 13/13，本单合并选择器 860/860。
+- FRONTEND_V3.2 `4839c8adc0aa42516e1a002bdd0d8415e73b6b2e`，63/63 证据。真实 Chrome 158 行为 12/12、38 张截图、320px 移动视口。SARIF 新增、未变、缺席为 5/1/5，双 SBOM 各为 5 节点、4 边、0 禁止缺口，PDF 7 页，外部 TCP 端点为 0。
+- 本轮导航在 Chrome 原生沙箱与回环约束下独立计 9/9。本轮模型生成 0 次。
+
+## 五项洁净冷验
+
+以下数值来自冻结草稿五项洁净冷验。完整终版记录及稿件复验系于包外回执。
+
+| 冷验 | 实测口径 |
+| --- | --- |
+| 完整性与文档 | 1,053 个 ZIP 成员，`verify_package.py` 1,052/1,052，Web 8/8 与 1,424,456 B |
+| Python、Notice 与宿主 | 核心 860/860，Notice 163/163，自检 37/37 |
+| 基准与受控消融 | Bench-v2 41 例，主集 39/40、断言 184/185、校准 1/1，严重安全错 0。可信证明 200，移除后 503。stub 五生态 A2 22/22 适用，纠偏 3、回退 7 |
+| 前端 | tsc；206/206、195/195、15/15、17/17、33/33 与导航 9/9。Vite 逐件复现 Web 8 文件 |
+| 无头 CLI | 启动检查，JSON、SARIF 2.1.0 产品语义版本 3.2.0、CycloneDX 1.5、SPDX 2.3。模型调用和私密命中为 0 |
+
+Notice 历史夹具验摘要后仅加入隔离副本。冻结 Bench 金标保持原字节，唯一差异为 `gov_unstaged_archive` 的 200/503 对照。各套件分母独立。终版 ZIP 摘要见 `output/releases/v3.2.0/TASK87_RECEIPT.md`。
+
 # OpenGuard v3.1.0 验证记录
 
 2026-12-06 本地冻结的工程基线为 `48fc591b8e4630a350701229c23cdcca56910374`，分支为 `feat/v3.1-frontend-workbench`。官方首轮 4/4，重跑 0 次。 [OpenGuard CI Run 47636379903](https://github.com/mumingce-star/OpenGuard/actions/runs/47636379903)

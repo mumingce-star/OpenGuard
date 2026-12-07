@@ -28,6 +28,7 @@ function load(relative, dependencies = {}) {
 const presentation = load('../src/services/assessmentPresentation.ts');
 const { Report } = load('../src/pages/Report.tsx', {
   '../services/assessmentPresentation': presentation,
+  '../components/SarifInspectorDrawer': { SarifControls: () => null },
   '../services/sbomExport': { canExportSbom: () => false, sbomFormats: [] },
   '../services/scans': { reportDownloadUrl: (id, format) => `/api/v1/scans/${id}/report?format=${format}&download=true` },
   '../types/domain': { statusLabels: { completed: '扫描完成', partial: '扫描部分完成', failed: '失败' }, severityLabels: {} },

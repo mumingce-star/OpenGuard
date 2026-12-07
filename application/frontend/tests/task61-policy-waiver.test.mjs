@@ -126,13 +126,18 @@ test('TASK61 policy comparison shows baseline and evidence after waiver and pres
   } }).outputText, { module, exports: module.exports, require: id => {
     if (id === '../services/licenseCompatibility') return app.load('services/licenseCompatibility.ts');
     if (id === '../services/policyGovernance') return app.load('services/policyGovernance.ts');
-    if (id === './ui' || id.endsWith('.css')) return {};
+    if (id === '../services/workbenchAttachment') return app.load('services/workbenchAttachment.ts');
+    if (id === './ScanEvidenceDrawer') return {
+      EvidenceIds: ({ ids, open }) => React.createElement('span', {},
+        ids.map(id => React.createElement('button', { key: id, onClick: () => open(id) }, id))),
+    };
+    if (['./PolicyRuleEditor', './PolicyAuditTimeline', './ui'].includes(id) || id.endsWith('.css')) return {};
     return require(id);
   } });
   const blocked = { code: 'SPDX_TEXT_CONFLICT', waivable: false, resource_id: item.resource_id,
     file_path: 'LICENSE', license_id: 'MIT', rationale: '许可证原文冲突' };
   const view = (value) => renderToStaticMarkup(React.createElement(module.exports.PolicyEvaluationView,
-    { report: value, busy: false, onApply() {} }));
+    { report: value, busy: false, onApply() {}, openEvidence() {} }));
   const active = view(report);
   for (const term of ['data-policy-overall="BLOCKED"', '不兼容', '申请豁免', item.evidence_ids[0], item.baseline_rule_id]) assert.ok(active.includes(term), term);
   const hard = view({ ...report, non_waivable_blocks: [blocked] });

@@ -1,4 +1,6 @@
+import { ComplianceChangeChart } from "../components/ComplianceChangeChart";
 import { useEffect, useState, type ReactNode } from 'react';
+import { SarifControls } from "../components/SarifInspectorDrawer";
 import { Empty, Panel } from '../components/ui';
 import {
   complianceComparisonGate, filterComplianceChanges, getComplianceDiff,
@@ -58,8 +60,8 @@ function subject(value: CompareSide) {
   return '扫描记录';
 }
 
-export function ComplianceDiffPanel({ base, target, filter, onFilter, onResource, onEvidence }: {
-  base?: HistoryItem; target?: HistoryItem;
+export function ComplianceDiffPanel({ base, target, targetLicense, filter, onFilter, onResource, onEvidence }: {
+  base?: HistoryItem; target?: HistoryItem; targetLicense?: string;
   filter: ComplianceFilter;
   onFilter: (value: ComplianceFilter) => void;
   onResource: (scanId: string, resourceId: string) => void;
@@ -77,12 +79,12 @@ export function ComplianceDiffPanel({ base, target, filter, onFilter, onResource
     const controller = new AbortController();
     setDiff(null);
     setError('');
-    void getComplianceDiff(baseId, targetId, undefined, controller.signal).then(
+    void getComplianceDiff(baseId, targetId, { targetLicense }, controller.signal).then(
       value => { if (!controller.signal.aborted) setDiff(value); },
       failure => { if (!controller.signal.aborted) setError(String(failure.message ?? failure)); },
     );
     return () => controller.abort();
-  }, [baseId, targetId, gate, attempt]);
+  }, [baseId, targetId, targetLicense, gate, attempt]);
 
   const visible = diff?.base_scan.scan_id === baseId && diff?.target_scan.scan_id === targetId ? diff : null;
   const renderSide = (value: CompareSide | null, scanId: string, label: string) => {
@@ -150,6 +152,9 @@ export function ComplianceDiffPanel({ base, target, filter, onFilter, onResource
   ];
   return <Panel title="跨次合规与策略差异">
     <div className="og-compliance">
+      <ComplianceChangeChart diff={visible} />
+      <SarifControls key={JSON.stringify([targetId, baseId, targetLicense])} scanId={visible.target_scan.scan_id}
+        baseScanId={visible.base_scan.scan_id} targetLicense={targetLicense} />
       <div className="og-compliance-boundary">
         <strong>{visible.identity_relation === 'same_project' ? '同项目对比' : '跨快照对比'}</strong>
         <p>{visible.boundary_notice}</p>

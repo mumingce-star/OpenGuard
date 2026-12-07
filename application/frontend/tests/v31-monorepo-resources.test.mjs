@@ -14,7 +14,7 @@ const resources = [
 ];
 
 test('only observed roots create directories, and absence never implies top-level membership', () => {
-  const groups = model.groupObservedRoots(resources);
+  const groups = model.groupObservedRoots(resources, { root: '.', a: 'packages/a', b: 'services/b' });
   assert.deepEqual(JSON.parse(JSON.stringify(groups.map(({ directory, rows }) => [directory, rows.map(row => row.id)]))), [
     ['.', ['root']], ['packages/a', ['a']], ['services/b', ['b']], [null, ['no-root', 'unknown']],
   ]);

@@ -1,3 +1,6 @@
+import { RulesWorkbench } from "./pages/RulesWorkbench";
+import { BenchmarksWorkbench } from "./pages/BenchmarksWorkbench";
+import "./styles/workbench-v32.css";
 import { useEffect, useRef, useState } from "react";
 import type { Scan } from "./types/domain";
 import { useRoute, readRoute, historyPath, scanPath, currentResultReturnPath, resultReturnPath, type Page } from "./hooks/useRoute";
@@ -46,6 +49,8 @@ const items: [Page, string][] = [
   ["report-v2", "报告归档与导出"],
   ["history", "扫描历史"],
   ["assistant", "项目智询"],
+  ["rules", "规则与 SPDX"],
+  ["benchmarks", "基准实证"],
   ["risks", "风险中心"],
   ["resources", "资源清单"],
   ["graph", "资源关系图"],
@@ -66,6 +71,8 @@ const navigationIcons: Partial<Record<Page, string>> = {
   resources: "M4 3h16v5H4zM4 10h16v5H4zM4 17h16v4H4zM7 5.5h.1M7 12.5h.1M7 19h.1",
   graph: "M3 3h6v6H3zM15 3h6v6h-6zM15 15h6v6h-6zM9 6h6M6 9v9h9",
   remediation: "M9 4h11M9 12h11M9 20h11M3 3l2 2 2-3M3 11l2 2 2-3M3 19l2 2 2-3",
+  rules: "M5 3h13v18H5zM8 7h7m-7 5h7m-7 5h4",
+  benchmarks: "M4 20h16M7 17V9m5 8V4m5 13V12",
   diff: "M8 3v18M16 3v18M4 7l4-4 4 4M12 17l4 4 4-4",
 };
 function Icon({ page }: { page: Page }) {
@@ -151,6 +158,10 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
     }
   }
   function navigate(page: string, query = "", riskId?: string) {
+    if (page === "rules" || page === "benchmarks") {
+      go("/app/" + page);
+      return;
+    }
     if (page === "assistant") {
       const params = new URLSearchParams({mode:"api"});
       if (route.scanId) params.set("project_scan",route.scanId);
@@ -200,8 +211,9 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
       return !v;
     });
   }
+  const utilityPages: Page[] = ["assistant", "history", "rules", "benchmarks"];
   function navButton([page, label]: [Page, string], compact: boolean) {
-    const disabled = !(["new-scan", "history", "assistant"].includes(page)) && !route.scanId;
+    const disabled = page !== "new-scan" && !utilityPages.includes(page) && !route.scanId;
     return <NavTooltip key={page} label={label} enabled={compact} disabledReason={disabled ? "请先选择或创建扫描任务" : undefined}>
       <button className={page === route.page ? "active" : ""} aria-label={label} title={compact ? undefined : label} aria-current={page === route.page ? "page" : undefined} disabled={disabled} onClick={() => {
         if (mobile) dismissedForNavigation.current = page !== route.page || !!route.riskId;
@@ -214,9 +226,9 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
   const detailPages: Page[] = ["risks", "resources", "graph", "remediation", "diff"];
   function navigation(compact: boolean) {
     const groups = [
-      { label: "评估主流程", pages: items.filter(([p]) => !detailPages.includes(p) && p !== "history" && p !== "assistant") },
+      { label: "评估主流程", pages: items.filter(([p]) => !detailPages.includes(p) && !utilityPages.includes(p)) },
       { label: "证据与风险", pages: items.filter(([p]) => detailPages.includes(p)) },
-      { label: "辅助工具", pages: items.filter(([p]) => p === "assistant" || p === "history").reverse() },
+      { label: "辅助工具", pages: utilityPages.map(page => items.find(([p]) => p === page)!) },
     ];
     return <nav aria-label="工作台导航" className="og-workspace-nav">
       {groups.map(({ label, pages }) => <div className="og-nav-group" key={label} role="group" aria-label={label}>
@@ -247,6 +259,10 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
     );
   else if (route.page === "assistant")
     content = <Assistant query={route.query} go={go} username={accountUser?.username} />;
+  else if (route.page === "rules")
+    content = <RulesWorkbench />;
+  else if (route.page === "benchmarks")
+    content = <BenchmarksWorkbench />;
   else if (route.page === "history")
     content = <History query={route.query} go={go} />;
   else if (route.page === "not-found")
@@ -347,7 +363,13 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
   else if (route.page === "remediation") content = <Remediation scan={scan} query={route.query} filter={filter} openRisk={id => navigate("risks", "", id)} />;
   else if (route.page === "report") content = <Report key={scan.mode + scan.id} scan={scan}
     riskLink={id => scanResultLink("risks", id)} archiveLink={() => scanResultLink("report-v2")} go={go} />;
-  else if (route.page === "report-v2") content = <ReportV2 key={scan.mode + scan.id} scan={scan} query={route.query} scanReportLink={scanResultLink("report")} go={go} open={(assessmentId, snapshotId) => {
+  else if (route.page === "report-v2") content = <ReportV2 key={scan.mode + scan.id} scan={scan} query={route.query} scanReportLink={scanResultLink("report")} go={go}
+    openIndexed={(indexedScan, assessmentId, snapshotId) => {
+      const current = readRoute();
+      const params = reportSnapshotQuery(current.scanId, indexedScan, current.query, assessmentId, snapshotId);
+      if (indexedScan === scan.id && canReturnToSource) params.set("from", sourcePath);
+      go(scanPath(indexedScan, "report-v2", "api", params));
+    }} open={(assessmentId, snapshotId) => {
     const current = readRoute();
     const params = reportSnapshotQuery(current.scanId, scan.id, current.query, assessmentId, snapshotId);
     if (canReturnToSource) params.set("from", sourcePath);

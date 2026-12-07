@@ -45,6 +45,8 @@ export function DevOpsGuide() {
   const notify = useNotice();
   return <details className="og-devops-guide">
     <summary>CLI、GitHub Action 与 SARIF 接入</summary>
+    <h2>在工作台浏览 SARIF</h2>
+    <p>完成或部分完成扫描后，可在「扫描概览」或「合规报告」预览、下载 SARIF 2.1.0。在「扫描差异」明确选择基线后，可按新增、未变和目标未观测筛选发现，并下载带基线状态的原件。</p>
     <h2>在本地或 CI 扫描</h2>
     <p>在 OpenGuard 发布包目录中使用安装了锁定依赖的 CPython 3.12，扫描项目目录或 ZIP。输出文件必须是新文件。</p>
     <div className="og-actions"><button type="button" onClick={() => void copyText(cliSarif, notify)}>复制 SARIF 命令</button></div>

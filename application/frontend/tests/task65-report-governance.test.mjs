@@ -160,7 +160,7 @@ test('workbench summary renders archived target, counts, policy identity and gov
   const r=runtime(), m={exports:{}}, require=createRequire(import.meta.url);
   const source=readFileSync(new URL('../src/pages/ReportV2.tsx',import.meta.url),'utf8');
   vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,
-    {...r.shared,module:m,exports:m.exports,require: name => name==='react'||name==='react/jsx-runtime' ? require(name) : name.endsWith('/components/ui')?{}:r.load(name.replace(/^\.\.\//,'')+'.ts')});
+    {...r.shared,module:m,exports:m.exports,require: name => name==='react'||name==='react/jsx-runtime' ? require(name) : name.endsWith('/components/ui')||name.endsWith('/components/ReportSnapshotIndex')?{}:r.load(name.replace(/^\.\.\//,'')+'.ts')});
   const gov=document().sections[5].content;
   const html=renderToStaticMarkup(m.exports.ReportGovernanceSummary({governance:gov}));
   for (const expected of ['归档治理摘要','data-policy-decision="UNKNOWN"','目标许可证','MIT','不兼容','策略阻断','待复核','已豁免','冻结策略版本 ID']) assert.ok(html.includes(expected),expected);

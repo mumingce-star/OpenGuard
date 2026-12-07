@@ -1,0 +1,109 @@
+import { useRef, useState, type FormEvent } from "react";
+import { defaultTargets, ecosystems } from "../services/licenseCompatibility";
+import { buildPolicyJson, policyActions, policySpdx, policyUsageNames,
+  type LicenseRuleInput, type PackageRuleInput, type PolicyDraft } from "../services/policyBuilder";
+
+const initialDraft: PolicyDraft = { id: "", name: "", version: "1", description: "", targetLicense: "", rules: [], overrides: [] };
+type EditorRule = LicenseRuleInput | PackageRuleInput;
+
+function RuleRow<T extends EditorRule>({ rule, change, remove, title, children }: {
+  rule: T; change: (next: T) => void; remove: () => void; title: string; children: React.ReactNode;
+}) {
+  return <fieldset className="og-v32-rule-row">
+    <legend>{title}</legend>
+    <div className="og-v32-fields">
+      <label className="og-field">规则标识<input value={rule.id} maxLength={80} onChange={e => change({ ...rule, id: e.target.value })} /></label>
+      <label className="og-field">规则动作<select value={rule.action} onChange={e => change({ ...rule, action: e.target.value as T["action"] })}>
+        {Object.entries(policyActions).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+      </select></label>
+      {children}
+    </div>
+    <fieldset className="og-v32-usage"><legend>只匹配勾选的用途</legend>
+      {Object.keys(policyUsageNames).map(raw => {
+        const key = raw as keyof typeof policyUsageNames;
+        return <label key={key}><input type="checkbox" checked={rule.usage[key] === true} onChange={event => {
+          const usage = { ...rule.usage };
+          if (event.target.checked) usage[key] = true;
+          else delete usage[key];
+          change({ ...rule, usage });
+        }} />{policyUsageNames[key]}</label>;
+      })}
+    </fieldset>
+    <label className="og-field">依据说明<textarea rows={2} value={rule.rationale} maxLength={500}
+      onChange={e => change({ ...rule, rationale: e.target.value })} /></label>
+    <button type="button" onClick={remove}>删除{title}</button>
+  </fieldset>;
+}
+
+export function PolicyRuleEditor({ busy, canSave, save }: { busy: boolean; canSave: boolean; save: (source: string) => void }) {
+  const [draft, setDraft] = useState(initialDraft);
+  const [advanced, setAdvanced] = useState(false);
+  const [raw, setRaw] = useState("");
+  const nextKey = useRef(1);
+  let preview = "", error = "";
+  try { preview = buildPolicyJson(draft); }
+  catch (failure) { error = failure instanceof Error ? failure.message : "请核对策略表单。"; }
+  const document = advanced ? raw : preview;
+  function changeField<K extends keyof PolicyDraft>(name: K, value: PolicyDraft[K]) {
+    setDraft(previous => ({ ...previous, [name]: value }));
+  }
+  function addRow(kind: "rules" | "overrides") {
+    const key = nextKey.current++;
+    const shared = { key, id: (kind === "rules" ? "rule-" : "override-") + key, action: "review_required" as const, usage: {}, rationale: "" };
+    if (kind === "rules") changeField("rules", [...draft.rules, { ...shared, licenses: [] }]);
+    else changeField("overrides", [...draft.overrides, { ...shared, ecosystem: "npm", name: "", version: "" }]);
+  }
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (canSave && !busy && document.trim()) save(document);
+  }
+  return <form onSubmit={submit} className="og-policy-form og-v32-policy-editor">
+    <div className="og-actions">
+      <button type="button" aria-pressed={!advanced} onClick={() => setAdvanced(false)}>可视化构建器</button>
+      <button type="button" aria-pressed={advanced} onClick={() => { if (!raw) setRaw(preview); setAdvanced(true); }}>高级 JSON</button>
+    </div>
+    {advanced ? <>
+      <button type="button" disabled={!preview} onClick={() => setRaw(preview)}>载入当前构建器 JSON</button>
+      <label className="og-field">策略 JSON<textarea required rows={12} spellCheck={false}
+        value={raw} onChange={event => setRaw(event.target.value)} /></label>
+    </> : <>
+      <div className="og-v32-fields">
+        <label className="og-field">策略标识<input value={draft.id} maxLength={80} onChange={e => changeField("id", e.target.value)} /></label>
+        <label className="og-field">策略名称<input value={draft.name} maxLength={120} onChange={e => changeField("name", e.target.value)} /></label>
+        <label className="og-field">策略版本号<input value={draft.version} maxLength={64} onChange={e => changeField("version", e.target.value)} /></label>
+        <label className="og-field">默认目标许可<select value={draft.targetLicense} onChange={e => changeField("targetLicense", e.target.value)}>
+          <option value="">未指定</option>{defaultTargets.map(id => <option key={id}>{id}</option>)}
+        </select></label>
+      </div>
+      <label className="og-field">策略描述<textarea rows={2} value={draft.description} maxLength={500}
+        onChange={e => changeField("description", e.target.value)} /></label>
+      {draft.rules.map((rule, i) => <RuleRow key={rule.key} rule={rule} title={"许可证规则 " + (i + 1)}
+        change={item => changeField("rules", draft.rules.map(current => current.key === item.key ? item : current))}
+        remove={() => changeField("rules", draft.rules.filter(item => item.key !== rule.key))}>
+        <label className="og-field">规范 SPDX 许可证<select multiple size={5} value={rule.licenses}
+          onChange={e => changeField("rules", draft.rules.map(current => current.key === rule.key
+            ? { ...current, licenses: Array.from(e.target.selectedOptions, option => option.value) } : current))}>
+          {policySpdx.map(id => <option key={id}>{id}</option>)}
+        </select></label>
+      </RuleRow>)}
+      {draft.overrides.map((rule, i) => <RuleRow key={rule.key} rule={rule} title={"包覆盖 " + (i + 1)}
+        change={item => changeField("overrides", draft.overrides.map(current => current.key === item.key ? item : current))}
+        remove={() => changeField("overrides", draft.overrides.filter(item => item.key !== rule.key))}>
+        <label className="og-field">包生态<select value={rule.ecosystem} onChange={e => changeField("overrides",
+          draft.overrides.map(current => current.key === rule.key ? { ...current, ecosystem: e.target.value as PackageRuleInput["ecosystem"] } : current))}>
+          {ecosystems.map(item => <option key={item}>{item}</option>)}
+        </select></label>
+        <label className="og-field">精确包名<input value={rule.name} maxLength={200} onChange={e => changeField("overrides",
+          draft.overrides.map(current => current.key === rule.key ? { ...current, name: e.target.value } : current))} /></label>
+        <label className="og-field">精确版本<input value={rule.version} maxLength={120} onChange={e => changeField("overrides",
+          draft.overrides.map(current => current.key === rule.key ? { ...current, version: e.target.value } : current))} /></label>
+      </RuleRow>)}
+      <div className="og-actions">
+        <button type="button" disabled={draft.rules.length >= 200} onClick={() => addRow("rules")}>添加许可证规则</button>
+        <button type="button" disabled={draft.overrides.length >= 200} onClick={() => addRow("overrides")}>添加包覆盖</button>
+      </div>
+      {preview ? <details><summary>查看生成的策略 JSON</summary><pre>{preview}</pre></details> : <small>{error}</small>}
+    </>}
+    <button type="submit" disabled={busy || !canSave || !document.trim()}>保存策略版本</button>
+  </form>;
+}

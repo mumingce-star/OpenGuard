@@ -263,6 +263,36 @@ class PolicyVersionListResponse(P1Model):
     versions: list[PolicyVersionRecord]
 
 
+class PolicyExportBundle(P1Model):
+    schema_version: Literal["openguard-policy-export/1"] = "openguard-policy-export/1"
+    exported_at: Utc
+    active_version_id: str | None
+    versions: list[PolicyVersionRecord]
+    bundle_sha256: Hash
+
+
+class PolicyAuditEventView(P1Model):
+    event_id: str
+    kind: Literal["policy_version", "policy_activation", "waiver_event"]
+    action: Literal["CREATE_VERSION", "ACTIVATE", "DEACTIVATE", "REQUEST", "APPROVE", "REJECT", "REVOKE"]
+    actor: str
+    occurred_at: Utc
+    target_id: str | None
+    target_label: str | None
+    summary: str
+    digest_sha256: Hash
+    metadata: dict[str, str | None]
+
+
+class PolicyAuditEvents(P1Model):
+    schema_version: Literal["openguard-policy-audit-events/1"] = "openguard-policy-audit-events/1"
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1, le=100)
+    offset: int = Field(ge=0)
+    has_more: bool
+    items: list[PolicyAuditEventView]
+
+
 class PolicyCreateRequest(P1Model):
     policy: OrganizationPolicyDocument
     created_by: Annotated[str, Field(min_length=1, max_length=80)]

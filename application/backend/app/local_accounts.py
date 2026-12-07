@@ -39,6 +39,7 @@ SCRYPT_MAXMEM = 256 * 1024 * 1024
 SESSION_SECONDS = 12 * 60 * 60
 ANONYMOUS_SECONDS = 30 * 60
 AUTH_BODY_MAX_BYTES = 4096
+EXPRESSION_EVALUATION_PATH = "/api/v1/licenses/evaluate-expression"
 
 
 def is_policy_write_path(path: str) -> bool:
@@ -378,7 +379,7 @@ class LocalAccountGateway:
         downstream_send = send
         if scope["path"] == "/api" or scope["path"].startswith("/api/"):
             private_read = scope["method"] == "GET" and re.fullmatch(
-                r"/api/v1/scans/[^/]+/(?:compliance-diff|sbom)", scope["path"],
+                r"/api/v1/scans/[^/]+/(?:compliance-diff|sbom|sarif)", scope["path"],
             )
             cache = b"private, no-store" if private_read else b"no-store"
 
@@ -391,7 +392,7 @@ class LocalAccountGateway:
             send = no_cache
         try:
             headers = {}
-            critical = {"host", "origin", "cookie", "x-csrf-token", "content-type", "content-length"}
+            critical = {"host", "origin", "cookie", "x-csrf-token", "content-type", "content-length", "sec-fetch-site"}
             for key, value in scope.get("headers", []):
                 name = key.decode("latin-1").lower()
                 if name in critical and name in headers:
@@ -405,7 +406,7 @@ class LocalAccountGateway:
             method, path = scope["method"], scope["path"]
             if method not in {"GET", "HEAD", "POST"}:
                 raise AuthError(403, "demo_operation_disabled", "演示入口不支持此操作。")
-            if method == "POST" and (origin not in self.origins or headers.get("sec-fetch-site") == "cross-site"):
+            if method == "POST" and (origin not in self.origins or headers.get("sec-fetch-site", "").lower() == "cross-site"):
                 raise AuthError(403, "auth_origin_rejected", "写入必须来自当前本机页面。")
             if path == "/api" or path.startswith("/api/"):
                 session = await run_in_threadpool(self.store.current, self._cookie(headers))
@@ -416,7 +417,7 @@ class LocalAccountGateway:
                     raise AuthError(401, "auth_login_required", "请先登录，再进入个人工作台。")
                 if method == "POST":
                     self._csrf(headers, session)
-                    permitted = (is_policy_write_path(path) or path == "/api/v1/assistant/conversations"
+                    permitted = (is_policy_write_path(path) or path in {EXPRESSION_EVALUATION_PATH, "/api/v1/assistant/conversations"}
                                  or re.fullmatch(r"/api/v1/assistant/conversations/chat_[0-9a-f]{32}/messages", path)
                                  or re.fullmatch(r"/api/v1/assistant/conversations/chat_[0-9a-f]{32}/messages/[A-Za-z0-9_-]{8,100}/stop", path)
                                  or path == "/api/v1/scans" or re.fullmatch(r"/api/v1/scans/scn_[^/]+/assessments", path)
