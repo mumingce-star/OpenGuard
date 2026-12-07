@@ -28,6 +28,7 @@ from app.persistence import (
     ZipExecutionProfile,
 )
 from app.pipeline import ScanPipelineWorker, build_local_zip_dependency_plan
+from app.scan_mode import is_single_root
 from app.reporting import PipelineReportPublisher
 from app.security.limits import ZipSafetyLimits
 
@@ -217,6 +218,7 @@ class ZipScanRuntime:
                 provider=self._ai_provider,
                 ai_timeout_seconds=self._ai_timeout_seconds,
                 external_scanners=self._external_scanners,
+                single_root=fields.single_root,
             )
         except ZipDispatchError:
             # No descriptor exists at this point, so this owned staging file is
@@ -371,6 +373,7 @@ class ZipScanRuntime:
 
     def _execute(self, scan_id: str, archive_path: Path) -> None:
         try:
+            scope_options = {"single_root": True} if is_single_root(self._registry.get(scan_id).run) else {}
             notice_options = ({"notice_lifecycle": self._notice_lifecycle, "upload_root": self._upload_root}
                               if self._notice_lifecycle is not None else {})
             plan = build_local_zip_dependency_plan(
@@ -381,6 +384,7 @@ class ZipScanRuntime:
                 ai_enabled=self._ai_enabled,
                 ai_timeout_seconds=self._ai_timeout_seconds,
                 external_scanners=self._external_scanners,
+                **scope_options,
                 **notice_options,
             )
             publisher = self._report_publisher

@@ -14,6 +14,7 @@ from app.headless_scan_sarif import _package_version
 from app.local_accounts import ACCOUNT_ID
 from app.sbom_export import LIMIT_ERROR, SbomExportError, SbomFormat, export_sbom
 from app.scanners.monorepo_discovery import uses_scoped_projection
+from app.scan_mode import is_single_root
 
 PATH = "/scans/{scan_id}/sbom"
 API_PATH = "/api/v1" + PATH
@@ -48,8 +49,9 @@ def router():
         if not _FILENAME_ID.fullmatch(run.id):
             raise _error(503, "sbom_export_invalid", "The saved scan cannot be exported.")
         try:
+            mode = "single-root" if is_single_root(run) else "monorepo" if uses_scoped_projection(run) else "not-recorded"
             data = export_sbom(run, format, tool_version=version,
-                               scan_mode="monorepo" if uses_scoped_projection(run) else "not-recorded")
+                               scan_mode=mode)
         except SbomExportError as exc:
             if exc.code == LIMIT_ERROR:
                 raise _error(413, LIMIT_ERROR, "This scan exceeds the lossless SBOM export limits.") from None

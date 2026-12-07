@@ -35,6 +35,7 @@ from app.persistence import (
     run_identity_sha256,
 )
 from app.pipeline.local_zip import build_local_zip_dependency_plan
+from app.scan_mode import is_single_root
 from app.pipeline.worker import PipelineError, ScanPipelineWorker
 from app.reporting import PipelineReportPublisher
 
@@ -129,6 +130,7 @@ def _descriptor_matches(descriptor: ZipDispatchDescriptor, run: ScanRun) -> bool
         and descriptor.upload_name == run.project.source
         and descriptor.input_sha256 == run.provenance.input_digest.value
         and descriptor.run_identity_sha256 == run_identity_sha256(run)
+        and descriptor.execution_profile.single_root == is_single_root(run)
     )
 
 
@@ -647,6 +649,7 @@ class ZipDispatcher:
                 ai_enabled=descriptor.execution_profile.ai_requested,
                 ai_timeout_seconds=descriptor.execution_profile.ai_timeout_seconds,
                 external_scanners=descriptor.execution_profile.external_scanners,
+                **({"single_root": True} if descriptor.execution_profile.single_root else {}),
                 **notice_options,
             )
         except Exception:

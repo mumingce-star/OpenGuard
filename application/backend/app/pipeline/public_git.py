@@ -42,6 +42,7 @@ def build_public_git_dependency_plan(
     workspace_root: Path,
     *,
     clock: Callable[[], datetime],
+    single_root: bool = False,
     ingestion_factory: GitIngestionFactory | None = None,
     ai_provider: Provider | None = None,
     ai_enabled: bool = False,
@@ -89,11 +90,12 @@ def build_public_git_dependency_plan(
                 wrapper_owns_close = True
                 completed = complete_git_ingestion(service, source=source, scan_id=run.id,
                     expected_input_digest=run.provenance.input_digest.value,
-                    dependency_consumer=lambda session: _consume_dependencies(session, clock),
+                    dependency_consumer=lambda session: _consume_dependencies(session, clock, **({"single_root": True} if single_root else {})),
                     notice_consumer=notice_lifecycle.collect, read_limits=READ_LIMITS, **options)
                 result = completed.result
             else:
-                result = service.ingest_with_consumer(source, lambda session: _consume_dependencies(session, clock),
+                result = service.ingest_with_consumer(source, lambda session: _consume_dependencies(
+                    session, clock, **({"single_root": True} if single_root else {})),
                     read_limits=READ_LIMITS, **options)
         except IngestionSecurityError as error:
             if error.code == "scanner_timeout":

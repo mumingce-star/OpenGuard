@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+from app.scanners.modern_dependency_sources import modern_line_location
 import stat
 from urllib.parse import quote, unquote
 
@@ -101,6 +102,7 @@ def _artifact_location(uri):
 
 def _collect_findings(document: dict):
     evidence_paths = defaultdict(set)
+    regions = defaultdict(set)
     file_hashes = defaultdict(set)
     components = {row["id"]: row for row in document["components"]}
 
@@ -116,9 +118,16 @@ def _collect_findings(document: dict):
 
     for component in components.values():
         for item in component["evidence"]:
-            record_file(item["file_path"], item["source_sha256"], item["evidence_id"])
+            uri = record_file(item["file_path"], item["source_sha256"], item["evidence_id"])
+            if uri and item.get("locator") and (position := modern_line_location(item["locator"])):
+                regions[item["evidence_id"], uri].add(position[1:])
     for check in document["root_license_checks"]:
         record_file(check["file_path"], check["sha256"])
+    for diagnostic in document["diagnostics"]:
+        for item in diagnostic.get("evidence", ()):
+            uri = record_file(item["file_path"], item["source_sha256"], item["evidence_id"])
+            if uri and item.get("locator") and (position := modern_line_location(item["locator"])):
+                regions[item["evidence_id"], uri].add(position[1:])
 
     results = {}
 
@@ -146,9 +155,14 @@ def _collect_findings(document: dict):
             "properties": props,
         }
         if uris:
-            item["locations"] = [
-                {"physicalLocation": {"artifactLocation": _artifact_location(uri)}} for uri in sorted(uris)
-            ]
+            item["locations"] = []
+            for uri in sorted(uris):
+                positions = {pos for identifier in evidence for pos in regions.get((identifier, uri), ())}
+                for position in sorted(positions) or (None,):
+                    physical = {"artifactLocation": _artifact_location(uri)}
+                    if position:
+                        physical["region"] = {"startLine": position[0], "endLine": position[1]}
+                    item["locations"].append({"physicalLocation": physical})
         if suppression:
             item["suppressions"] = [suppression]
         results[result_key] = item

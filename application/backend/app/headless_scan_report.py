@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.scanners.monorepo_discovery import DISCOVERY_GAPS, scoped_root_paths
+from app.scanners.modern_dependency_sources import modern_format, modern_line_location
 
 from collections.abc import Mapping
 from datetime import datetime
@@ -63,6 +64,8 @@ def _safe_path(path: str | None) -> str | None:
 def _safe_locator(path: str | None, locator: str | None) -> str | None:
     if path is None or locator is None:
         return None
+    if (position := modern_line_location(locator)) and position[0] == path and _safe_text(locator):
+        return locator
     for prefix in (path, quote(path, safe="/-._~")):
         if locator == prefix:
             return locator
@@ -194,6 +197,18 @@ def build_report(
          "message": _safe_text(error.message, "Diagnostic text withheld."), "evidence_ids": list(error.evidence_ids)}
         for error in run.errors
     ]
+    for row in diagnostics:
+        locations = []
+        for eid in row["evidence_ids"]:
+            entry = by_evidence[eid]
+            position = modern_line_location(entry.locator)
+            path = position[0] if position else entry.locator
+            if modern_format(path.rpartition("/")[2]) and entry.content_hash and entry.content_hash.algorithm == "sha256":
+                location = _evidence(eid, path, entry.locator, entry.content_hash.value)
+                if location["file_path"]:
+                    locations.append(location)
+        if locations:
+            row["evidence"] = locations
     if skipped_entries:
         diagnostics.append({"code": "directory_entries_skipped", "stage": "ingestion",
                             "message": f"Skipped {skipped_entries} unsafe directory entries.", "evidence_ids": []})

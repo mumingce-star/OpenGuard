@@ -13,6 +13,7 @@ from fastapi import BackgroundTasks
 
 from app.ai import Provider
 from app.api.models import GitScanCreateRequest, ScanCreateAccepted
+from app.scan_mode import is_single_root
 from app.api.service import ScanApiService
 from app.persistence import SQLiteScanRunRegistry
 from app.pipeline import ScanPipelineWorker, build_public_git_dependency_plan
@@ -97,6 +98,7 @@ class GitScanRuntime:
         return accepted
 
     def _execute(self, scan_id: str, source: str) -> None:
+        scope_options = {"single_root": True} if is_single_root(self._registry.get(scan_id).run) else {}
         notice_options = ({"notice_lifecycle": self._notice_lifecycle} if self._notice_lifecycle is not None else {})
         plan = build_public_git_dependency_plan(
             source,
@@ -107,6 +109,7 @@ class GitScanRuntime:
             ai_enabled=self._ai_enabled,
             ai_timeout_seconds=self._ai_timeout_seconds,
             external_scanners=self._external_scanners,
+            **scope_options,
             **notice_options,
         )
         publisher = self._report_publisher

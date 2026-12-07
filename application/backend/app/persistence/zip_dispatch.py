@@ -22,6 +22,7 @@ from typing import Any, Callable
 
 from app.ai.ollama import MANIFEST_DIGEST, MODEL_ID, OLLAMA_VERSION, OllamaProvider
 from app.domain.models import ProducerRef, ProducerType, ScanRun, ScanStatus, SourceType
+from app.scan_mode import is_single_root
 
 
 ZIP_DISPATCH_SCHEMA = "openguard.zip-dispatch"
@@ -180,6 +181,7 @@ def run_identity_sha256(run: ScanRun) -> str:
             },
             "provenance": {
                 "input_digest": run.provenance.input_digest.model_dump(mode="json"),
+                **({"single_root": True} if is_single_root(run) else {}),
             },
         }
     except Exception:
@@ -196,11 +198,13 @@ class ZipExecutionProfile:
     ai_timeout_seconds: float
     plan_version: str = ZIP_DISPATCH_PLAN_VERSION
     external_scanners: bool = False
+    single_root: bool = False
 
     def __post_init__(self) -> None:
         if (
             type(self.ai_requested) is not bool
             or type(self.external_scanners) is not bool
+            or type(self.single_root) is not bool
             or type(self.plan_version) is not str
             or self.plan_version != ZIP_DISPATCH_PLAN_VERSION
             or type(self.ai_timeout_seconds) not in {int, float}
@@ -239,11 +243,12 @@ class ZipExecutionProfile:
         provider: object | None,
         ai_timeout_seconds: float,
         external_scanners: bool = False,
+        single_root: bool = False,
     ) -> "ZipExecutionProfile":
         if type(ai_requested) is not bool:
             _fail("dispatch_descriptor_invalid")
         if not ai_requested:
-            return cls(False, None, ai_timeout_seconds, external_scanners=external_scanners)
+            return cls(False, None, ai_timeout_seconds, external_scanners=external_scanners, single_root=single_root)
         try:
             producer = ProducerRef.model_validate(provider.producer.model_dump(mode="python"))  # type: ignore[union-attr]
         except Exception:
@@ -267,6 +272,7 @@ class ZipExecutionProfile:
             },
             ai_timeout_seconds,
             external_scanners=external_scanners,
+            single_root=single_root,
         )
 
     def as_payload(self) -> dict[str, object]:
@@ -278,11 +284,15 @@ class ZipExecutionProfile:
         }
         if self.external_scanners:
             payload["external_scanners"] = True
+        if self.single_root:
+            payload["single_root"] = True
         return payload
 
     @classmethod
     def from_payload(cls, value: object) -> "ZipExecutionProfile":
-        if type(value) is not dict or set(value) not in (_PROFILE_KEYS, _PROFILE_KEYS | {"external_scanners"}):
+        if (type(value) is not dict or not _PROFILE_KEYS <= value.keys()
+                or set(value) - _PROFILE_KEYS - {"external_scanners", "single_root"}
+                or "single_root" in value and value["single_root"] is not True):
             _fail("dispatch_descriptor_invalid")
         return cls(
             ai_requested=value["ai_requested"],
@@ -290,6 +300,7 @@ class ZipExecutionProfile:
             ai_timeout_seconds=value["ai_timeout_seconds"],
             plan_version=value["plan_version"],
             external_scanners=value.get("external_scanners", False),
+            single_root=value.get("single_root", False),
         )
 
 
