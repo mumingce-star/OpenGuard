@@ -107,7 +107,7 @@ export function reportPayload(scan: Scan) {
     grouping: scan.grouping,
     summary: summarize(scan),
     disclaimer:
-      "合规信息整理与风险提示，不构成法律意见；已处理不等于复扫通过。",
+      "合规信息整理与风险提示，不构成法律意见。请复扫核对标记为已处理的发现。",
   };
 }
 export function csvCell(value: unknown): string {
@@ -213,7 +213,7 @@ export function groupRisks(scan: Scan, rows: Risk[]) {
       const [type, rule, outcome, license, trigger] = JSON.parse(key) as string[];
       const unknown = ["NOASSERTION", "许可未知"].includes(license);
       return { key, title: `${typeLabels[type] ?? "未知资源"} · ${unknown ? "许可待核验" : `已记录许可 ${license}`} · ${outcomeLabels[outcome] ?? "判断状态未提供"}`,
-        summary: unknown ? "当前许可记录尚不能确定授权，需回到逐条证据核验。" : `记录中包含 ${license} 许可标识；是否满足使用条件仍需核对原文及实际用途。`,
+        summary: unknown ? "当前许可依据待核验。请逐项核对对应版本与证据原文。" : `记录中包含 ${license} 许可标识；是否满足使用条件仍需核对原文及实际用途。`,
         rule, trigger, rows, ...riskCounts(rows) };
     }).sort(highestFirst) };
   }).sort(highestFirst);

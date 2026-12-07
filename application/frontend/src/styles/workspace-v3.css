@@ -1178,6 +1178,15 @@
     font-size: 12.5px;
   }
 
+  & .og-filters .og-field .og-search-control > input,
+  & .og-v3-resources .og-search-control > input {
+    padding-left: 42px;
+  }
+
+  & .og-filters .og-field .og-search-control:has(> kbd) > input {
+    padding-right: 38px;
+  }
+
   /* Interactive Resource Graph Canvas Map Cartographic Blueprint Backdrop */
   & .og-graph-canvas {
     background-color: #f8fbf9;

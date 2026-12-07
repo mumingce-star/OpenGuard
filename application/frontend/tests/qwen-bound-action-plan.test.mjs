@@ -108,3 +108,26 @@ test('legacy free-text limitation stays unchanged on the legacy model presentati
  delete legacy.analysis_protocol;delete legacy.validation_details;delete legacy.plan;legacy.limitations=[old];
  const html=x.render(legacy).replace(/<pre>[\s\S]*?<\/pre>/g,'');assert.ok(html.includes(old));assert.match(html,/待人工复核预览/);assert.doesNotMatch(html,/data-current-plan-assurance/);noWrites(x);
 });
+
+test('saved plans replay one exact copy generation and reject mixed or new historical output', async () => {
+  const setupCase = setup();
+  const { preview, service, f, status } = setupCase;
+  assert.equal(preview.actions[0].text, '核对修改后的 http-server@14.1.2 文件中哪些包含副本或实质部分，记录版权和许可声明的保留位置及待补项。');
+  const historicalActions = [
+    '核对修改后的http-server@14.1.2文件中哪些属于该源码的副本或实质部分，记录版权和许可声明保留位置及待补项；不代表义务已经履行。',
+    '补充训练输入、所用代码及各自来源清单，分别核对适用范围；本组件Git LICENSE不能覆盖训练数据、模型或其他资源。',
+    '补充拟再分发资源的实际对象、准确版本及各自许可来源清单；不能用本组件Git LICENSE替代其他资源的依据。',
+  ];
+  preview.actions.forEach((item, index) => { item.text = historicalActions[index]; });
+  preview.plan.change_explanations = [{ index: 0, kind: 'resource_change' }];
+  preview.validation_details.selection_sha256 = digest(preview.plan);
+  preview.changes = [{ field: 'gaps', before: [], after: ['GAP'], display_origin: origin,
+    explanation: '待核验缺口已按固定新旧结果发生变化；新增材料不等于许可通过。' }];
+  const original = JSON.stringify(preview);
+  assert.throws(() => service.validateOfficialSources(status, f.assessment, f.result));
+  const saved = await service.readOfficialSources(f.assessment, f.result);
+  assert.equal(JSON.stringify(saved.analysis.preview), original);
+  preview.changes[0].explanation = '待核验缺口已更新。请按本版证据核对变化内容和适用范围。';
+  await assert.rejects(service.readOfficialSources(f.assessment, f.result));
+  noWrites(setupCase);
+});

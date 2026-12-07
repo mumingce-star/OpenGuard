@@ -77,3 +77,13 @@
 .og-devops-guide summary:focus-visible { outline: 2px solid var(--og-accent, #216447); outline-offset: 3px; }
 .og-devops-guide p { max-inline-size: 72ch; }
 .og-devops-guide pre { max-inline-size: 100%; overflow-x: auto; }
+
+.og-v33-scan-scope {
+  padding: 14px 0;
+  border-block-start: 1px solid var(--og-v32-line, #cedbd3);
+}
+.og-v33-scan-scope h2 { margin: 0 0 8px; font-size: 1rem; font-weight: 650; }
+.og-v33-scan-scope p { margin: 8px 0 0; }
+.og-v33-scan-scope fieldset { min-inline-size: 0; }
+.og-v33-scan-scope label { min-inline-size: 0; }
+.og-v33-scan-scope label > span { white-space: normal; overflow-wrap: anywhere; }

@@ -43,8 +43,11 @@ from app.scanners import (
     parse_python_manifests,
 )
 from app.scanners.dependency_observation_mapper import ObservationMapping, coalesce_go_subjects
+from app.scanners.modern_dependency_sources import modern_format, modern_line_location
+from app.scanners.lock_graph import LOCK_EDGE_PRODUCER, saved_lock_graph
 from app.scanners.monorepo_discovery import DiscoveryScope, PRODUCER as DISCOVERY_PRODUCER, ROOT_INVENTORY_PRODUCER
 from app.scan_report_safety import public_workbench_text
+from app.scan_mode import SINGLE_ROOT_PRODUCER, is_single_root
 from app.scanners.ecosystem_coordinates import (
     LOCK_FORMATS, LOCK_PRODUCER, MANIFEST_FORMATS, MANIFEST_PRODUCER, MULTI_ECOSYSTEMS, observation_version,
 )
@@ -156,11 +159,14 @@ def _producer_key(producer: ProducerRef) -> str:
     return json.dumps(producer.model_dump(mode="json"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def _lock_version_conflicts(components: list[Component], evidence: list[Evidence]) -> list[ScanError]:
+def _lock_version_conflicts(components: list[Component], evidence: list[Evidence], root=None) -> list[ScanError]:
     """Compare unambiguous exact versions within each manifest/lock directory."""
     by_id = {item.id: item for item in evidence}
     declared: dict[tuple[str, str, str], dict[str | Version, set[str]]] = {}
     locked: dict[tuple[str, str, str], dict[str | Version, set[str]]] = {}
+    direct: dict[str, set[str]] = {}
+    for directory, identifier in saved_lock_graph(components, evidence, root).direct:
+        direct.setdefault(identifier, set()).add(directory)
     for component in components:
         if component.version is None or component.ecosystem == "unknown":
             continue
@@ -175,7 +181,15 @@ def _lock_version_conflicts(components: list[Component], evidence: list[Evidence
             if item.content_hash is None:
                 continue
             path, _, locator = item.locator.partition(":")
+            position = modern_line_location(item.locator)
+            if position:
+                path = position[0]
             directory, _, filename = path.rpartition("/")
+            if component.ecosystem == "npm" and filename == "pnpm-lock.yaml" and item.producer.name == LOCK_PRODUCER:
+                for owner in direct.get(component.id, ()):
+                    versions = locked.setdefault((owner, component.ecosystem, component.name), {})
+                    versions.setdefault(version, set()).add(evidence_id)
+                continue
             producer = item.producer.name
             if component.ecosystem in MULTI_ECOSYSTEMS:
                 sources = {MANIFEST_PRODUCER: ("manifest", declared), LOCK_PRODUCER: ("lock", locked)}
@@ -320,13 +334,14 @@ def build_dependency_plan(
                 message=f"Monorepo discovery omitted {len(entries)} candidate files at the configured limit.",
             ))
         if observations:
-            errors.extend(_lock_version_conflicts(components, evidence))
+            errors.extend(_lock_version_conflicts(components, evidence, run.project.root_digest))
             components = coalesce_go_subjects(components, observations)
         new_gaps = {}
         for mapping in observations:
-            if mapping.format not in MANIFEST_FORMATS | LOCK_FORMATS:
+            if (mapping.format not in MANIFEST_FORMATS | LOCK_FORMATS
+                    and modern_format(mapping.source_path.rpartition("/")[2]) is None):
                 continue
-            references = {item.locator: item.id for item in mapping.evidence}
+            references = {item.locator: item.id for item in mapping.evidence if item.producer.name != LOCK_EDGE_PRODUCER}
             for gap in mapping.gaps:
                 if re.fullmatch(r"[a-z][a-z0-9_]{0,63}", gap.code) and (gap.code in new_gaps or len(new_gaps) < 64):
                     ids = new_gaps.setdefault(gap.code, set())
@@ -397,6 +412,8 @@ def build_dependency_plan(
                 )
 
         producers = {_producer_key(item.producer): item.producer for item in evidence}
+        if is_single_root(run):
+            producers[_producer_key(SINGLE_ROOT_PRODUCER)] = SINGLE_ROOT_PRODUCER
         producers.update({_producer_key(item): item for item in state.ingestion_producers})
         if discovery is not None:
             producers[_producer_key(DISCOVERY_PRODUCER)] = DISCOVERY_PRODUCER

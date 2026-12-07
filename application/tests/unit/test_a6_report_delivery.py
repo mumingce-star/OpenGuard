@@ -322,7 +322,7 @@ def test_api_returns_report_link_then_downloads_verified_partial_bytes_read_only
         "sandbox allow-downloads", "default-src 'none'", "base-uri 'none'", "form-action 'none'",
     ]
     assert "阶段性报告" in response.text
-    assert "这不等于项目已通过许可证合规核验" in response.text
+    assert "请核对扫描覆盖范围和许可证原文" in response.text
     assert before == (content_path.stat().st_mtime_ns, metadata_path.stat().st_mtime_ns)
 
 

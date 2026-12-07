@@ -1,5 +1,7 @@
 import { boundedText } from './textBounds';
-import { request } from './scans';
+import { ApiError, request } from './scans';
+import { isSourceFormat, isSourceFormatList, type SourceFormat, type SourceFormatFilter } from './sourceFormats';
+import { workbenchQuery } from './workbenchQuery';
 
 const sources = ['manifest', 'lock', 'sbom', 'unknown'] as const;
 const verificationStatuses = ['verified', 'pending', 'not_applicable', 'rejected'] as const;
@@ -43,6 +45,7 @@ export type DependencyEvidenceRef = {
   kind: typeof evidenceKinds[number];
   start_line: number | null;
   end_line: number | null;
+  source_format?: SourceFormat | null;
 };
 export type DependencyConflictSide = {
   resource_id: string;
@@ -74,11 +77,15 @@ export type DependencyEvidenceItem = {
   conflicts_returned: number;
   incomplete: boolean;
   gaps: string[];
+  source_formats?: SourceFormat[];
+  source_format?: SourceFormat | null;
 };
 export type DependencyEvidencePage = {
   schema_version: typeof schema;
   scan_ref: DependencyEvidenceScanRef;
   source: DependencySource | null;
+  format?: SourceFormatFilter | null;
+  q?: string | null;
   limit: number;
   total: number;
   returned: number;
@@ -97,7 +104,13 @@ export type ReportDependencyEvidence = {
   incomplete: boolean;
   items: DependencyEvidenceItem[];
 };
-type PageOptions = { source?: DependencySource | null; limit?: number; cursor?: string | null };
+type PageOptions = {
+  source?: DependencySource | null;
+  limit?: number;
+  cursor?: string | null;
+  format?: SourceFormatFilter | null;
+  q?: string | null;
+};
 
 const scanRefKeys = ['scan_id', 'revision', 'facts_hash', 'input_hash', 'inventory_hash', 'status', 'registry_revision'] as const;
 const id = /^(?:scn|cmp|evd)_(?:[0-9a-hjkmnp-tv-z]{26}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -165,11 +178,22 @@ export function relativePath(value: unknown): value is string {
   return boundedText(value, 2048) && !unsafeLocation.test(value) && !/^[A-Za-z]:/.test(value) &&
     value.split('/').every(part => part !== '' && part !== '.' && part !== '..');
 }
+const referenceKeys = [
+  'evidence_id', 'source', 'file_path', 'locator', 'source_sha256',
+  'producer', 'verification_status', 'kind', 'start_line', 'end_line',
+] as const;
+const itemKeys = [
+  'resource_id', 'name', 'version', 'ecosystem', 'role_state', 'sources',
+  'evidence', 'evidence_total', 'evidence_returned',
+  'conflicts', 'conflicts_total', 'conflicts_returned', 'incomplete', 'gaps',
+] as const;
+const pageKeys = [
+  'schema_version', 'scan_ref', 'source', 'limit', 'total', 'returned',
+  'next_cursor', 'coverage', 'incomplete', 'items',
+] as const;
+
 function evidenceRef(value: unknown): DependencyEvidenceRef {
-  const item = fields(value, [
-    'evidence_id', 'source', 'file_path', 'locator', 'source_sha256',
-    'producer', 'verification_status', 'kind', 'start_line', 'end_line',
-  ]);
+  const item = fields(value, referenceKeys);
   assertDto(validId(item.evidence_id, 'evd_') && isEnum(item.source, sources) &&
     isEnum(item.verification_status, verificationStatuses) && isEnum(item.kind, evidenceKinds) &&
     ((item.start_line === null && item.end_line === null) ||
@@ -213,11 +237,7 @@ function versionConflict(value: unknown): DependencyVersionConflict {
   return item as DependencyVersionConflict;
 }
 function dependencyItem(value: unknown): DependencyEvidenceItem {
-  const item = fields(value, [
-    'resource_id', 'name', 'version', 'ecosystem', 'role_state', 'sources',
-    'evidence', 'evidence_total', 'evidence_returned',
-    'conflicts', 'conflicts_total', 'conflicts_returned', 'incomplete', 'gaps',
-  ]);
+  const item = fields(value, itemKeys);
   const evidence = evidenceList(item.evidence, 50), conflicts = array(item.conflicts, 8, versionConflict);
   const reasons = gaps(item.gaps);
   assertDto(validId(item.resource_id, 'cmp_') && boundedText(item.name, 200) &&
@@ -285,11 +305,8 @@ export function validateReportDependencyEvidence(raw: unknown, boundScan: Depend
   return report as ReportDependencyEvidence;
 }
 
-export function validateDependencyEvidencePage(raw: unknown, scanId: string, options: PageOptions = {}): DependencyEvidencePage {
-  const page = fields(raw, [
-    'schema_version', 'scan_ref', 'source', 'limit', 'total', 'returned',
-    'next_cursor', 'coverage', 'incomplete', 'items',
-  ]);
+function validateLegacyPage(raw: unknown, scanId: string, options: PageOptions): DependencyEvidencePage {
+  const page = fields(raw, pageKeys);
   const ref = validateDependencyEvidenceScanRef(page.scan_ref, scanId);
   const limit = options.limit ?? 50, source = options.source ?? null;
   assertDto(page.schema_version === schema && page.coverage === 'unknown' &&
@@ -314,6 +331,64 @@ export function validateDependencyEvidencePage(raw: unknown, scanId: string, opt
   return page as DependencyEvidencePage;
 }
 
+function normalizedFilter(options: PageOptions) {
+  const format = options.format ?? null;
+  assertDto(format === null || format === 'all' || isSourceFormat(format));
+  return { format, ...workbenchQuery(options.q) };
+}
+
+export function validateDependencyEvidencePage(raw: unknown, scanId: string, options: PageOptions = {}): DependencyEvidencePage {
+  const expected = normalizedFilter(options);
+  if (expected.format === null && expected.canonical === null) return validateLegacyPage(raw, scanId, options);
+
+  const { format, q, items, ...legacy } = fields(raw, [...pageKeys, 'format', 'q']);
+  assertDto(format === expected.format && q === expected.canonical);
+  const projections = array(items, options.limit ?? 50, entry => {
+    const { source_format, source_formats, evidence, ...row } = fields(entry, [...itemKeys, 'source_format', 'source_formats']);
+    assertDto(isSourceFormatList(source_formats));
+    if (isSourceFormat(expected.format)) assertDto(source_formats.includes(expected.format));
+    const primary = isSourceFormat(expected.format) ? expected.format : source_formats.length === 1 ? source_formats[0] : null;
+    assertDto(source_format === primary);
+    const refs = array(evidence, 50, ref => {
+      const { source_format: declared, ...reference } = fields(ref, [...referenceKeys, 'source_format']);
+      assertDto(declared === null || (isSourceFormat(declared) && source_formats.includes(declared) && relativePath(reference.file_path)));
+      return reference;
+    });
+    // Conflict-side references remain the frozen DTO in the enhanced API as well.
+    return { ...row, evidence: refs };
+  });
+  validateLegacyPage({ ...legacy, items: projections }, scanId, options);
+  validateEnhancedBindings(items as DependencyEvidenceItem[]);
+  return raw as DependencyEvidencePage;
+}
+
+function validateEnhancedBindings(items: readonly DependencyEvidenceItem[]) {
+  const formats = new Map<string, SourceFormat | null>();
+  for (const item of items) {
+    for (const ref of item.evidence) {
+      if (ref.source_format === undefined) continue;
+      assertDto(!formats.has(ref.evidence_id) || formats.get(ref.evidence_id) === ref.source_format);
+      formats.set(ref.evidence_id, ref.source_format);
+    }
+  }
+}
+
+export function dependencyEvidenceError(error: unknown) {
+  if (error instanceof ApiError) {
+    if (error.status === 400 && error.code === 'dependency_evidence_cursor_invalid') {
+      return '分页游标不适用于当前筛选，请从第一页重新读取。';
+    }
+    if (error.status === 409 && error.code === 'dependency_evidence_cursor_stale') {
+      return '扫描事实已更新，旧游标已失效。请从第一页重新读取。';
+    }
+    if (error.status === 400) return '依赖证据筛选无效，请核对来源格式和关键词。';
+    if (error.status === 401) return '登录后可读取本次扫描的依赖证据。';
+    if (error.status === 403 || error.status === 404) return '扫描不存在、当前账户无权查看或证据接口不可用。';
+    return '无法读取依赖证据（HTTP ' + error.status + '）。';
+  }
+  return error instanceof Error ? error.message : '无法读取依赖证据。';
+}
+
 export async function readDependencyEvidencePage(
   scanId: string,
   options: PageOptions & { signal?: AbortSignal } = {},
@@ -323,7 +398,10 @@ export async function readDependencyEvidencePage(
     (options.source == null || isEnum(options.source, sources)) &&
     (options.cursor == null || cursorPattern.test(options.cursor)));
   const query = new URLSearchParams({ limit: String(limit) });
+  const filter = normalizedFilter(options);
   if (options.source != null) query.set('source', options.source);
+  if (filter.format !== null) query.set('format', filter.format);
+  if (filter.text !== null) query.set('q', filter.text);
   if (options.cursor != null) query.set('cursor', options.cursor);
   const raw = await request(
     `/scans/${encodeURIComponent(scanId)}/dependency-evidence?${query}`,
@@ -348,7 +426,8 @@ export function appendDependencyEvidencePage(
   }
   assertDto(requestedCursor !== null && current.next_cursor === requestedCursor &&
     !current.seenCursors.includes(requestedCursor) &&
-    current.source === page.source && current.limit === page.limit && current.total === page.total &&
+    current.source === page.source && current.format === page.format && current.q === page.q &&
+    current.limit === page.limit && current.total === page.total &&
     scanRefKeys.every(key => current.scan_ref[key] === page.scan_ref[key]));
   const previousId = current.items.at(-1)?.resource_id;
   assertDto(previousId !== undefined && returned > 0 && page.items[0].resource_id > previousId &&
@@ -358,5 +437,6 @@ export function appendDependencyEvidencePage(
   assertDto((page.next_cursor !== null) === (items.length < page.total) &&
     (page.next_cursor === null || !seenCursors.includes(page.next_cursor)));
   validateBindings(items);
+  if (page.format !== undefined) validateEnhancedBindings(items);
   return { ...next, items, seenCursors, incomplete: current.incomplete || page.incomplete };
 }

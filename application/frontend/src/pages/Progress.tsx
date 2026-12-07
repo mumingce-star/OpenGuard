@@ -1,3 +1,4 @@
+import { ScanModeBadge, SingleRootManifestNotice } from "../components/ScanModeNotice";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Scan } from "../types/domain";
 import { statusLabels } from "../types/domain";
@@ -91,10 +92,11 @@ export function Progress({ scan, reload, onResults, pollingError }: {
   }
   return <div className={`og-progress-page status-${scan.status}${pollingError ? " is-disconnected" : ""}`} data-motion={motion} data-presentation={replaying ? "replay" : "live"}>
     <header className="og-progress-heading">
-      <div><div className="og-progress-task"><span>任务 / {scan.id}</span><StatusBadge status={scan.status}/></div>
+      <div><div className="og-progress-task"><span>任务 / {scan.id}</span><StatusBadge status={scan.status}/><ScanModeBadge mode={scan.scanMode} /></div>
         <h1>{title}</h1><p className="og-progress-source">{scan.input}</p></div>
       <button className={`og-progress-refresh${queryFeedback && !reduced ? " is-querying" : ""}`} onClick={queryTask}><RefreshIcon/>重新查询任务</button>
     </header>
+    <SingleRootManifestNotice scan={scan} />
     {pollingError && <p className="og-progress-warning" role="alert">状态查询失败，进度已暂停更新：{pollingError}。可重新查询任务。</p>}
     {replaying && <p className="og-progress-replay" role="status">{scan.status === "completed" ? "扫描已完成，正在展示处理过程" : "按真实记录逐步展示，后台扫描继续执行"}。高亮表示正在展示的步骤，实际状态和时间以下方记录为准。</p>}
     <section className="og-progress-console" aria-label="扫描执行进度">
@@ -103,7 +105,7 @@ export function Progress({ scan, reload, onResults, pollingError }: {
           <svg viewBox="0 0 112 112" aria-hidden="true"><circle className="og-gauge-track" cx="56" cy="56" r="47"/><circle className="og-gauge-value" cx="56" cy="56" r="47" pathLength="100" strokeDasharray={`${shown} 100`} transform="rotate(-90 56 56)"/></svg>
           <strong>{Math.round(shown)}<small>%</small></strong>
         </div>
-        <div className="og-progress-main-label"><h2>扫描进度 <span>{ended} / {stages.length} 个阶段{replaying ? "已展示" : "已结束"}</span></h2><p>{replaying ? "正按记录顺序展示已完成的步骤，可随时查看结果。" : "按实际完成步骤计算流程进度，不代表许可核验通过率。"}</p></div>
+        <div className="og-progress-main-label"><h2>扫描进度 <span>{ended} / {stages.length} 个阶段{replaying ? "已展示" : "已结束"}</span></h2><p>{replaying ? "正按记录顺序展示已完成的步骤，可随时查看结果。" : "进度按本次扫描已完成的步骤计算。许可核验请查看证据和评估。"}</p></div>
         <div className="og-progress-current" role="status"><strong>{pollingError ? "连接中断 · 等待重新查询" : replaying ? `过程展示：${operation}` : scan.status === "queued" ? "等待调度：尚未开始扫描" : active ? `正在处理：${operation}` : partial ? "已保留部分结果与诊断" : scan.status === "completed" ? "结果已保存，可查看报告" : "任务已停止，查看下方原因"}</strong>
           <p>{scan.status === "queued" ? "已等待" : "已用时"}：{progressDuration(elapsed)}{active ? " · 预计剩余时间：正在估算" : " · " + statusLabels[scan.status]}</p></div>
       </div>
@@ -116,7 +118,7 @@ export function Progress({ scan, reload, onResults, pollingError }: {
         <div className="og-progress-log"><ul>{rows.length ? rows.map((row, i) => <li key={`${row.key}-${i}`} className={`tone-${row.tone}`}><time dateTime={row.time ?? undefined}>[{timeLabel(row.time)}]</time><span className="og-log-tag">[{row.tag}]</span><span>{row.text}</span></li>) : <li className="og-progress-log-empty">等待任务状态；接口未提供的时间与日志不会补造。</li>}</ul></div>
         <p className="og-progress-log-source">来自任务接口的时间、状态、真实阶段记录和诊断；“本页观察”仅记录本页收到的变化，并非扫描工具的原始 stdout。</p>
       </section></div>
-      <footer className="og-progress-footer"><p>{active ? "可以离开此页，稍后通过同一任务继续查看进度。" : partial ? "部分完成不等于完整扫描；结果与未覆盖原因会一并保留。" : scan.status === "completed" ? "扫描完成表示流程结束，许可证适用性仍以具体证据和评估为准。" : "已保存的记录保持可查，重新查询不会重新提交扫描。"}</p>
+      <footer className="og-progress-footer"><p>{active ? "可以离开此页，稍后通过同一任务继续查看进度。" : partial ? "本次扫描只覆盖部分范围。请查看已有结果与未覆盖原因。" : scan.status === "completed" ? "扫描完成表示流程结束，许可证适用性仍以具体证据和评估为准。" : "已保存的记录保持可查，重新查询不会重新提交扫描。"}</p>
         <div className="og-progress-actions">{scan.mode === "mock" && <><button onClick={() => action(() => restartDemo(scan.id))}>重新开始演示</button>{active && <button onClick={() => action(() => skipDemo(scan.id))}>跳过等待</button>}</>}{!active && <GlassArrowButton onClick={onResults}>{scan.status === "completed" ? "查看扫描结果" : "查看已有结果与错误"}</GlassArrowButton>}</div>
       </footer>
     </section>

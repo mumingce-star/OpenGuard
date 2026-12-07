@@ -331,7 +331,7 @@ export function History({
       ) : result && result.items.length === 0 ? (
         <Empty
           title={activeFilters.length ? "没有符合条件的扫描" : "还没有扫描记录"}
-          detail={activeFilters.length ? "可以调整筛选条件后重试；空结果不代表任务失败。" : "创建首个真实扫描后，记录会出现在这里。"}
+          detail={activeFilters.length ? "当前筛选没有匹配任务。请调整筛选后重新查看。" : "创建首个真实扫描后，记录会出现在这里。"}
         >
           <div className="og-actions">
             {activeFilters.length > 0 && <button onClick={() => go(historyPath())}>清除筛选</button>}

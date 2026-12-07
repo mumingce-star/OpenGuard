@@ -20,6 +20,8 @@ from app.ingestion import ReadOnlyScanSession
 from app.ingestion.inventory import Inventory, InventoryEntry
 from .dependency_observations import MAX_BYTES, Edge, Gap, RootObservation, read_dependency_observations, relative_path
 from .ecosystem_coordinates import MANIFEST_FORMATS, MULTI_ECOSYSTEMS, exact_purl
+from .modern_dependency_sources import modern_format, modern_line_location
+from .lock_graph import make_lock_edge, scoped_pnpm
 
 _NAMESPACE = uuid.UUID("1e91b3a5-47bb-45aa-aeb1-b06f837f92ef")
 _MULTI_FORMATS = {
@@ -145,12 +147,14 @@ def collect_dependency_observations(
     mappings = []
     rejected_count = 0
     entries = sorted(inventory.entries, key=lambda item: (
-        item.relative_path.rsplit("/", 1)[-1] in _MULTI_FORMATS, item.relative_path))
+        (_extended(item.relative_path.rsplit("/", 1)[-1])), item.relative_path))
     for entry in entries:
         if discovery_scope is not None and not discovery_scope.contains(entry.relative_path):
             continue
         name = entry.relative_path.rsplit("/", 1)[-1]
         format = _FORMATS_BY_NAME.get(name)
+        if format is None:
+            format = modern_format(name)
         if format is None:
             format = next((kind for suffix, kind in _FORMATS_BY_SUFFIX if name.endswith(suffix)), None)
         if format is None:
@@ -159,7 +163,7 @@ def collect_dependency_observations(
             relative_path(entry.relative_path)
         except ValueError:
             continue
-        new_format = name in _MULTI_FORMATS
+        new_format = _extended(name)
         budget = available - reserve_for_existing_root if new_format else available
         if not 0 < entry.size_bytes <= min(MAX_BYTES, budget):
             if new_format and rejected_count < 64:
@@ -180,16 +184,16 @@ def collect_dependency_observations(
             try:
                 mapping = map_sealed_dependency_document(
                     document, path, format=format, observed_at=observed_at,
-                    allow_nested_root=discovery_scope is not None,
+                    allow_nested_root=discovery_scope is not None, discovery_scope=discovery_scope,
                 )
             except ValueError as error:
-                if format not in _MULTI_FORMATS.values():
+                if not _extended(entry.relative_path.rsplit("/", 1)[-1]):
                     continue
                 reason = str(error)
                 if not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", reason):
                     reason = "invalid_document"
                 mapping = _rejected_mapping(entry, format, inventory.root_digest, observed_at, reason)
-            if (format in _MULTI_FORMATS.values() and mapping.gaps
+            if (_extended(entry.relative_path.rsplit("/", 1)[-1]) and mapping.gaps
                     and not any(item.locator == path for item in mapping.evidence)):
                 diagnostic = _rejected_mapping(entry, format, inventory.root_digest, observed_at, mapping.gaps[0].code)
                 mapping = replace(mapping, evidence=(*mapping.evidence, *diagnostic.evidence))
@@ -197,8 +201,13 @@ def collect_dependency_observations(
     return tuple(mappings)
 
 
+def _extended(filename: str) -> bool:
+    return filename in _MULTI_FORMATS or modern_format(filename) is not None
+
+
 def map_sealed_dependency_document(session, path: str, *, format: str,
-                                   observed_at: datetime, allow_nested_root: bool = False) -> ObservationMapping:
+                                   observed_at: datetime, allow_nested_root: bool = False,
+                                   discovery_scope=None) -> ObservationMapping:
     root = session.inventory.root_digest
     if type(root) is not str or not re.fullmatch(r"[0-9a-f]{64}", root):
         raise ValueError("invalid_root_digest")
@@ -206,6 +215,9 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
             or observed_at.utcoffset() != timezone.utc.utcoffset(observed_at)):
         raise ValueError("observation_time_not_utc")
     result = read_dependency_observations(session, path, format=format, allow_nested_root=allow_nested_root)
+    importers = {}
+    if result.importers:
+        result, importers = scoped_pnpm(result, discovery_scope)
     def identifier(prefix, key):
         material = json.dumps([root, path, result.source_sha256, result.format, key], separators=(",", ":"))
         return f"{prefix}_{uuid.uuid5(_NAMESPACE, material)}"
@@ -215,8 +227,9 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
                    else "manifest" if kind in MANIFEST_FORMATS else "lock")
     format_ecosystems = {
         "uv": "pypi", "poetry": "pypi", "pdm": "pypi", "pipfile": "pypi", "npm-lock": "npm",
+        "pnpm": "npm", "yarn": "npm", "requirements-lock": "pypi", "constraints-txt": "pypi",
         "go-mod": "golang", "go-sum": "golang", "cargo-toml": "cargo", "cargo-lock": "cargo",
-        "maven-pom": "maven", "gradle-lock": "maven",
+        "maven-pom": "maven", "gradle-lock": "maven", "gradle-build": "maven",
     }
     for node in result.nodes:
         if len(node.name) > 200 or node.version is not None and len(node.version) > 200 or len(node.locator) > 2048:
@@ -224,6 +237,7 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
         component_id, evidence_id = identifier("cmp", node.instance_id), identifier("evd", node.locator)
         identities[node.instance_id] = component_id
         line = int(node.locator.rsplit("#L", 1)[1]) if result.format.startswith("spdx-tag-value/") else None
+        modern_line = modern_line_location(node.locator)
         purl_type = node.purl.partition("/")[0].removeprefix("pkg:") if node.purl else "unknown"
         ecosystem = format_ecosystems.get(kind, purl_type if purl_type in MULTI_ECOSYSTEMS | {"pypi", "npm"} else "unknown")
         excerpt = json.dumps(node.excerpt, ensure_ascii=False) if node.excerpt is not None else None
@@ -232,7 +246,8 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
             excerpt = None
         evidence.append(Evidence(
             id=evidence_id, kind=EvidenceKind.FILE if line else EvidenceKind.MANIFEST_FIELD,
-            locator=path if line else node.locator, start_line=line, end_line=line, excerpt=excerpt,
+            locator=path if line else node.locator, start_line=modern_line[1] if modern_line else line,
+            end_line=modern_line[2] if modern_line else line, excerpt=excerpt,
             content_hash=HashValue(algorithm="sha256", value=result.source_sha256),
             detected_by=DetectionMethod.MANIFEST_PARSER,
             producer=ProducerRef(type=ProducerType.PARSER, name=f"openguard.dependency-observations.{source_kind}",
@@ -246,10 +261,22 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
         ))
     edges = []
     for edge in result.edges:
-        if edge.parent not in identities or edge.child not in identities:
+        if edge.child not in identities or edge.parent not in identities and edge.parent not in importers:
             gaps.append(Gap("mapped_edge_endpoint_missing", edge.locator))
         else:
-            edges.append(Edge(identities[edge.parent], identities[edge.child], edge.locator))
+            parent = identities.get(edge.parent)
+            child = identities[edge.child]
+            if parent is not None:
+                edges.append(Edge(parent, child, edge.locator))
+            if kind in {"pnpm", "yarn"}:
+                sealed = make_lock_edge(
+                    identifier("evd", [edge.parent, edge.child, edge.locator]), edge.locator, result,
+                    parent, child, importers.get(edge.parent), root, observed_at,
+                )
+                if sealed:
+                    evidence.append(sealed)
+                else:
+                    gaps.append(Gap("lock_edge_location_unverified", path))
     return ObservationMapping(tuple(components), tuple(evidence), tuple(edges),
                               tuple(sorted(set(gaps))), "partial" if gaps else "complete",
                               format, result.source_path, result.source_sha256, result.root)

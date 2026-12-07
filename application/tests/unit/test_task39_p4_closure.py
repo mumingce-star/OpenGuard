@@ -127,7 +127,7 @@ def test_incomplete_apache_never_produces_text_spans(raw):
     ('Apache-2.0', MIT, None, None, True, 'COUNTER_EVIDENCE', 'SPDX_TEXT_CONFLICT'),
     ('Apache-2.0', APACHE.replace(b'\n', b'\r\n'), None, None, True, 'UNKNOWN', 'SOURCE_OR_EVIDENCE_BINDING_NOT_ESTABLISHED'),
     ('Apache-2.0', APACHE, None, None, False, 'UNKNOWN', 'SOURCE_OR_EVIDENCE_BINDING_NOT_ESTABLISHED'),
-    ('Apache-2.0 AND MIT', APACHE, None, None, True, 'UNKNOWN', 'SOURCE_OR_EVIDENCE_BINDING_NOT_ESTABLISHED'),
+    ('Apache-2.0 AND MIT', APACHE, None, None, True, 'UNKNOWN', 'MULTI_LICENSE_NOT_SUPPORTED'),
 ], ids=['absent', 'not-uploaded', 'mismatch', 'matched-review', 'extra-notice', 'mit-apache-conflict',
         'apache-mit-conflict', 'different-bytes', 'unconfigured-source', 'multi-license'])
 def test_pinned_archive_asgi_notice_and_license_conflicts(base_setup, declared, upload_license,
@@ -172,9 +172,13 @@ def test_pinned_archive_asgi_notice_and_license_conflicts(base_setup, declared, 
         assert {entry['usage'] for entry in relevant} == USES
         assert all(entry['state'] == expected and reason in entry['reasons'] for entry in relevant), relevant
         if declared == 'Apache-2.0 AND MIT':
-            # The frozen root-package scanner admits one canonical identifier only.
+            # The scanner retains the complete declaration. One Apache text
+            # still cannot establish applicability of the full conjunction.
             declaration = next(entry for entry in view['declaration_observations'] if entry['subject'] == subject)
-            assert declaration['evidence_status'] == 'UNKNOWN'
+            assert declaration['expression'] == declared and declaration['evidence_status'] == 'COMPLETE'
+            assert set(declaration['normalized_ids']) == {'Apache-2.0', 'MIT'}
+            assert declaration['evidence'] and all(entry['source_sha256'] for entry in declaration['evidence'])
+            assert all(entry['state'] == 'UNKNOWN' and entry['conditions'] == [] for entry in relevant)
         if expected == 'SUPPORT':
             assert all(all(clause in ' '.join(entry['conditions']) for clause in ('4(a)', '4(b)', '4(c)')) for entry in relevant)
         if expected == 'COUNTER_EVIDENCE':

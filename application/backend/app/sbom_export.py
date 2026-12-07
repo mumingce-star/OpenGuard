@@ -25,6 +25,8 @@ from app.scanners.dependency_observations import (
 from app.scanners.ecosystem_coordinates import MULTI_ECOSYSTEMS, coordinate_key, exact_purl, sbom_name
 from app.scanners.javascript_manifest import _name as valid_npm_name
 from app.scanners.monorepo_discovery import application_manifest_paths, scoped_root_paths
+from app.scanners.lock_graph import saved_lock_graph
+from app.scanners.modern_dependency_sources import modern_format
 
 SbomFormat = Literal["cyclonedx", "spdx"]
 FORMATS = ("cyclonedx", "spdx")
@@ -57,6 +59,7 @@ class _Part:
     sources: tuple[str, ...]
     declaration: str | None
     expression: str | None
+    formats: tuple[str, ...] = ()
 
     @property
     def root(self) -> bool:
@@ -156,37 +159,49 @@ def _scope(component, facts, roots, directories):
     return tuple(sorted(paths)), tuple(sorted(manifests)), tuple(sorted(sources))
 
 
-def _parts(run):
+def _parts(run, graph):
     roots = {key: safe for key, path in (scoped_root_paths(run) or application_manifest_paths(run)).items()
              if (safe := _safe_path(path)) is not None}
     directories = {_directory(path) for path in roots.values()}
     facts = {entry.id: _fact(entry, _source(entry)) for entry in run.evidence}
     licenses = {item.id: item.expression for item in run.licenses}
     result = []
+    owners = graph.owners()
     for component in run.components:
         scopes, manifests, sources = _scope(component, facts, roots, directories)
+        if component.id in owners:
+            scopes = tuple(sorted(owners[component.id]))
+        formats = tuple(sorted({kind for eid in component.evidence_ids
+                                if (fact := facts.get(eid)) and fact.path and fact.sha256
+                                and fact.entry.verification_status is not VerificationStatus.REJECTED
+                                and (kind := modern_format(fact.path.rpartition("/")[2]))}))
         name = _safe_label(component.name, "Redacted component")
         version = _safe_label(component.version)
         declaration, expression = _license(licenses.get(component.license_expression_id))
         coordinate = [component.id, component.ecosystem, component.component_type, name, version, scopes]
         ref = "component-" + sha256(_json(coordinate).encode()).hexdigest()
         part = _Part(ref, name, version, _purl(component, name, version), component.ecosystem, component.component_type,
-                     scopes, manifests, sources, declaration, expression)
+                     scopes, manifests, sources, declaration, expression, formats)
         result.append((component.id, part))
-    return [part for _, part in sorted(result, key=lambda row: (
+    return dict(sorted(result, key=lambda row: (
         row[1].directories[0] if len(row[1].directories) == 1 else "",
         row[1].ecosystem, row[1].component_type, row[1].name, row[1].version or "", row[0],
-    ))]
+    )))
 
 
-def _edges(parts):
+def _edges(parts, graph):
     roots = defaultdict(list)
-    for part in parts:
+    for part in parts.values():
         if part.root:
             for directory in part.directories:
                 roots[directory, part.ecosystem].append(part.ref)
-    return sorted({(matches[0], part.ref) for part in parts if not part.root for directory in part.directories
-                   if len(matches := roots[directory, part.ecosystem]) == 1})
+    edges = {(matches[0], part.ref) for identifier, part in parts.items() if not part.root
+             and identifier not in graph.nodes for directory in part.directories
+             if len(matches := roots[directory, part.ecosystem]) == 1}
+    edges.update((parts[parent].ref, parts[child].ref) for parent, child in graph.library_edges)
+    edges.update((matches[0], parts[child].ref) for directory, child in graph.direct
+                 if len(matches := roots[directory, parts[child].ecosystem]) == 1)
+    return sorted(edges)
 
 
 def _properties(part):
@@ -201,6 +216,8 @@ def _properties(part):
         values["openguard:manifest_paths"] = _json(part.manifests)
     if part.sources:
         values["openguard:sources"] = _json(part.sources)
+    if part.formats:
+        values["openguard:source_formats"] = _json(part.formats)
     return values
 
 
@@ -327,8 +344,10 @@ def export_sbom(run: ScanRun, format: SbomFormat, *, tool_version: str, scan_mod
         raise SbomExportError("invalid_sbom_format")
     if len(run.components) > MAX_NODES:
         raise SbomExportError(LIMIT_ERROR)
-    parts = _parts(run)
-    edges = _edges(parts)
+    graph = saved_lock_graph(run.components, run.evidence, run.project.root_digest)
+    by_id = _parts(run, graph)
+    parts = list(by_id.values())
+    edges = _edges(by_id, graph)
     name = _safe_label(run.project.name, "OpenGuard snapshot")
     version = _safe_label(tool_version, "0.0.0")
     timestamp = (run.finished_at or run.created_at).astimezone(timezone.utc)

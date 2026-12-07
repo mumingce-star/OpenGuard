@@ -9,8 +9,9 @@ MANIFEST_PRODUCER = "openguard.dependency-observations.manifest"
 LOCK_PRODUCER = "openguard.dependency-observations.lock"
 MANIFEST_FILENAMES = {"golang": "go.mod", "cargo": "Cargo.toml", "maven": "pom.xml"}
 LOCK_FILENAMES = {"golang": "go.sum", "cargo": "Cargo.lock", "maven": "gradle.lockfile"}
-MANIFEST_FORMATS = frozenset({"go-mod", "cargo-toml", "maven-pom"})
-LOCK_FORMATS = frozenset({"go-sum", "cargo-lock", "gradle-lock"})
+GRADLE_BUILD_FILES = frozenset({"build.gradle", "build.gradle.kts"})
+MANIFEST_FORMATS = frozenset({"go-mod", "cargo-toml", "maven-pom", "constraints-txt", "gradle-build"})
+LOCK_FORMATS = frozenset({"go-sum", "cargo-lock", "gradle-lock", "requirements-lock"})
 
 def valid_name(ecosystem, name):
     if ecosystem == "golang":
@@ -90,7 +91,8 @@ def observation_version(ecosystem, version, filename, source, excerpt):
             return None
         # Cargo equality requirements compare the version without build metadata.
         return version.partition("+")[0] if ecosystem == "cargo" else version
-    if source != "manifest" or filename != MANIFEST_FILENAMES[ecosystem]:
+    if source != "manifest" or (filename != MANIFEST_FILENAMES[ecosystem]
+                                and not (ecosystem == "maven" and filename in GRADLE_BUILD_FILES)):
         return None
     if ecosystem == "cargo":
         from .cargo_dependencies import exact_cargo_dependency_version

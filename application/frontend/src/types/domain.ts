@@ -63,6 +63,7 @@ export interface Resource {
   provider?: string | null;
   ecosystem?: string | null;
   manifestPath?: string;
+  sourceFormats?: import("../services/sourceFormats").SourceFormat[];
   authorizationStatus?: FactVerification;
   licenseVerification?: FactVerification;
   detectedBy?: string[];
@@ -112,9 +113,12 @@ export interface ProjectRootCoverage {
   status: "ok" | "partial" | "unobserved";
 }
 
+export type ScanMode = "monorepo" | "single-root";
+
 export interface Scan {
   id: string;
   mode: Mode;
+  scanMode?: ScanMode;
   project: string;
   revision?: string | null;
   input: string;
@@ -147,6 +151,7 @@ export interface Scan {
   declaredUsage?: ScanUsageFlags | null;
 }
 export interface ScanInput {
+  singleRoot?: boolean;
   resolveLocalMaterials?: boolean;
   usage?: import("../services/assessments").Usage;
   kind: "github" | "zip";

@@ -1,10 +1,11 @@
+import { scanModeNames } from "../components/ScanModeNotice";
 import { DevOpsGuide } from "./DevOpsGuide";
 import { UsageForm } from "../components/UsageForm";
 import { readOnlyPreview } from "../services/assessmentFeedback";
 import { fixedSourceNotice } from "../services/fixedSourceNotice";
 import { emptyUsage, presets, usageFields } from "../services/assessments";
 import { useRef, useState, useEffect } from "react";
-import type { Mode, Scan, ScanInput } from "../types/domain";
+import type { Mode, Scan, ScanInput, ScanMode } from "../types/domain";
 import {
   createApiScan,
   createDemo,
@@ -47,6 +48,7 @@ export function NewScan({
   const [dragging, setDragging] = useState(false);
   const [fileCheck, setFileCheck] = useState<"empty" | "checking" | "ready" | "blocked">("empty");
   const selectionEpoch = useRef(0);
+  const [scanScope, setScanScope] = useState<ScanMode>("monorepo");
   const [usage, setUsage] = useState(emptyUsage);
   const [confirmedInput,setConfirmedInput]=useState<ScanInput|null>(null);
   const active=useRef(true),revision=useRef(0),confirmationRef=useRef<ScanInput|null>(null);
@@ -110,7 +112,7 @@ export function NewScan({
       return;
     }
     if(mode==='api'&&!confirmedInput){
-      const frozen=Object.freeze({kind:tab,url,file:file??undefined,usage:Object.freeze({...usage}),resolveLocalMaterials:resolveLocal});
+      const frozen=Object.freeze({kind:tab,url,file:file??undefined,usage:Object.freeze({...usage}),resolveLocalMaterials:resolveLocal,...(scanScope === "single-root" ? { singleRoot: true } : {})});
       confirmationRef.current=frozen;setConfirmedInput(frozen);
       if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => document.getElementById("scan-confirmation")?.scrollIntoView({ block: "center", behavior: "smooth" }));
       return;
@@ -268,6 +270,19 @@ export function NewScan({
             </div>
           )}
         <div className="og-v3-pipelines"><h3>默认启用分析管道</h3><p>依赖树与锁定版本解析 <span>静态扫描</span></p><p>许可声明与证据门禁校验 <span>保留缺口</span></p><p>Qwen3 辅助解读 <span>按需开启</span></p></div><p className="og-v3-source-note">未获取完整许可原文的依赖维持「未知 / 待核验」，不自动推断授权通过。</p></div>
+        {mode === "api" && <section className="og-v33-scan-scope" aria-labelledby="scan-scope-title">
+          <h2 id="scan-scope-title">扫描范围</h2>
+          <SegmentedControl label="扫描范围" value={scanScope} disabled={busy} onChange={value => {
+            setScanScope(value);
+            changed();
+          }} options={[
+            { value: "monorepo", label: "多根工作区（默认）" },
+            { value: "single-root", label: "仅顶层单根" },
+          ]} />
+          <p>{scanScope === "monorepo"
+            ? "自动发现最多 4 层、16 个子项目根，排除常见构建与依赖缓存目录。"
+            : "只读取输入顶层的依赖清单和锁文件。嵌套项目的依赖不纳入扫描。"}</p>
+        </section>}
         {mode === "api" && <section className="og-scan-usage-step" aria-label="扫描前用途"><h2 className="og-v3-panel-title">2. 项目预期用途声明（7 项）</h2><p className="og-usage-intro">用途信息可选；未回答的事实保持未知，可稍后补充。</p><UsageForm matrix compact value={usage} disabled={busy} onChange={value => { setUsage(value); changed(); }} /></section>}
         </section>
         {mode === "mock" && (
@@ -286,7 +301,7 @@ export function NewScan({
             </select>
           </label>
         )}
-        {mode==='api'&&confirmedInput&&<section id="scan-confirmation" className="og-scan-step og-scan-confirmation" aria-label="确认扫描前用途"><header className="og-scan-step-heading"><h2>确认扫描前用途</h2><p>检查输入和用途，确认后才会开始扫描。</p></header><dl className="og-scan-input-summary"><div><dt>扫描输入</dt><dd>{confirmedInput.kind==='github'?confirmedInput.url:confirmedInput.file?.name}</dd></div>{confirmedInput.kind==='zip'&&confirmedInput.file&&<div><dt>本次文件大小</dt><dd>{selectedZipSize(confirmedInput.file)}</dd></div>}<div><dt>用途场景</dt><dd>{presets[confirmedInput.usage!.preset]}</dd></div></dl><dl className="og-scan-usage-summary">{Object.entries(usageFields).map(([field,label])=><div key={field}><dt>{label}</dt><dd>{confirmedInput.usage![field as keyof typeof usageFields]===true?'是':confirmedInput.usage![field as keyof typeof usageFields]===false?'否':'暂不确定'}</dd></div>)}</dl><button type="button" disabled={busy} onClick={()=>{confirmationRef.current=null;setConfirmedInput(null);}}>返回检查用途</button>{readOnlyPreview&&<p role="note">只读预览：可检查用途摘要，不能开始扫描。</p>}</section>}
+        {mode==='api'&&confirmedInput&&<section id="scan-confirmation" className="og-scan-step og-scan-confirmation" aria-label="确认扫描前用途"><header className="og-scan-step-heading"><h2>确认扫描前用途</h2><p>检查输入和用途，确认后才会开始扫描。</p></header><dl className="og-scan-input-summary"><div><dt>扫描输入</dt><dd>{confirmedInput.kind==='github'?confirmedInput.url:confirmedInput.file?.name}</dd></div>{confirmedInput.kind==='zip'&&confirmedInput.file&&<div><dt>本次文件大小</dt><dd>{selectedZipSize(confirmedInput.file)}</dd></div>}<div><dt>扫描范围</dt><dd>{scanModeNames[confirmedInput.singleRoot === true ? "single-root" : "monorepo"]}</dd></div><div><dt>用途场景</dt><dd>{presets[confirmedInput.usage!.preset]}</dd></div></dl><dl className="og-scan-usage-summary">{Object.entries(usageFields).map(([field,label])=><div key={field}><dt>{label}</dt><dd>{confirmedInput.usage![field as keyof typeof usageFields]===true?'是':confirmedInput.usage![field as keyof typeof usageFields]===false?'否':'暂不确定'}</dd></div>)}</dl><button type="button" disabled={busy} onClick={()=>{confirmationRef.current=null;setConfirmedInput(null);}}>返回检查用途</button>{readOnlyPreview&&<p role="note">只读预览：可检查用途摘要，不能开始扫描。</p>}</section>}
         {error && (
           <p id="scan-error" className="og-error" role="alert">
             {error}

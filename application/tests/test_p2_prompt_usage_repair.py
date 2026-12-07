@@ -1,4 +1,5 @@
 """Offline prompt/unchanged-validator checks; never evidence of model success."""
+import ast
 from copy import deepcopy
 import hashlib
 import json
@@ -18,7 +19,9 @@ TASK = Path(__file__).resolve().parents[3]
 AUDIT = TASK / 'runtime/p2-ai-model-audit'
 REQUEST = AUDIT / '12-615f525ed709-request.json'
 RESPONSE = AUDIT / '12-615f525ed709-response.json'
-VALIDATOR_SHA = '838bf2c55cd4c5e6e05c1b95d2e60775d460a17db31b3c943faa6e0229e47d78'
+# Exact legacy safety-function AST from the TASK89B baseline. Other saved-analysis
+# paths in this module have evolved independently of these validators.
+VALIDATOR_AST_SHA = '2baea20b05d5e10af42c61590d338c63e165bd7f268b2578bc2e23101cde9c6f'
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +41,12 @@ def actual_payload():
 def test_captured_failed_output_and_validator_remain_exact(actual_payload):
     assert hashlib.sha256(REQUEST.read_bytes()).hexdigest() == '5c4168190846fd048ac71874aea78e1b6d7ea546d117c1596c04e61bae350f1a'
     assert hashlib.sha256(RESPONSE.read_bytes()).hexdigest() == '2270a191df648e39553593602dad809c4e351677ed23346a21bd5a0b5c771f10'
-    assert hashlib.sha256(Path(validator_module.__file__).read_bytes()).hexdigest() == VALIDATOR_SHA
+    tree = ast.parse(Path(validator_module.__file__).read_bytes())
+    names = {'validate_action_semantics', 'validate_output', 'validate_saved_semantics'}
+    validators = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
+    assert {node.name for node in validators} == names
+    fingerprint = '\n'.join(ast.dump(node, include_attributes=False) for node in validators).encode()
+    assert hashlib.sha256(fingerprint).hexdigest() == VALIDATOR_AST_SHA
     generated = json.loads(RESPONSE.read_text())
     assert generated['done'] is True and generated['done_reason'] == 'stop'
     with pytest.raises(ValueError, match='known action semantic error'):
@@ -53,7 +61,7 @@ def test_current_actual_usage_has_specific_positive_targets(actual_payload):
                      '当前已选择模型训练', '当前已选择资源再分发'):
         assert selected in guidance
     assert '本组件副本或实质部分' in guidance
-    assert '版权和许可声明保留位置' in guidance
+    assert '版权与许可声明的保留位置' in guidance
     assert '把代码材料与训练数据分开核对' in guidance
     assert '当前未声明向他人交付本组件，也未声明提供在线服务' in guidance
     assert '当前用途已声明向他人分发或交付' not in guidance
@@ -82,7 +90,7 @@ def test_existing_service_distribution_and_disclosure_branches_still_apply(actua
     payload['usage'].update(network_service=True, distributed=True, source_disclosure=True)
     guidance = prompt_for(payload).split('当前用途适用的行动组织指引：\n', 1)[1]
     assert '针对计划公开的修改后源码' in guidance
-    assert '单独确认在线服务' in guidance
+    assert '单独确认在线服务是否向用户提供源码' in guidance
     assert '当前用途已声明向他人分发或交付' in guidance
     assert '当前未声明向他人交付本组件' not in guidance
 

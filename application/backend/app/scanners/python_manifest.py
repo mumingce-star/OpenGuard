@@ -338,6 +338,45 @@ def _requirements(text: str, path: str, sha256: str) -> tuple[list[PythonDepende
     return parsed, diagnostics
 
 
+def parse_requirements_observations(raw: bytes, *, path: str):
+    """Keep constraints and pins in a source-scoped lane, outside legacy declaration merging."""
+    from .dependency_observations import Gap, Node, _result
+    from .lockfile_text import bounded_lines
+    from .modern_dependency_sources import modern_format
+    from .python_p0_mapper import _exact_version
+
+    if type(raw) is not bytes or len(raw) > _MAX_FILE_BYTES:
+        raise ValueError("input_limit_exceeded")
+    format = modern_format(path.rpartition("/")[2])
+    if format not in {"requirements-lock", "constraints-txt"}:
+        raise ValueError("unsupported_format")
+    text = "\n".join(bounded_lines(raw, path))
+    digest = hashlib.sha256(raw).hexdigest()
+    declarations, diagnostics = _requirements(text, path, digest)
+    if len(declarations) > _MAX_DECLARATIONS:
+        raise ValueError("graph_limit_exceeded")
+
+    def location(start, end):
+        return f"{path}#L{start}" + (f"-L{end}" if end and end != start else "") if start else path
+
+    gaps = [Gap(diag.code, location(diag.start_line, diag.end_line)) for diag in diagnostics]
+    nodes = []
+    constraints = format == "constraints-txt"
+    for item in declarations:
+        draft = item.evidence[0]
+        position = location(draft.start_line, draft.end_line)
+        version = None if constraints else _exact_version(item, False)
+        if (not constraints and version is None) or item.direct_reference is not None:
+            gaps.append(Gap("python_lock_pin_unverified" if not constraints else "python_constraint_unverified", position))
+        name = item.normalized_name
+        purl = f"pkg:pypi/{quote(name, safe='')}@{quote(version, safe='')}" if version else None
+        # Keep only the validated selector. URL, marker and hash syntax remain
+        # recoverable through the sealed file SHA and exact line span.
+        nodes.append(Node(f"{format}:{draft.start_line}", name, version, purl, position,
+                          "constraint" if constraints else "lock", item.version_specifier))
+    return _result(format, path, digest, nodes, [], gaps)
+
+
 def _pyproject(text: str, path: str, sha256: str) -> tuple[list[PythonDependencyDeclaration], list[ParserDiagnostic]]:
     try:
         document = tomllib.loads(text)

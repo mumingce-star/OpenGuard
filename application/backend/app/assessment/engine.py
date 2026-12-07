@@ -16,6 +16,7 @@ from app.domain.usage import UsageDeclaration
 from app.rules.engine import load_ruleset
 from .models import Assessment, AssessmentObligation, DimensionAssessment, ResourceEvaluation, DIMENSIONS, LABELS
 from .project_facts import project_fact_view
+from .review_groups import AI_REASON
 
 RULE_VERSION = "assessment-1.0-facts2"
 RULE_SOURCES = ["https://opensource.org/license/mit", "https://opensource.org/license/gpl-3.0"]
@@ -138,7 +139,7 @@ def build_assessment(run: ScanRun, usage: UsageDeclaration | None = None, *, ver
         if intent is None:
             unknowns.append("该用途细节未明确；预设名称不会自动补齐用途前提")
         if dim == "ai_assets":
-            unknowns.append("模型、数据、素材和 API 需独立核验；未检出不等于不存在或不适用")
+            unknowns.append(AI_REASON)
         status = "restricted" if restrictions else "unknown"
         if not restrictions and not coverage and relevant and all(row.supported_permission for row in relevant) and dim != "ai_assets":
             if intent is False or (dim == "closed_distribution" and usage.source_disclosure is True):
@@ -163,7 +164,7 @@ def build_assessment(run: ScanRun, usage: UsageDeclaration | None = None, *, ver
                 resource_ids=[row.resource_id], evidence_ids=row.evidence_ids, rule_id="V4-MIT", rule_version=RULE_VERSION))
     restricted = any(d.status == "restricted" for d in dimensions)
     unknown = any(d.status == "unknown" for d in dimensions)
-    summary = "当前用途存在明确前提下的限制，同时仍有未核验事项。" if restricted else "已有扫描事实，但关键授权或用途证据不足，暂不能确认整个项目可用于目标用途。" if unknown else "在已声明用途与已核验范围内，可按列明条件使用；义务履行仍须落实。"
+    summary = "当前用途存在已列明的限制条件。请先核对适用前提，再处理待确认项。" if restricted else "当前已整理扫描事实，目标用途的关键授权或用途证据仍有缺口。请优先核对待确认项。" if unknown else "在已声明用途与已核验范围内，可按列明条件使用；义务履行仍须落实。"
     # PROJECT_FACTS_STEP1: observations do not change permission states.
     summary = project_fact_view(run)["summary"] + "\n\n" + summary
     return Assessment(id=f"asm_{uuid.uuid5(uuid.NAMESPACE_URL, key + ':' + str(version))}", version=version, scan_id=run.id,

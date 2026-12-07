@@ -33,6 +33,8 @@ from app.scanners.ecosystem_coordinates import (
     MANIFEST_FILENAMES, MANIFEST_PRODUCER, MULTI_ECOSYSTEMS, observation_version,
 )
 from app.scanners.javascript_manifest import _exact as exact_npm_version
+from app.scanners.modern_dependency_sources import modern_line_location
+from app.scanners.lock_graph import saved_lock_graph
 from app.scanners.python_p0_mapper import _GROUP_LOCATOR, _OPTIONAL_LOCATOR, _REQ_LOCATOR
 from app.security.archive_path import normalize_member_path
 from app.security.errors import IngestionSecurityError
@@ -138,6 +140,13 @@ def _file_location(entry: Evidence, source: DependencySource) -> tuple[str | Non
         return None, ""
     if entry.kind is EvidenceKind.FILE:
         return _safe_path(entry.locator), ""
+    if entry.producer.name in {_B58_LOCK, MANIFEST_PRODUCER}:
+        position = modern_line_location(entry.locator)
+        if position is not None:
+            path, first, last = position
+            if (entry.start_line, entry.end_line) == (first, last):
+                return _safe_path(path, native=True), entry.locator[len(path):]
+            return None, ""
 
     path, separator, field = entry.locator.partition(":")
     if entry.producer.name == _PYTHON:
@@ -259,7 +268,8 @@ def _exact_version(component: Component, fact: _Fact) -> str | Version | None:
         if fact.entry.excerpt in {json.dumps(component.version), json.dumps(f"v{component.version}")}:
             return component.version
     if fact.source == "lock" and producer == _B58_LOCK:
-        if fact.field == f"/dependencies/{_pointer_token(component.name)}":
+        if (fact.field == f"/dependencies/{_pointer_token(component.name)}"
+                or fact.path.rpartition("/")[2] == "pnpm-lock.yaml" and modern_line_location(fact.entry.locator)):
             return component.version
     return None
 
@@ -288,6 +298,7 @@ def _conflict(
     evidence_ids: tuple[str, ...],
     owners: dict[str, list[Component]],
     get_fact: Callable[[str], _Fact | None],
+    importer_bindings=frozenset(),
 ) -> DependencyVersionConflict:
     sides: dict[DependencySource, dict[tuple[str, str], _ConflictSide]] = {
         "manifest": {}, "lock": {},
@@ -320,9 +331,14 @@ def _conflict(
     declaration = next(iter(sides["manifest"].values())) if len(sides["manifest"]) == 1 else None
     lock = next(iter(sides["lock"].values())) if len(sides["lock"]) == 1 else None
     ambiguous = ambiguous or any(len(entries) > 1 for entries in sides.values())
-    if declaration is not None and lock is not None and (
-        declaration.scope != lock.scope or declaration.version == lock.version
-    ):
+    if declaration is not None and lock is not None:
+        lock_is_pnpm = lock.facts[0].path.rpartition("/")[2] == "pnpm-lock.yaml"
+        same_scope = (declaration.scope[1:] == lock.scope[1:]
+                      and (declaration.scope[0], lock.component.id) in importer_bindings
+                      if lock_is_pnpm else declaration.scope == lock.scope)
+    else:
+        same_scope = False
+    if declaration is not None and lock is not None and (not same_scope or declaration.version == lock.version):
         # The stored references do not establish the same-scope conflicting pair.
         declaration = None
         lock = None
@@ -353,9 +369,10 @@ def project_dependency_evidence(
     source: DependencySource | None,
     after: str | None,
     limit: int,
+    resource_ids: frozenset[str] | None = None,
 ) -> tuple[list[DependencyEvidenceItem], int, bool]:
     """Return one stable page, counting all matching recorded components."""
-    return _project_dependency_evidence_v1(run, source=source, after=after, limit=limit)
+    return _project_dependency_evidence_v1(run, source=source, after=after, limit=limit, resource_ids=resource_ids)
 
 
 def _project_dependency_evidence_v1(
@@ -365,13 +382,14 @@ def _project_dependency_evidence_v1(
     after: str | None,
     limit: int,
     accept_item: Callable[[DependencyEvidenceItem], None] | None = None,
+    resource_ids: frozenset[str] | None = None,
 ) -> tuple[list[DependencyEvidenceItem], int, bool]:
     # Report V2 dependency evidence /1 replays these v1 semantics from frozen ScanRun facts.
     evidence = {entry.id: entry for entry in run.evidence}
     sources = {key: _source(entry) for key, entry in evidence.items()}
     candidates = []
     for component in sorted(run.components, key=lambda item: item.id):
-        if component.component_type is ComponentType.APPLICATION:
+        if component.component_type is ComponentType.APPLICATION or resource_ids is not None and component.id not in resource_ids:
             continue
         component_sources = sorted({sources.get(eid, "unknown") for eid in component.evidence_ids})
         if source is None or source in component_sources:
@@ -388,6 +406,7 @@ def _project_dependency_evidence_v1(
         if error.code == "lock_version_conflict" and error.stage is ScanStage.SCAN and error.evidence_ids
     })
     involved = {eid for group in recorded for eid in group}
+    importer_bindings = saved_lock_graph(run.components, run.evidence, run.project.root_digest).direct if recorded else frozenset()
     owners: dict[str, list[Component]] = defaultdict(list)
     for component in run.components:
         for evidence_id in component.evidence_ids:
@@ -434,7 +453,7 @@ def _project_dependency_evidence_v1(
         visible_conflicts = []
         for group in related[:MAX_RESOURCE_CONFLICTS]:
             if group not in conflict_cache:
-                conflict_cache[group] = _conflict(group, owners, get_fact)
+                conflict_cache[group] = _conflict(group, owners, get_fact, importer_bindings)
             item = conflict_cache[group]
             visible_conflicts.append(item)
             gaps.update(item.gaps)

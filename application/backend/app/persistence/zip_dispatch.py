@@ -16,12 +16,13 @@ import stat
 import threading
 import uuid
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass
 from pathlib import Path
 from typing import Any, Callable
 
 from app.ai.ollama import MANIFEST_DIGEST, MODEL_ID, OLLAMA_VERSION, OllamaProvider
 from app.domain.models import ProducerRef, ProducerType, ScanRun, ScanStatus, SourceType
+from app.scan_mode import is_single_root
 
 
 ZIP_DISPATCH_SCHEMA = "openguard.zip-dispatch"
@@ -51,6 +52,9 @@ _AI_IDENTITY_KEYS = frozenset(
     {"provider", "model_id", "runtime_version", "manifest_digest", "prompt_schema_digest"}
 )
 _UPLOAD_NAME = re.compile(r"^openguard-upload-[A-Za-z0-9_]{1,128}\.zip$")
+# An accepted descriptor from the previous copy can be read and terminalized,
+# while a new worker uses only the current prompt identity.
+_RETIRED_PROMPT_SCHEMA_DIGEST = "c4ca012d5ee7cc7cd804ccfc4c9375f5a6b9c2a1f800e3c9deadecb62118b096"
 
 
 def _locked_prompt_schema_digest() -> str:
@@ -180,6 +184,7 @@ def run_identity_sha256(run: ScanRun) -> str:
             },
             "provenance": {
                 "input_digest": run.provenance.input_digest.model_dump(mode="json"),
+                **({"single_root": True} if is_single_root(run) else {}),
             },
         }
     except Exception:
@@ -196,11 +201,14 @@ class ZipExecutionProfile:
     ai_timeout_seconds: float
     plan_version: str = ZIP_DISPATCH_PLAN_VERSION
     external_scanners: bool = False
+    single_root: bool = False
+    _reading_saved_descriptor: InitVar[bool] = False
 
-    def __post_init__(self) -> None:
+    def __post_init__(self, _reading_saved_descriptor: bool) -> None:
         if (
             type(self.ai_requested) is not bool
             or type(self.external_scanners) is not bool
+            or type(self.single_root) is not bool
             or type(self.plan_version) is not str
             or self.plan_version != ZIP_DISPATCH_PLAN_VERSION
             or type(self.ai_timeout_seconds) not in {int, float}
@@ -226,10 +234,15 @@ class ZipExecutionProfile:
             or identity["runtime_version"] != OLLAMA_VERSION
             or identity["manifest_digest"] != MANIFEST_DIGEST
             or type(identity["prompt_schema_digest"]) is not str
-            or identity["prompt_schema_digest"] != _locked_prompt_schema_digest()
+            or (identity["prompt_schema_digest"] != _locked_prompt_schema_digest()
+                and not (_reading_saved_descriptor and identity["prompt_schema_digest"] == _RETIRED_PROMPT_SCHEMA_DIGEST))
         ):
             _fail("dispatch_descriptor_invalid")
         object.__setattr__(self, "ai_identity", dict(identity))
+
+    @property
+    def uses_current_prompt(self) -> bool:
+        return self.ai_identity is None or self.ai_identity["prompt_schema_digest"] == _locked_prompt_schema_digest()
 
     @classmethod
     def from_provider(
@@ -239,11 +252,12 @@ class ZipExecutionProfile:
         provider: object | None,
         ai_timeout_seconds: float,
         external_scanners: bool = False,
+        single_root: bool = False,
     ) -> "ZipExecutionProfile":
         if type(ai_requested) is not bool:
             _fail("dispatch_descriptor_invalid")
         if not ai_requested:
-            return cls(False, None, ai_timeout_seconds, external_scanners=external_scanners)
+            return cls(False, None, ai_timeout_seconds, external_scanners=external_scanners, single_root=single_root)
         try:
             producer = ProducerRef.model_validate(provider.producer.model_dump(mode="python"))  # type: ignore[union-attr]
         except Exception:
@@ -267,6 +281,7 @@ class ZipExecutionProfile:
             },
             ai_timeout_seconds,
             external_scanners=external_scanners,
+            single_root=single_root,
         )
 
     def as_payload(self) -> dict[str, object]:
@@ -278,11 +293,15 @@ class ZipExecutionProfile:
         }
         if self.external_scanners:
             payload["external_scanners"] = True
+        if self.single_root:
+            payload["single_root"] = True
         return payload
 
     @classmethod
     def from_payload(cls, value: object) -> "ZipExecutionProfile":
-        if type(value) is not dict or set(value) not in (_PROFILE_KEYS, _PROFILE_KEYS | {"external_scanners"}):
+        if (type(value) is not dict or not _PROFILE_KEYS <= value.keys()
+                or set(value) - _PROFILE_KEYS - {"external_scanners", "single_root"}
+                or "single_root" in value and value["single_root"] is not True):
             _fail("dispatch_descriptor_invalid")
         return cls(
             ai_requested=value["ai_requested"],
@@ -290,6 +309,8 @@ class ZipExecutionProfile:
             ai_timeout_seconds=value["ai_timeout_seconds"],
             plan_version=value["plan_version"],
             external_scanners=value.get("external_scanners", False),
+            single_root=value.get("single_root", False),
+            _reading_saved_descriptor=True,
         )
 
 
@@ -305,7 +326,7 @@ class ZipDispatchDescriptor:
     def from_run(cls, run: ScanRun, profile: ZipExecutionProfile) -> "ZipDispatchDescriptor":
         if type(run) is not ScanRun or type(profile) is not ZipExecutionProfile:
             _fail("dispatch_descriptor_invalid")
-        if run.project.source_type is not SourceType.ZIP:
+        if run.project.source_type is not SourceType.ZIP or not profile.uses_current_prompt:
             _fail("dispatch_descriptor_invalid")
         scan_id = _validate_scan_id(run.id)
         upload_name = _validate_basename(run.project.source)

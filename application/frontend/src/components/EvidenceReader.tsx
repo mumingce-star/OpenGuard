@@ -1,3 +1,4 @@
+import { sourceFormatFromPath, sourceFormatLabels } from "../services/sourceFormats";
 import { useState } from "react";
 import type { Scan, EvidenceKind } from "../types/domain";
 import { factVerificationLabels } from "../types/domain";
@@ -17,18 +18,19 @@ export const dependencyEvidenceSourceLabels: Record<DependencySource, string> = 
 };
 
 type ScanReaderProps = { scan: Scan; ids: string[]; initialId?: string };
-type ReferenceReaderProps = { references: readonly DependencyEvidenceRef[]; initialId?: string };
+type ReferenceReaderProps = { references: readonly DependencyEvidenceRef[]; initialId?: string; compactHash?: boolean };
 
 export function EvidenceReader(props: ScanReaderProps | ReferenceReaderProps) {
   return "references" in props ? <ReferenceEvidenceReader {...props} /> : <ScanEvidenceReader {...props} />;
 }
 
-function ReferenceEvidenceReader({ references, initialId }: ReferenceReaderProps) {
+function ReferenceEvidenceReader({ references, initialId, compactHash }: ReferenceReaderProps) {
   const [selected, setSelected] = useState(initialId ?? "");
   const notify = useNotice();
   const evidence = references.find(item => item.evidence_id === selected) ?? references[0];
   if (!evidence) return <p className="og-muted">本次扫描未提供可展示的证据。</p>;
   const { file_path: path, locator, source_sha256: sha, evidence_id: id, producer } = evidence;
+  const format = evidence.source_format === undefined ? sourceFormatFromPath(path) : evidence.source_format;
   const lines = evidence.start_line === null ? null
     : evidence.end_line !== null && evidence.end_line !== evidence.start_line
       ? `第 ${evidence.start_line}–${evidence.end_line} 行` : `第 ${evidence.start_line} 行`;
@@ -43,12 +45,14 @@ function ReferenceEvidenceReader({ references, initialId }: ReferenceReaderProps
     </label>}
     <dl className="og-meta og-dependency-evidence-meta">
       <dt>来源类型</dt><dd>{dependencyEvidenceSourceLabels[evidence.source]}</dd>
+      {format && <><dt>来源格式</dt><dd><span className="og-v33-format-badge" data-source-format={format}>
+        {sourceFormatLabels[format]}</span>{evidence.source_format === undefined && <small>按证据路径识别</small>}</dd></>}
       <dt>核验状态</dt><dd>{factVerificationLabels[evidence.verification_status]}</dd>
       <dt>原始文件路径</dt><dd>{path === null ? "未提供" : <code>{path}</code>}{lines && <small>{lines}</small>}</dd>
       {locator !== null && locator !== path && <><dt>记录定位</dt><dd><code>{locator}</code></dd></>}
       <dt>producer</dt><dd>{producer.name} <small>{producer.version} · {producer.type}</small></dd>
       <dt>Evidence ID</dt><dd><code>{id}</code></dd>
-      <dt>SHA-256</dt><dd>{sha === null ? "未提供原文件哈希" : <code>{sha}</code>}</dd>
+      <dt>SHA-256</dt><dd>{sha === null ? "未提供原文件哈希" : <code title={sha}>{compactHash ? sha.slice(0, 12) + "…" : sha}</code>}</dd>
     </dl>
     <div className="og-actions">
       <ActionButton kind="copy" type="button" onClick={() => void copyText(id, notify)}>复制 Evidence ID</ActionButton>

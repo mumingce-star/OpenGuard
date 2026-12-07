@@ -1,13 +1,13 @@
-# OpenGuard v3.2.0 资源与第三方归属
+# OpenGuard v3.3.0 资源与第三方归属
 
-工程基线为 `1a7d01960bb0510c2c708169b82912efa4a570b9`。已验收的 TASK86 后端与 v3.2 前端在同树接力。本单变更限 CI 与测试适配，v3.2.0 零新增第三方依赖，两份依赖锁原字节保持。 [Git 树摘要](VERSION.json) · [文件摘要](FILE_HASHES.json)
+工程基线为 `20a7c85c9162ea02d0b6434e81fdd7138c960e3c`。本轮修复清理时序测试并完成 CI 与冻结验证。两份依赖锁原字节保持，新增第三方运行时依赖为 0。 [Git 树摘要](VERSION.json) · [文件摘要](FILE_HASHES.json)
 
 ## 自有代码及第三方组件
 
 - OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。历史 UI 贡献和许可说明见 [THIRD_PARTY_UI.md](application/frontend/THIRD_PARTY_UI.md)。现用首页由代码绘制。旧界面视频、海报和独立字体文件不在本包。
 - 后端使用 [27 项精确依赖](deployment/requirements.lock)，含 FastAPI、Starlette、Pydantic、Uvicorn、httpx2 与测试工具。包内提供锁文件，Python 解释器、虚拟环境、wheelhouse 及操作系统工具由使用者准备。本次离线复验复用固定 CPython 3.12 venv。v2.5 的无头离线 CLI、v2.6 的许可证兼容矩阵引擎、v2.6.1 审计加固及 v2.7.0 组织策略与豁免治理均使用标准库与既有锁定依赖。策略验证复用 `jsonschema` 和 `pydantic`，账户存储使用标准库 SQLite。v2.8.0 的 Report V2 1.2 和 SARIF 导出复用同一组锁定依赖，新增第三方依赖为 0。
 - 预构建页面包含 React `19.2.8`、ReactDOM `19.2.8`、scheduler `0.27.0`（MIT）及 Tailwind CSS `4.3.3`（MIT）。圆形玻璃按钮改编自 cssbuttons-io / massive-mayfly-74（MIT）。署名及许可证见 [web/third-party-licenses.txt](web/third-party-licenses.txt)、[THIRD_PARTY_LICENSES/](THIRD_PARTY_LICENSES/) 和 [按钮许可](application/frontend/UIVERSE_CSSBUTTONS_IO_LICENSE.txt)。
-- 前端完整版本见 [pnpm-lock.yaml](application/frontend/pnpm-lock.yaml)。Vite `8.2.2`（MIT）、TypeScript `5.9.2`（Apache-2.0）用于构建或类型检查，所附上游许可证位于 `THIRD_PARTY_LICENSES/`。运行包包含预构建页面。Node `v24.22.3`、同锁依赖缓存和用于 pnpm 锁测试的 `yaml@2.9.0` 只作为包外离线复验输入。
+- 前端完整版本见 [pnpm-lock.yaml](application/frontend/pnpm-lock.yaml)。Vite `8.2.2`（MIT）、TypeScript `5.9.2`（Apache-2.0）用于构建或类型检查，所附上游许可证位于 `THIRD_PARTY_LICENSES/`。运行包包含预构建页面。Node `v26.13.1`、同锁依赖缓存和用于 pnpm 锁测试的 `yaml@2.9.0` 只作为包外离线复验输入。
 - 外部 ScanCode 与 Syft 适配代码保留，交付启动配置关闭外部扫描器，这些工具未随包分发。P6 基准样本来源及许可声明见 [冻结清单](application/benchmarks/p6_benchmark_manifest.json)。
 
 ## 容器构建依赖
@@ -16,17 +16,17 @@
 
 ## Web 产物清单
 
-八份 Web 文件共 1,424,456 B，Git tree 为 `00b575b25b6987e265f1e6756848a4117677df68`。前端专班构建与本轮同锁离线重建逐件一致。Playwright Core 1.62.1 和已安装的 Chrome 用于包外测试。
+八份 Web 文件共 1,453,958 B，Git tree 为 `c0bcff55dc9dbf618d13f3c49ff26299085a4f25`。同锁离线重建与前端专班产物逐件一致。Playwright Core 1.62.1 与 Chrome 158 用于隔离测试。
 
 | 包内路径 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| `web/about.html` | 898 | `b599f37f9183c7ce6de692027d522dbb1c2c209d392d4ed17f91e2a9908d5f44` |
-| `web/assets/main-4jhW0va9.css` | 451,479 | `74ec0d4bb2cf7833f968dd4ab3ca2dfdbe4a3e60aadf509f06707f5cab832324` |
-| `web/assets/main-D-yi5hCh.js` | 408,635 | `299657db6787abeb78157b4a703caecf5e11b0d43c5ea51f82fd08391bd09e92` |
-| `web/assets/p2-workbench-BBvEmK2p.js` | 316,863 | `98b7da3f62913cc6398ce2ebc9a16523b680638ba6922de7aff50333319e800a` |
+| `web/about.html` | 898 | `5e2fceab3bf8bb3c626a64f0a151fde6fff1cbcbb63886380641234c0d09cfb7` |
+| `web/assets/main-BGXdddAs.js` | 425,079 | `c66d9f3ff75b674b325b4ea7d7559c257813834dc85167e952a0aea5661d7c62` |
+| `web/assets/main-Ca4W1nGP.css` | 455,559 | `80ce7403a232e20521ae5f50f12515d6e2a74081e217d69808eb492a2d21bc00` |
 | `web/assets/p2-workbench-BpK-WfaC.css` | 50,269 | `52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2` |
+| `web/assets/p2-workbench-CFo17set.js` | 325,841 | `db79f12abf87294709b45c10e15b6bc5c917b26bd87c87a2801fa5e4d223621e` |
 | `web/assets/react-runtime-YahHAMAi.js` | 189,620 | `c5f08825cdca736a015fe6303f97a64ec1e4511a38b5f2f6f589ecb35e815c65` |
-| `web/index.html` | 898 | `b599f37f9183c7ce6de692027d522dbb1c2c209d392d4ed17f91e2a9908d5f44` |
+| `web/index.html` | 898 | `5e2fceab3bf8bb3c626a64f0a151fde6fff1cbcbb63886380641234c0d09cfb7` |
 | `web/third-party-licenses.txt` | 5,794 | `6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53` |
 
 ## 归档契约
@@ -55,7 +55,7 @@
 
 ### 工作台实证快照
 
-[封存实证快照](application/benchmarks/verified_evidence_summary.json) 为 5,158 B，SHA-256 `263bcc784b237c50f739589e7ed5fe86a0e6dd9c96badea116ab11bbd5ec7750`。该文件只读提供既往基准、模型消融和浏览器实测，TASK87 只用确定性替身。本轮保留原考卷、分割标签、义务规则及清单摘要。
+[封存实证快照](application/benchmarks/verified_evidence_summary.json) 为 5,158 B，SHA-256 `263bcc784b237c50f739589e7ed5fe86a0e6dd9c96badea116ab11bbd5ec7750`。该文件只读提供既往基准、模型消融和浏览器实测，TASK90B 只用确定性替身。本轮保留原考卷、分割标签、义务规则及清单摘要。
 
 ## Copyleft 全文测试夹具
 
@@ -100,6 +100,6 @@ Owner 仅批准下表六项继续作为上述固定上游 bundle 的嵌套内容
 
 ## 固定可选模型与数据边界
 
-固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。本包的普通启动、扫描、评估与 TASK84 冻结冷验调用模型 0 次。TASK74B 包外真机复消融在固定本机身份下完成 44 次真实生成，22 个开发例的 A2 全部首次采纳。原件位于 `output/releases/v2.10-task74b/ablation_live/ablation.json`，未随包分发。TASK69B 已在隔离环境使用该固定身份完成 22 个开发病例的真机消融，41 次真实生成均记录在包外 `output/releases/v2.9-task69b/`。TASK50 的结构化输出门禁使用确定性替身。
+固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。本轮离线启动、扫描、评估及 TASK90B v3.3.0 冻结冷验调用模型 0 次。TASK74B 包外真机复消融在固定本机身份下完成 44 次真实生成，22 个开发例的 A2 全部首次采纳。原件位于 `output/releases/v2.10-task74b/ablation_live/ablation.json`，未随包分发。TASK69B 已在隔离环境使用该固定身份完成 22 个开发病例的真机消融，41 次真实生成均记录在包外 `output/releases/v2.9-task69b/`。TASK50 的结构化输出门禁使用确定性替身。
 
 ZIP 仅包含清单绑定的跟踪文件与清单本身。Git 管理目录、依赖缓存、个人运行数据、账号数据库、私有日志、模型权重及旧界面媒体均排除。测试源码里的合成路径和密钥格式只用于验证拒收。Chrome 截图、评测原始交换、测试记录和临时数据均位于包外。

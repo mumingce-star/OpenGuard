@@ -153,20 +153,20 @@ def project_fact_view(run: Any) -> dict:
         shown = "、".join(root_expressions[:3])
         if len(root_expressions) > 3:
             shown += f"等{len(root_expressions)}种记录（不是合并后的许可表达式）"
-        root_text = f"根目录许可文件记录到：{shown}。这属于文件级许可观察，不表示条款原文与适用关系已核验，也不自动适用于依赖。"
+        root_text = f"根目录许可文件记录到：{shown}。请核对条款原文和适用范围，并为依赖分别确认许可证。"
     elif roots:
         root_text = "已有根目录许可文件观察，但记录未给出可识别的许可表达式；不据此推断授权。"
     else:
-        root_text = "本次结果尚未建立根目录许可文件观察；不等于仓库没有许可证。"
+        root_text = "本次扫描未记录根目录许可证文件，建议核对许可证存放位置和扫描范围。"
     group_text = "，".join(f"{GROUP_LABELS[key]}{counts[key]}条" for key in GROUP_LABELS if counts[key])
     component_text = (
-        f"组件共{len(records)}条：{group_text}。此分类依据声明字段或扫描位置，不代表最终交付范围。"
-        if records else "本次未记录组件，不能据此断言没有第三方依赖。"
+        f"组件共{len(records)}条：{group_text}。分类依据为声明字段和扫描位置，交付前请核对实际文件清单。"
+        if records else "本次扫描未记录组件，建议检查依赖清单和扫描范围。"
     )
     ai_count = len(data["ai_assets"])
     ai_text = (
         f"另有{ai_count}条AI资产记录，须独立检查授权条件。"
-        if ai_count else "本次未识别到AI资产记录，不等于不存在AI资产。"
+        if ai_count else "本次扫描未记录 AI 资产，建议核对模型、数据、素材和 API 清单。"
     )
     return {
         "view_version": VIEW_VERSION,

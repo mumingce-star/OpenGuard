@@ -13,7 +13,7 @@ from contextlib import contextmanager
 
 from pydantic import Field
 
-from app.ai.project import context as formal_context, validate as validate_formal_answer
+from app.ai.project import OBLIGATION_COMPLETION_CLAIM, context as formal_context, validate as validate_formal_answer
 from app.ai.p2_analysis import material_quote_candidates
 from app.ai.project_chat import BoundProjectQwen, ChatBudget, PROMPT_VERSION, PROMPT, output_schema
 from app.ai.ollama import MODEL_NAME, MANIFEST_DIGEST, OLLAMA_VERSION
@@ -22,6 +22,19 @@ from .contract import Binding, DTO, ID, SHA, Material, P2Error, canonical, diges
 from .store import P2Store
 
 VERSION = 'openguard-p2-project-chat/1'
+# Internal guards retain legacy negations for saved-model and new-model replies.
+# Only the immediately governed claim is cautious. A later claim is checked again.
+_COMPLETION_DOUBLE_NEGATION = re.compile(r'(?:并非|不是|并不是|不能说|不代表)\s*$')
+_COMPLETION_NEGATION = re.compile(
+    r'(?:不代表|不等(?:同)?于|并非|不能(?:认定|确认|说明|证明)|未确认)'
+    r'(?:该项目|本项目|该组件|本组件)?(?:是否)?\s*$'
+)
+_COMPLETION_PENDING_TAIL = re.compile(
+    r'^\s*(?:仍|尚|还)?(?:待|需|须|有待)(?:要)?(?:进一步|独立|人工)?(?:核实|核验|核对|确认)(?:$|[^\w]|[但却])'
+)
+_FILE_REQUIREMENT_NEGATION = r'不代表|不等于|不能要求|并非|未规定|未指定'
+_LICENSE_BODY_CAUTION = r'无法判断|不能判断|不能确认|无法确认|不足以判断|不能据此|不代表|不等于|尚不清楚'
+_UPLOAD_PATH_CAUTION = r'不能证明|不能确认|不代表|不等于|并非|无法确认|尚未确认|不能据此'
 USAGE_LABELS = (
     ('commercial', '涉及商业使用'), ('modified', '修改项目代码'),
     ('distributed', '向他人分发／交付'), ('network_service', '对外提供在线服务'),
@@ -173,17 +186,25 @@ def validate_usage_prose(answer, usage):
         'redistributed_assets': r'资源再分发|再分发(?:模型|数据|资源)',
         'source_disclosure': r'公开源码|公开源代码|开源发布',
     }
+    if OBLIGATION_COMPLETION_CLAIM.search(answer):
+        raise ValueError('p2_chat_unverified_completion')
     for sentence in re.split(r'[，,。；;！!？?\n]', answer):
         if not sentence.strip(): continue
         # A saved intention alone never establishes completed real-world acts.
+        previous_end = 0
         for completed in re.finditer(r'(?:已经|已)(?:对外|向客户|向他人)?(?:交付|分发|发布|上线|公开|完成训练|训练完成|履行义务|保留声明)', sentence):
-            prefix = sentence[:completed.start()]
+            prefix = sentence[previous_end:completed.start()]
+            previous_end = completed.end()
             # Negation must immediately govern this completion claim. It cannot
             # license a later affirmative claim or a double-negative assertion.
             unproven = re.search(r'未被证实\s*$', prefix)
-            if unproven and re.search(r'(?:并非|不是|并不是|不能说|不代表)\s*$', prefix[:unproven.start()]):
+            if unproven and _COMPLETION_DOUBLE_NEGATION.search(prefix[:unproven.start()]):
                 raise ValueError('p2_chat_unverified_completion')
-            if not unproven and not re.search(r'不代表|不等(?:同)?于|并非|不能(?:认定|确认|说明|证明)|未确认', prefix):
+            negated = _COMPLETION_NEGATION.search(prefix)
+            if negated and _COMPLETION_DOUBLE_NEGATION.search(prefix[:negated.start()]):
+                raise ValueError('p2_chat_unverified_completion')
+            inquiry = prefix.rstrip().endswith('是否') and _COMPLETION_PENDING_TAIL.match(sentence[completed.end():])
+            if not (unproven or negated or inquiry):
                 raise ValueError('p2_chat_unverified_completion')
         if re.match(r'\s*(?:如果|假设|若(?:后续|将来|计划|要|你|您)|需要确认|需确认)', sentence):
             continue
@@ -234,12 +255,12 @@ def validate_answer(raw, payload, guard):
         every_file = re.search(r'(?:所有|每(?:一)?(?:个|份)?).{0,18}(?:代码文件|源码文件|源文件|修改后代码|文件)'
                                r'.{0,18}(?:包含|保留|附带|添加|加入|放置|标注|注明).{0,15}(?:版权|许可|声明)', sentence)
         if (every_file and not re.search(r'哪些|是否', every_file.group())
-                and not re.search(r'不代表|不等于|不能要求|并非|未规定|未指定', sentence[max(0, every_file.start()-16):every_file.start()])):
+                and not re.search(_FILE_REQUIREMENT_NEGATION, sentence[max(0, every_file.start()-16):every_file.start()])):
             raise ValueError('p2_chat_each_file_obligation_unsupported')
         identical_location = re.search(
             r'(?:位置|文件头|页首).{0,12}(?:需|必须|应|要).{0,25}(?:LICENSE(?:\.TXT)?|原文|许可(?:证)?材料).{0,20}(?:一致|相同)'
             r'|(?:需|必须|应).{0,20}(?:原文|LICENSE(?:\.TXT)?).{0,15}(?:相同|同一).{0,8}(?:位置|文件头)', sentence, re.I)
-        if (identical_location and not re.search(r'不代表|不等于|不能要求|并非|未规定|未指定',
+        if (identical_location and not re.search(_FILE_REQUIREMENT_NEGATION,
                 sentence[max(0, identical_location.start()-16):identical_location.start()])):
             raise ValueError('p2_chat_statement_location_unsupported')
     has_license_body = any(
@@ -251,7 +272,7 @@ def validate_answer(raw, payload, guard):
         for sentence in re.split(r'[，,。；;\n]', value['answer']):
             claim = re.search(r'(?:许可(?:证|条款)?|条款|MIT|Apache|GPL|BSD|MPL).{0,30}(?:要求|允许|豁免|免除|义务|限制|无需|不必|必须)'
                               r'|(?:无需|不必|免于).{0,10}(?:交付源码|公开源码|公开源代码|保留声明|履行义务)', sentence, re.I)
-            if claim and not re.search(r'无法判断|不能判断|不能确认|无法确认|不足以判断|不能据此|不代表|不等于|尚不清楚', sentence[:claim.end()]):
+            if claim and not re.search(_LICENSE_BODY_CAUTION, sentence[:claim.end()]):
                 raise ValueError('p2_chat_license_body_required')
     for source in payload['evidence']:
         filename = source.get('uploaded_filename')
@@ -260,7 +281,7 @@ def validate_answer(raw, payload, guard):
         for sentence in re.split(r'[，,。；;\n]', value['answer']):
             claim = re.search(r'(?:项目根|仓库根|根目录|上游路径).{0,40}' + re.escape(filename)
                               + '|' + re.escape(filename) + r'.{0,20}(?:位于|就是|是|来自).{0,10}(?:项目根|仓库根|根目录|上游路径)', sentence, re.I)
-            if claim and not re.search(r'不能证明|不能确认|不代表|不等于|并非|无法确认|尚未确认|不能据此', sentence[max(0, claim.start()-16):claim.start()]):
+            if claim and not re.search(_UPLOAD_PATH_CAUTION, sentence[max(0, claim.start()-16):claim.start()]):
                 raise ValueError('p2_chat_upload_name_is_not_source_path')
     if re.search(r'(?:允许|可直接|可以直接)(?:商业使用|分发)|(?:来源可信|义务已履行|许可有效|授权有效)', value['answer']):
         raise ValueError('p2_chat_semantic_rejected')

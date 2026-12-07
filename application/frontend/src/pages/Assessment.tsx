@@ -380,7 +380,7 @@ export function Assessment({
                     checked={showAllHistory}
                     onChange={e => setShowAllHistory(e.target.checked)}
                   />
-                  查看其他评估版本的历史问答（旧答复不代表本版结论）
+                  查看其他评估版本的历史问答
                 </label>
 
                 <div className="og-chat-history">
@@ -492,7 +492,7 @@ export function Assessment({
                 <p>{evidence.path ?? evidence.url ?? evidence.label}</p>
                 <pre>{evidence.text ?? '未提供原文，请核对扫描证据。'}</pre>
               </>
-            ) : <p>本扫描未提供对应证据，不能据此确认授权。</p>}
+            ) : <p>本次扫描未附对应证据。请补充出处、准确版本和许可原文。</p>}
           </Panel>
         </div>
       )}

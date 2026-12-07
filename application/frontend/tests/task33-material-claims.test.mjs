@@ -367,7 +367,7 @@ test('legacy support cannot stand in for new UNKNOWN or COUNTER_EVIDENCE and his
  const boundary=all.find(n=>Object.hasOwn(n.props??{},'data-legacy-advice-boundary'));
  assert.match(renderedText(boundary),/未上传的NOTICE/);assert.match(renderedText(boundary),/不是新版材料来源闭包的替代品/);
  assert.match(renderedText(boundary),/UNKNOWN、COUNTER_EVIDENCE或NOTICE阻塞/);
- for(const card of all.filter(n=>n.type==='article'&&n.props.className==='has-basis'))assert.match(renderedText(card),/不能替代上方新版证据链/);
+ for(const card of all.filter(n=>n.type==='article'&&n.props.className==='has-basis'))assert.match(renderedText(card),/保留旧版初评.*当前用途判断请查看新版证据链/);
  assert.match(text,/已保存版本与下载/);assert.ok(all.some(n=>n.type==='a'&&n.props.href==='/exact/p2res_1'));
 });
 
@@ -428,13 +428,14 @@ test('TASK36 nonempty saved compatibility candidate and old preliminary support 
  const savedRender=task36NamedComponent(source,'SavedAdviceMainCard',{selectBoundSavedAdvice:p2.selectBoundSavedAdvice,usageFields:names,gapLabel:p2.gapLabel});
  const savedTree=savedRender(f),savedText=renderedText(savedTree);
  assert.match(savedText,/已保存的兼容性条件候选/);
- assert.match(savedText,/不是新版 v4 材料来源闭包结论/);
- assert.match(savedText,/不能覆盖新版 UNKNOWN、COUNTER_EVIDENCE 或 NOTICE 阻塞/);
- assert.match(savedText,/不表示已获许可/);
+ assert.match(savedText,/历史 Result 保存的条件与缺口.*新版 v4 结果查看当前材料来源/);
+ assert.match(savedText,/新版 UNKNOWN、COUNTER_EVIDENCE 和 NOTICE 阻塞继续按原状态保留/);
+ assert.match(savedText,/先核对尚未解决的缺口/);
+ assert.doesNotMatch(savedText,/已获取许可|已获许可|已获授权/);
  for(const row of selected.rows){
    for(const condition of row.conditions)assert.ok(savedText.includes(condition),'original conditions remain visible');
    const card=nodes(savedTree).find(n=>n.props?.['data-bound-advice-resource']===row.subject.resource_id);
-   assert.ok(card);assert.match(renderedText(card),/仅来自历史 Result 的此资源版本与用途/);
+   assert.ok(card);assert.match(renderedText(card),/仅适用于本条历史记录所列的资源版本和用途/);
  }
  const declarationSnapshot={scan_id:f.binding.scan_id,project_revision:f.binding.project_revision,
    resources:f.result.resources.map((r,i)=>({resource_id:r.subject.resource_id,version:r.subject.version,

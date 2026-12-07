@@ -1,8 +1,14 @@
+import { ScanModeBadge } from "../components/ScanModeNotice";
+import { ResourceFormatBadges } from "../components/ResourceFormatBadges";
+import { useDebouncedText } from "../hooks/useDebouncedText";
+import { inventoryWindow, readResourcePage, recordedResourceFormats, ResourcePaginationUnavailable,
+  resourcesFromPage, snapshotResourceFilters, type ResourceQuery } from "../services/resourceQuery";
+import { constraintScopeNote, type SourceFormat } from "../services/sourceFormats";
 import { ResourceInventoryDownload } from "../components/ResourceInventoryDownload";
-import { useEffect, useRef, useState } from "react";
-import type { Scan } from "../types/domain";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Resource, Scan } from "../types/domain";
 import { resourceTypes, severityLabels } from "../types/domain";
-import { filterResources, resourceCsv } from "../services/model";
+import { resourceCsv } from "../services/model";
 import { groupObservedRoots, resourceRoot, unmappedRoot } from "../services/projectCoverage";
 import { RootCoverageMap, unknownRootLabel } from "../components/ProjectRootCoverage";
 import {
@@ -43,16 +49,72 @@ export function Resources({
   const requestedRoot = query.get("root") ?? "";
   const selectedRoot = requestedRoot === unmappedRoot || scan.projectRoots?.some(root => root.root_path === requestedRoot)
     ? requestedRoot : "";
+  function changeFilter(name: string, value: string) {
+    filter("resource_offset", "");
+    filter("resource_id", "");
+    filter(name, value);
+  }
   function chooseRoot(path: string) {
     filter("resource_view", "all");
-    filter("root", path);
+    changeFilter("root", path);
   }
-  const inventoryLink = ["q", "type", "risk", "unknown", "resource_id", "group", "ecosystem", "detected_by"].some(key => !!query.get(key));
+  const inventoryLink = ["q", "type", "risk", "unknown", "resource_id", "group", "root", "ecosystem", "detected_by", "resource_limit", "resource_offset"].some(key => !!query.get(key));
   const dependencyView = canReadDependencies && (view === "dependencies" || (view !== "all" && !inventoryLink));
-  const inventory = filterResources(scan, query);
-  const rows = selectedRoot ? inventory.filter(item =>
-    (resourceRoot(scan.resourceRootMap, item.id) ?? unmappedRoot) === selectedRoot) : inventory;
-  const resource = rows.find(item => item.id === query.get("resource_id")) ?? rows[0];
+  const inputQ = Array.from(query.get("q") ?? "").slice(0, 200).join("");
+  const keyword = useDebouncedText(inputQ);
+  const pageSize = query.get("resource_limit") === "50" ? 50 : 25;
+  const fromRoute = Number(query.get("resource_offset") ?? 0);
+  const wantedOffset = Number.isSafeInteger(fromRoute) && fromRoute >= 0 && fromRoute <= 100000 ? fromRoute : 0;
+  const wantedEco = query.get("ecosystem");
+  const ecosystem = (["npm", "pypi", "golang", "cargo", "maven"] as const).find(value => value === wantedEco);
+  const wantedType = query.get("type");
+  const hasLocalFilters = Boolean(query.get("risk") || query.get("unknown") === "1" ||
+    query.get("detected_by") || selectedRoot === unmappedRoot || (wantedType && wantedType !== "Package") ||
+    (wantedEco && !ecosystem));
+
+  const [attempt, setAttempt] = useState(0);
+  const [localOverride, setLocalOverride] = useState(false);
+  const [loaded, setLoaded] = useState<{ key: string; rows?: Resource[]; total?: number; error?: string; unavailable?: string }>();
+  const useServer = canReadDependencies && !dependencyView && !hasLocalFilters && !localOverride;
+  const kind = wantedType === "Package" ? "component" : undefined;
+  const options = useMemo<ResourceQuery>(() => ({
+    limit: pageSize, offset: wantedOffset, rootPath: selectedRoot || undefined, kind, ecosystem, q: keyword,
+  }), [pageSize, wantedOffset, selectedRoot, kind, ecosystem, keyword]);
+  const requestKey = JSON.stringify([scan.id, scan.finishedAt, options, attempt]);
+  useEffect(() => {
+    if (!useServer || inputQ !== keyword) return;
+    const controller = new AbortController();
+    void readResourcePage(scan.id, options, controller.signal).then(response => {
+      if (!controller.signal.aborted) setLoaded({ key: requestKey, rows: resourcesFromPage(scan, response), total: response.total_count });
+    }).catch(failure => {
+      if (controller.signal.aborted) return;
+      const message = failure instanceof Error ? failure.message : "无法读取资源分页。";
+      setLoaded(failure instanceof ResourcePaginationUnavailable
+        ? { key: requestKey, unavailable: message } : { key: requestKey, error: message });
+    });
+    return () => controller.abort();
+  }, [useServer, inputQ, keyword, scan, options, requestKey]);
+
+  const current = loaded?.key === requestKey && inputQ === keyword ? loaded : undefined;
+  const local = !useServer || Boolean(current?.unavailable);
+  const localRows = local && !dependencyView ? snapshotResourceFilters(scan, new URLSearchParams({
+    ...Object.fromEntries(query), q: keyword,
+  }), selectedRoot) : [];
+  const offset = local ? Math.min(wantedOffset, Math.floor(Math.max(0, localRows.length - 1) / pageSize) * pageSize) : wantedOffset;
+  const rows = local ? localRows.slice(offset, offset + pageSize) : current?.rows ?? [];
+  const total = local ? localRows.length : current?.total ?? 0;
+  const page = inventoryWindow(total, pageSize, offset, rows.length);
+  const selectedId = query.get("resource_id");
+  const exactResource = rows.find(item => item.id === selectedId);
+  const offPageResource = selectedId && !exactResource ? scan.resources.find(item => item.id === selectedId) : undefined;
+  const resource = exactResource || offPageResource || rows[0];
+  const evidencePaths = useMemo(() => new Map(scan.evidence.map(item => [item.id, item.path])), [scan.evidence]);
+  const formats = (item: Resource) => recordedResourceFormats(item, evidencePaths);
+  const busy = useServer && !current;
+  function switchPage(next: number) {
+    filter("resource_id", "");
+    filter("resource_offset", next === 0 ? "" : String(next));
+  }
   const grouped = canReadDependencies && query.get("group") === "roots";
   const ecosystems = [...new Set(scan.resources.map(item => item.ecosystem || "unknown"))].sort();
   const sources = [...new Set(scan.resources.flatMap(item => item.detectedBy ?? []))].sort();
@@ -76,16 +138,17 @@ export function Resources({
             onDownload={() =>
               download(
                 scan.id + "-filtered-resources.csv",
-                resourceCsv(scan, rows),
+                resourceCsv(scan, localRows),
                 "text/csv;charset=utf-8",
                 notify,
               )
             }
           >
-            <span className="og-resource-export-label">导出筛选结果 <small>CSV（{rows.length}）</small></span>
+            <span className="og-resource-export-label">导出筛选结果 <small>CSV（{localRows.length}）</small></span>
           </DownloadControl>
         }
       />
+      <ScanModeBadge mode={scan.scanMode} />
       {canReadDependencies && <RootCoverageMap scan={scan} selected={selectedRoot} onSelect={chooseRoot} />}
       {limits.length > 0 && <section className="og-resource-coverage" aria-label="多根扫描覆盖">
         <strong>{scan.status === "partial" ? "扫描部分完成" : "扫描覆盖限制"}</strong>
@@ -108,8 +171,9 @@ export function Resources({
             ref={searchInput}
             type="search"
             value={query.get("q") ?? ""}
-            onChange={(e) => filter("q", e.target.value)}
-            placeholder="名称、版本、来源…"
+            onChange={(e) => changeFilter("q", e.target.value)}
+            maxLength={200}
+            placeholder="名称、版本、PURL 或证据路径"
           /><kbd>⌘K</kbd></span>
         </label>
         <label className="og-field">
@@ -117,7 +181,7 @@ export function Resources({
           <select
             aria-label="类型"
             value={query.get("type") ?? ""}
-            onChange={(e) => filter("type", e.target.value)}
+            onChange={(e) => changeFilter("type", e.target.value)}
           >
             <option value="">全部类型</option>
             {resourceTypes.map((t) => (
@@ -130,7 +194,7 @@ export function Resources({
           <select
             aria-label="风险筛选"
             value={query.get("risk") ?? ""}
-            onChange={(e) => filter("risk", e.target.value)}
+            onChange={(e) => changeFilter("risk", e.target.value)}
           >
             <option value="">全部资源</option>
             <option value="any">有关联风险</option>
@@ -143,7 +207,7 @@ export function Resources({
         </label>
         <Checkbox
             checked={query.get("unknown") === "1"}
-            onChange={(e) => filter("unknown", e.target.checked ? "1" : "")}
+            onChange={(e) => changeFilter("unknown", e.target.checked ? "1" : "")}
           >
           仅许可待确认
         </Checkbox>
@@ -152,24 +216,48 @@ export function Resources({
         <Checkbox checked={grouped} onChange={event => filter("group", event.target.checked ? "roots" : "")}>
           按权威根目录分组
         </Checkbox>
-        <label className="og-field">包生态<select value={query.get("ecosystem") ?? ""} onChange={event => filter("ecosystem", event.target.value)}>
+        <label className="og-field">包生态<select value={query.get("ecosystem") ?? ""} onChange={event => changeFilter("ecosystem", event.target.value)}>
           <option value="">全部生态</option>
           {ecosystems.map(item => <option key={item} value={item}>{item === "unknown" ? "生态未记录" : item}</option>)}
         </select></label>
-        <label className="og-field">证据发现方式<select value={query.get("detected_by") ?? ""} onChange={event => filter("detected_by", event.target.value)}>
+        <label className="og-field">证据发现方式<select value={query.get("detected_by") ?? ""} onChange={event => changeFilter("detected_by", event.target.value)}>
           <option value="">全部发现方式</option>
           {sources.map(source => <option key={source} value={source}>{source}</option>)}
           {scan.resources.some(item => !item.detectedBy?.length) && <option value="__missing__">发现方式未记录</option>}
         </select></label>
       </div>}
-      <p className="og-list-context">当前筛选显示 {rows.length} / {scan.resources.length} 项资源<span>筛选不改变扫描事实与许可核验状态</span></p>
+      <div className="og-v33-inventory-toolbar" aria-label="资源分页">
+        <label className="og-field">每页资源数<select value={pageSize} onChange={event => changeFilter("resource_limit", event.target.value)}>
+          <option value="25">25</option><option value="50">50</option>
+        </select></label>
+        <p role="status">{busy ? "正在读取资源分页…" : current?.error && !local ? "当前分页读取失败"
+          : <>当前显示 {page.first}–{page.last} / 总匹配 {total} 项 <small>{local ? " · 按已加载快照分页" : " · 服务端分页"}</small></>}</p>
+        <div className="og-actions">
+          <button type="button" disabled={busy || page.previous === null} onClick={() => page.previous !== null && switchPage(page.previous)}>资源上一页</button>
+          <button type="button" disabled={busy || page.next === null} onClick={() => page.next !== null && switchPage(page.next)}>资源下一页</button>
+        </div>
+      </div>
+      {current?.unavailable && <p className="og-v32-note">{current.unavailable}</p>}
+      {hasLocalFilters && canReadDependencies && <p className="og-v33-client-label">此筛选按已加载快照计算。根范围仅以记录的唯一归属计算。</p>}
+      {current?.error && !local && <div className="og-v32-note" role="alert">
+        <p>{current.error}</p><div className="og-actions">
+          <button type="button" onClick={() => setAttempt(value => value + 1)}>重试资源分页</button>
+          <button type="button" onClick={() => { switchPage(0); setLocalOverride(true); }}>用当前快照分页</button>
+        </div>
+      </div>}
+      {localOverride && <button type="button" onClick={() => { switchPage(0); setLocalOverride(false); setAttempt(value => value + 1); }}>
+        恢复服务端分页
+      </button>}
       {!grouped && aiRows.length > 0 && <Panel
         title={`模型与数据集资源卡片 · ${aiRows.length}`}
         caption="Resource、Profile 与 Evidence 分层展示；Profile 缺失不会由名称、Logo、provider 或 source URL 补造。"
       >
         <div className="og-ai-resource-grid">
           {aiRows.map(item => (
-            <AIResourceCard key={item.id} scan={scan} resource={item} onEvidence={() => selectResource(item.id)} />
+            <div key={item.id} className="og-v33-ai-resource">
+              <AIResourceCard scan={scan} resource={item} onEvidence={() => selectResource(item.id)} />
+              <ResourceFormatBadges formats={formats(item)} verified={item.sourceFormats !== undefined} />
+            </div>
           ))}
         </div>
       </Panel>}
@@ -178,18 +266,21 @@ export function Resources({
         caption={grouped ? "目录来自扫描响应的权威归属映射。"
           : scan.mode === "api" ? "筛选仅影响当前页面，下载包含完整资源清单" : "全量任务快照 · CSV 仅包含当前筛选结果"}
       >
-        {!sections.length ? (
+        {busy || (current?.error && !local) ? null : !sections.length ? (
           <Empty title={grouped ? "没有符合条件的资源" : "没有符合条件的其他资源"} detail="尝试调整搜索和筛选条件。" />
         ) : (
           <div className="og-resource-list">
-            {sections.map(section => <ResourceSection key={section.key} label={section.label} rows={section.rows} scan={scan} select={selectResource} selected={resource?.id}/>)}
+            {sections.map(section => <ResourceSection key={section.key} label={section.label} rows={section.rows} scan={scan} formats={formats} select={selectResource} selected={resource?.id}/>)}
           </div>
         )}
       </Panel>
-      {resource && (
+      {resource && !busy && !(current?.error && !local) && (
         <aside className="og-v3-inspector" aria-label="资源证据速览"><header><h2>{resource.name} @ {resource.version??'版本未获取'} 证据速览</h2><button type="button" onClick={()=>void copyText(resource.id,notify)}>复制 资源 ID</button></header><div className="og-v3-inspector-body"><div className="og-v3-kv-grid"><div><small>Package URL</small><strong>{'未提供独立 PURL'}</strong></div><div><small>精确定位位置</small><strong>{(()=>{const e=scan.evidence.find(e=>resource.evidenceIds.includes(e.id));return e?`${e.path??e.label}${e.startLine?': L'+e.startLine:''}`:'未提供';})()}</strong></div><div><small>扫描观测许可</small><strong>{resource.license??'未知'} · {factVerificationLabels[resource.licenseVerification??'unknown']}</strong></div><div><small>关联原始线索</small><strong>{resource.evidenceIds.length} 条引用</strong></div></div>
+          {offPageResource && <p className="og-v33-client-label">已打开指定资源证据。此资源不在当前列表页。</p>}
+          <ResourceFormatBadges formats={formats(resource)} verified={resource.sourceFormats !== undefined} />
+          {formats(resource).includes("constraints-txt") && <p className="og-v32-note">{constraintScopeNote}</p>}
           <EvidenceReader key={resource.id} scan={scan} ids={resource.evidenceIds} />
-          <p className="og-v3-boundary">核验边界：清单中的许可声明不代表完整原文或授权证明，未知与待核验状态保持不变。</p>
+          <p className="og-v3-boundary">这里展示清单记录的许可声明。请打开对应版本的许可原文，核对适用范围与待确认项。</p>
           <details><summary>完整资源身份与来源</summary>
           <dl className="og-meta">
             <dt>资源 ID</dt>
@@ -239,10 +330,27 @@ export function Resources({
 }
 const resourceSectionLabels: Record<string, string> = { Package: "代码组件", Model: "模型", Dataset: "数据集", API: "接口", Service: "服务", Asset: "素材" };
 
-function ResourceSection({ label, rows, scan, select, selected }: { label: string; rows: Scan["resources"]; scan: Scan; select: (id: string) => void; selected?:string }) {
-  const [open, setOpen] = useState(true), [page, setPage] = useState(0);
-  const key=rows.map(r=>r.id).join('|');
-  useEffect(()=>setPage(0),[key]);
-  const current=Math.min(page,Math.max(0,Math.ceil(rows.length/10)-1)),visible=rows.slice(current*10,current*10+10);
-  return <section className="og-resource-section"><button className="og-risk-preview" aria-expanded={open} onClick={() => setOpen(v => !v)}><div><strong>{label}</strong><small>{rows.length} 项资源</small></div><span>{open ? "收起" : "展开"}</span></button>{open && <><div className="og-resource-head"><span>名称 / 版本</span><span>观测许可</span><span>来源</span><span>线索</span></div>{visible.map(r => <button className={'og-resource-row'+(selected===r.id?' is-selected':'')} aria-pressed={selected===r.id} key={r.id} onClick={() => select(r.id)}><div><strong>{r.name}</strong><small>{r.version ?? "版本未获取"}</small></div><span>{r.license ?? "许可未获取"}<small>{factVerificationLabels[r.licenseVerification ?? "unknown"]}</small></span><span title={r.origin??''}>{r.origin ?? "来源未获取"}<small>{scan.evidence.filter(e => r.evidenceIds.includes(e.id)).map(e => e.path ?? e.url ?? e.label).join("；") || "证据不足"}</small></span><span>{scan.risks.filter(x => x.resourceId === r.id).length} →</span></button>)}<footer className="og-v3-panel-foot"><span>显示第 {current*10+1}–{current*10+visible.length} 项，共 {rows.length} 项</span><div className="og-actions"><button disabled={current===0} onClick={()=>setPage(current-1)}>上一页</button><button disabled={(current+1)*10>=rows.length} onClick={()=>setPage(current+1)}>下一页 →</button></div></footer></>}</section>;
+function ResourceSection({ label, rows, scan, formats, select, selected }: {
+  label: string; rows: Resource[]; scan: Scan; formats: (item: Resource) => SourceFormat[];
+  select: (id: string) => void; selected?: string;
+}) {
+  const [open, setOpen] = useState(true);
+  return <section className="og-resource-section">
+    <button className="og-risk-preview" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      <div><strong>{label}</strong><small>本页 {rows.length} 项资源</small></div><span>{open ? "收起" : "展开"}</span>
+    </button>
+    {open && <>
+      <div className="og-resource-head"><span>名称 / 版本</span><span>观测许可</span><span>来源</span><span>线索</span></div>
+      {rows.map(resource => <button key={resource.id} type="button"
+        className={"og-resource-row" + (selected === resource.id ? " is-selected" : "")}
+        aria-pressed={selected === resource.id} data-resource-id={resource.id} onClick={() => select(resource.id)}>
+        <span><strong>{resource.name}</strong><small>{resource.version ?? "版本未获取"}</small></span>
+        <span>{resource.license ?? "许可未获取"}<small>{factVerificationLabels[resource.licenseVerification ?? "unknown"]}</small></span>
+        <span title={resource.origin ?? ""}>{resource.origin ?? "来源未获取"}
+          <ResourceFormatBadges formats={formats(resource)} verified={resource.sourceFormats !== undefined} />
+        </span>
+        <span>{scan.risks.filter(risk => risk.resourceId === resource.id).length} →</span>
+      </button>)}
+    </>}
+  </section>;
 }

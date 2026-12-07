@@ -38,14 +38,14 @@ export function presentDiagnostic(diagnostic: ScanDiagnostic): ProductDiagnostic
   if (diagnostic.code === 'pipeline_stage_failed') {
     return {
       title: '扫描阶段执行失败',
-      detail: '当前阶段未能完成，不能据此判断未处理部分没有风险。请保留已有结果，并按下方阶段和错误原文定位原因；重新查询不会重新提交扫描。',
+      detail: '当前阶段执行失败，未处理部分仍待扫描。请保留已有结果，按阶段和错误原文排查。重新查询只读取本次任务状态。',
     };
   }
 
   if (diagnostic.code === 'zip_ingestion_failed') {
     return {
       title: 'ZIP 输入读取失败',
-      detail: '压缩包未能完成安全读取，后续扫描可能尚未开始。这不是许可证不允许使用；请依据错误原文检查输入格式、路径或大小限制。',
+      detail: '压缩包未能完成安全读取，后续扫描可能尚未开始。请按错误原文检查输入格式、路径或大小限制。',
     };
   }
 
@@ -87,14 +87,14 @@ export function presentDiagnostic(diagnostic: ScanDiagnostic): ProductDiagnostic
   if (diagnostic.code === 'scan_incomplete') {
     return {
       title: '报告基于部分扫描结果生成',
-      detail: '当前已有结果可以查看，但不能据此认为整个仓库已经完整覆盖。',
+      detail: '已有结果可查看。请按扫描诊断补查未覆盖的目录和依赖。',
     };
   }
 
   const stage = diagnostic.stage ? `“${diagnostic.stage}”阶段` : '扫描过程中';
   return {
     title: '扫描执行诊断',
-    detail: `${stage}记录到问题；具体原因以保存的错误原文为准，不能仅凭此项推断为许可禁止、完整覆盖或可以自动重试。`,
+    detail: `${stage}记录到问题。请查看保存的错误原文，核对影响范围和恢复选项。`,
   };
 }
 
@@ -104,7 +104,7 @@ function projectFact(line: string): ProjectFactCard | null {
     return {
       label: '许可证线索',
       value: root[1],
-      note: '仅为根目录文件级许可观察；适用关系仍待核验，不自动适用于第三方依赖。',
+      note: '请核对根许可的适用范围，再为第三方依赖分别确认许可。',
     };
   }
 
@@ -112,33 +112,33 @@ function projectFact(line: string): ProjectFactCard | null {
     return {
       label: '许可证线索',
       value: '已发现根目录许可线索',
-      note: '当前记录尚不能确认具体授权关系。',
+      note: '请查看对应许可原文，核对授权对象与用途。',
     };
   }
 
-  if (line.startsWith('本次结果尚未建立根目录许可文件观察')) {
+  if (/^本次(?:结果尚[未]建立根目录许可文件观察|扫描未记录根目录许可证文件)/.test(line)) {
     return {
       label: '许可证线索',
-      value: '暂未建立根目录许可观察',
-      note: '这不等于仓库不存在许可证。',
+      value: '本次未记录根目录许可证文件',
+      note: '请核对许可证的存放位置和扫描范围。',
     };
   }
 
-  const components = line.match(/^组件共(\d+)条：(.+?)。此分类/);
+  const components = line.match(/^组件共(\d+)条：(.+?)。(?:此分类|分类依据)/);
   if (components) {
     return {
       label: '组件声明',
       value: `${components[1]} 条组件记录`,
       detail: components[2],
-      note: '这里反映声明字段或扫描位置，不代表最终使用或交付范围已经核验。',
+      note: '分类来自声明字段或扫描位置。请用实际交付清单核对适用范围。',
     };
   }
 
-  if (line.startsWith('本次未记录组件')) {
+  if (/^本次(?:扫描)?未记录组件/.test(line)) {
     return {
       label: '组件声明',
       value: '本次未记录组件',
-      note: '不能据此断言项目没有第三方依赖。',
+      note: '请检查依赖清单和扫描范围。',
     };
   }
 
@@ -151,11 +151,11 @@ function projectFact(line: string): ProjectFactCard | null {
     };
   }
 
-  if (line.startsWith('本次未识别到AI资产记录')) {
+  if (/^本次(?:未识别到AI资产记录|扫描未记录 AI 资产)/.test(line)) {
     return {
       label: 'AI 资产',
       value: '本次未识别到 AI 资产记录',
-      note: '这不等于项目一定不存在 AI 资产。',
+      note: '请核对模型、数据、素材及 API 清单。',
     };
   }
 

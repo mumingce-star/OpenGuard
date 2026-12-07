@@ -36,6 +36,7 @@ from app.api.models import (
     ErrorEnvelope,
     GitScanCreateRequest,
     ResourceFilters,
+    ResourcePage,
     ResourcesResponse,
     RiskFilters,
     RisksResponse,
@@ -43,7 +44,7 @@ from app.api.models import (
     ScanRunStatusView,
     ZipScanCreateFields,
 )
-from app.api.service import APPLICATION_VERSION, ApiError, DependencyEvidencePage, ScanApiService
+from app.api.service import APPLICATION_VERSION, ApiError, DependencyEvidencePage, FormattedDependencyEvidencePage, ScanApiService
 from app.licenses.compatibility_models import LicenseCompatibilityResponse
 from app.api.git_scan import GitScanRuntime
 from app.api.zip_scan import MULTIPART_REQUEST_MAX_BYTES, RequestBodyTooLarge, ZipScanRuntime
@@ -181,17 +182,20 @@ def _router() -> APIRouter:
                 )
             reservation = runtime.reserve_upload_capacity()
             try:
-                async with request.form(max_files=1, max_fields=3, max_part_size=64 * 1024 * 1024) as form:
+                async with request.form(max_files=1, max_fields=4, max_part_size=64 * 1024 * 1024) as form:
                     grouped: dict[str, list[object]] = {}
                     for key, value in form.multi_items():
                         grouped.setdefault(key, []).append(value)
-                    if set(grouped) - {"source_type", "idempotency_key", "file", "usage"}:
+                    if set(grouped) - {"source_type", "idempotency_key", "file", "usage", "single_root"}:
                         raise ValueError
                     if len(grouped.get("source_type", [])) != 1 or len(grouped.get("file", [])) != 1:
                         raise ValueError
                     if len(grouped.get("idempotency_key", [])) > 1:
                         raise ValueError
                     if len(grouped.get("usage", [])) > 1:
+                        raise ValueError
+                    modes = grouped.get("single_root", ["false"])
+                    if len(modes) != 1 or not isinstance(modes[0], str) or modes[0] not in {"true", "false"}:
                         raise ValueError
                     usage = grouped.get("usage", [None])[0]
                     if usage is not None and (not isinstance(usage, str) or len(usage)>2048):
@@ -207,6 +211,7 @@ def _router() -> APIRouter:
                         source_type=source_type,
                         idempotency_key=idempotency,
                         usage=json.loads(usage) if usage is not None else None,
+                        single_root=modes[0] == "true",
                     )
                     return await runtime.submit(upload, fields, service, background_tasks, reservation=reservation)
             except ApiError:
@@ -333,15 +338,23 @@ def _router() -> APIRouter:
     ) -> ScanRunStatusView:
         return service.status(scan_id)
 
-    @router.get("/scans/{scan_id}/resources", response_model=ResourcesResponse, responses=_ERROR_RESPONSES)
+    @router.get("/scans/{scan_id}/resources", response_model=ResourcePage | ResourcesResponse, responses=_ERROR_RESPONSES)
     def get_resources(
         scan_id: str,
+        request: Request,
         service: Annotated[ScanApiService, Depends(_service)],
         kind: Annotated[Literal["component", "ai_asset"] | None, Query()] = None,
         ecosystem: Annotated[Ecosystem | None, Query()] = None,
         provider: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
         verification_status: Annotated[VerificationStatus | None, Query()] = None,
-    ) -> ResourcesResponse:
+        root_path: Annotated[str | None, Query(min_length=1, max_length=1024)] = None,
+        q: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+        limit: Annotated[int | None, Query(ge=1, le=100)] = None,
+        offset: Annotated[int | None, Query(ge=0, le=100_000)] = None,
+    ) -> ResourcePage | ResourcesResponse:
+        query = request.query_params
+        if set(query) - {"kind", "ecosystem", "provider", "verification_status", "root_path", "q", "limit", "offset"} or len(query.multi_items()) != len(query):
+            raise ApiError(status_code=400, code="invalid_argument", message="Invalid resource query parameters.", reason="query_invalid")
         return service.resources(
             scan_id,
             ResourceFilters(
@@ -350,10 +363,11 @@ def _router() -> APIRouter:
                 provider=provider,
                 verification_status=verification_status,
             ),
+            root_path=root_path, q=q, limit=limit, offset=offset,
         )
 
     @router.get(
-        "/scans/{scan_id}/dependency-evidence", response_model=DependencyEvidencePage,
+        "/scans/{scan_id}/dependency-evidence", response_model=FormattedDependencyEvidencePage | DependencyEvidencePage,
         responses={**_ERROR_RESPONSES, 400: {"model": ErrorEnvelope}, 401: {"model": ErrorEnvelope}},
     )
     def get_dependency_evidence(
@@ -362,19 +376,21 @@ def _router() -> APIRouter:
         source: Annotated[DependencySource | None, Query()] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
         cursor: Annotated[str | None, Query(max_length=2048)] = None,
-    ) -> DependencyEvidencePage:
+        format: Annotated[str | None, Query()] = None,
+        q: Annotated[str | None, Query()] = None,
+    ) -> FormattedDependencyEvidencePage | DependencyEvidencePage:
         account_id = getattr(request.state, "local_account_id", None)
         if not isinstance(account_id, str) or not ACCOUNT_ID.fullmatch(account_id):
             raise ApiError(status_code=401, code="auth_login_required",
                            message="Sign in to read dependency evidence.", reason="login_required")
         query = request.query_params
-        if set(query) - {"source", "limit", "cursor"} or len(query.multi_items()) != len(query):
+        if set(query) - {"source", "limit", "cursor", "format", "q"} or len(query.multi_items()) != len(query):
             raise ApiError(status_code=400, code="dependency_evidence_query_invalid",
                            message="Use one value for each supported query parameter.", reason="query_invalid")
         response.headers["Cache-Control"] = "private, no-store"
         return service.dependency_evidence(
             scan_id, account_id=account_id, cursor_key=request.app.state.history_cursor_key,
-            source=source, limit=limit, cursor=cursor,
+            source=source, limit=limit, cursor=cursor, format=format, q=q,
         )
 
     @router.get(

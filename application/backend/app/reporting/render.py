@@ -408,8 +408,8 @@ details {{ margin:10px 0 }} summary {{ cursor:pointer; padding:8px; background:#
 <p>{escape(REPORT_DISCLAIMER)}</p></header>
 <nav aria-label="报告目录"><a href="#report-0">01 执行摘要</a><a href="#report-1">02 风险清单</a><a href="#report-2">03 第三方资源</a><a href="#report-3">04 模型与数据集</a><a href="#report-4">05 整改建议</a><a href="#report-5">06 证据附录</a></nav>
 <main><section id="report-0"><h2>01 / 执行摘要</h2><p>终态：{escape(run.status.value)}；阶段：{escape(run.stage.value)}；发现 {grouping['finding_count']} 条，涉及 {grouping['resource_count']} 项唯一资源；问题大类 {len(set(group['category_id'] for group in groups))} 个，等价情境组 {len(groups)} 个；严重度：{escape(severity_text)}。</p>
-<p>优先核验较高等级条目、证据不足与扫描未覆盖项。进度 {run.progress}% 表示处理流程进度，不表示许可证正确率或仓库覆盖率。</p></section>
-<section id="report-1"><h2>02 / 风险清单</h2><p class="print-note">完整离线明细：屏幕上可逐组展开；打印或保存 PDF 时将显示全部成员明细。</p>{''.join(category_blocks) or '<p>当前结果没有可展示的规则风险；这不等于项目已通过许可证合规核验。</p>'}</section>
+<p>当前处理进度为 {run.progress}%。请优先核对高等级条目、证据缺口和未覆盖范围。</p></section>
+<section id="report-1"><h2>02 / 风险清单</h2><p class="print-note">完整离线明细：屏幕上可逐组展开；打印或保存 PDF 时将显示全部成员明细。</p>{''.join(category_blocks) or '<p>当前结果未记录规则风险。请核对扫描覆盖范围和许可证原文。</p>'}</section>
 <section id="report-2"><h2>03 / 第三方资源</h2><details><summary>展开 {len(resource_rows)} 项资源完整清单</summary>{_html_raw_table(("资源名称 / 版本","类型 / 许可","来源","关联发现数","源证据"), resource_rows, empty="未识别到资源。")}</details></section>
 <section id="report-3"><h2>04 / 模型与数据集</h2>{model_asset_index}</section>
 <section id="report-4"><h2>05 / 整改建议</h2><p>每组建议仅在此处完整列出；风险明细通过组 ID 引用。建议不改变扫描事实、等级、许可或证据。</p>{''.join(advice_blocks) or '<p>暂无整改建议。</p>'}</section>

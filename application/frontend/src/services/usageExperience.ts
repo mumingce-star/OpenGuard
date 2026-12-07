@@ -33,7 +33,7 @@ export function localResultText(brief: Brief) {
 }
 export function permissionBoundary(brief: Brief) {
  const supported=brief.local_results.filter(r=>r.supported_permission===true).length;
- return supported?`其中 ${supported} 条资源记录已有当前规则下的局部许可支持，仍须满足对应条件；这不代表项目整体已获确认。`:'当前仍有许可或适用范围待核对。';
+ return supported?`其中 ${supported} 条资源记录已有当前规则下的局部许可支持。请核对这些资源的适用条件，并逐项核查其余资源。`:'当前仍有许可或适用范围待核对。';
 }
 export function obligationResources(obligation:BriefObligation,brief:Brief) {
  if(!Array.isArray(obligation.resource_ids)||!obligation.resource_ids.length)return '关联对象尚未定位';
@@ -48,8 +48,8 @@ export function materialProgress(brief: Brief) {
  const versions=brief.resolution_observations.filter(o=>o.atomic_facts.version_located).length;
  const documents=brief.resolution_observations.filter(o=>o.atomic_facts.document_acquired).length;
  return {versions,documents,remaining:brief.gaps.length,
-  summary:brief.resolution_observations.length?`已定位 ${versions} 份组件版本材料，取得 ${documents} 份许可正文。`:'这份结果未附加本地查找材料；不代表原评估没有证据。',
-  formal:'正式评估未改变；找到材料不等于已核验授权。',
+  summary:brief.resolution_observations.length?`已定位 ${versions} 份组件版本材料，取得 ${documents} 份许可正文。`:'这份结果未附加本地查找材料。请回到原评估查看已保存证据。',
+  formal:'正式评估保留原版。请核对新材料与当前对象的授权关系。',
   next:brief.gaps.some(g=>g.owner==='reviewer')?'继续核对材料与项目的适用关系，交由审核确认。':brief.gaps.some(g=>g.owner==='user')?'确认实际用途和交付范围，再生成新评估。':'核对已有材料；必要时交由审核确认。'};
 }
 const gapLabels:Record<string,[string,string]>={
@@ -66,7 +66,7 @@ const gapLabels:Record<string,[string,string]>={
  BUDGET_EXHAUSTED:['查找达到处理上限','查看已找到的材料，分批核对剩余范围。'],
  MATERIAL_ENCODING_UNSUPPORTED:['材料编码无法读取','提供可读的许可正文，保留来源和版本信息。'],
  HUMAN_REVIEW_REQUIRED:['许可适用关系需要审核','找到正文后，仍需确认它是否适用于当前组件和用途。'],
- RULE_NOT_COVERED:['当前检查能力未覆盖此问题','交由审核确认；不能据此宣称许可通过。'],
+ RULE_NOT_COVERED:['当前检查能力未覆盖此问题','请交由人工审核并记录适用的许可条款。'],
  SCAN_COVERAGE_GAP:['扫描覆盖仍不完整','部分内容尚未被识别或读取，仍需人工核对其使用范围。'],
 };
 // Only the displayed Brief supplies context. No latest-result reads, title
@@ -94,7 +94,7 @@ export function presentGap(gap: Gap,brief?:Brief) {
   const found=materials.filter(m=>kind==='version'?m.version:m.document).length;
   if(found===materials.length)return {title:kind==='version'?'版本材料已定位，关联仍待审核':'许可正文已取得，适用关系待审核',action:kind==='version'
    ?'版本材料已定位，下一步核对它与当前组件的关联并审核接纳；无需重复寻找已保存的相同材料。'
-   :`许可正文已取得${materials.every(m=>m.matched)?'，内容已匹配':'，内容匹配仍待核对'}；下一步审核它与当前组件及用途的适用关系，找到材料不等于授权已核验。`};
+   :`许可正文已取得${materials.every(m=>m.matched)?'，内容已匹配':'，内容匹配仍待核对'}。请核对许可原文对当前组件、版本和用途的适用范围。`};
   if(found)return {title,action:`部分对象（${found}/${materials.length}）${kind==='version'?'的版本材料已定位':'的许可正文已取得'}，仍需审核；其余对象的材料状态待核对，不能将本项视为已完成。`};
   if(kind==='version'&&materials.some(m=>m.document))return {title,action:'已取得对应许可正文；版本材料仍待定位，正文不能代替版本及适用关系核对。'};
   return {title,action:'当前记录不足以确认该事项对应的材料；核对已有材料，核对对象和材料关联后再决定下一步。'};
@@ -102,7 +102,7 @@ export function presentGap(gap: Gap,brief?:Brief) {
  if(brief&&['VERSION_UNRESOLVED','HUMAN_REVIEW_REQUIRED'].includes(gap.code)) {
   if(gap.code==='VERSION_UNRESOLVED'&&gap.owner==='system'&&gap.action==='RESOLVE_LOCAL'&&gap.safe_automation===true&&materials) {
    const found=materials.filter(m=>m.version).length;
-   if(found===materials.length)return {title,action:'对应版本材料已定位；仍需核对材料与对象的关联，不能据此认定正式输入已接纳。'};
+   if(found===materials.length)return {title,action:'对应版本的材料已定位。请核对材料与对象的关联，再审核是否接纳为正式输入。'};
    return {title,action:found?`部分对象（${found}/${materials.length}）已有版本材料；继续核对其余对象。检查沿用现有范围，已保存材料继续保留。`:'当前对象仍缺版本材料，可检查保留的本地材料；材料取得后仍需核对与审核。'};
   }
   return {title,action:'核对已有材料，确认对象、材料状态及负责人；旧记录不足以确定可自动执行的下一步。'};
@@ -123,7 +123,7 @@ export function primaryAction(brief:Brief,usage:Usage,state:{dirty:boolean;busy:
   &&(!g.resource_ids?.length||g.resource_ids.includes(id)));
  const missing=brief.gaps.some(g=>g.code==='VERSION_UNRESOLVED'&&g.owner==='system'&&g.action==='RESOLVE_LOCAL'&&g.safe_automation===true
   &&gapMaterials(g,brief)?.some(m=>!m.version&&!sourceBlocked(m.id)));
- if(missing)return {...base,kind:'search' as const,label:'继续检查本地材料',description:(review.length?'部分对象已有材料，待核对与审核；':'')+'仍有对象缺少版本材料。检查沿用现有检查范围，已保存材料继续保留，找到材料仍不等于授权已核验。'};
+ if(missing)return {...base,kind:'search' as const,label:'继续检查本地材料',description:(review.length?'部分对象已有材料，待核对与审核；':'')+'仍有对象缺少版本材料。本次查找沿用现有范围并保留已保存材料。请核对新材料的出处和适用条件。'};
  const allTargets=brief.gaps.flatMap(g=>reviewKind(g)?gapMaterials(g,brief)??[]:[]);
  const partial=allTargets.some(m=>!review.some(r=>r.id===m.id));
  const summary=review.length?(partial?'部分待审核对象已有材料，其余对象材料仍待核对。':review.every(m=>m.version&&m.document&&m.matched)
@@ -144,7 +144,7 @@ export function needsResultSelection(job:ResolutionJob|null,snapshotId?:string) 
  return !!job&&job.status==='completed'&&!!job.snapshot_id&&job.snapshot_id!==snapshotId;
 }
 export function resolutionStatus(job:ResolutionJob) {
- const text={queued:'本地材料查找等待中；原评估保留。',running:'正在查找本地材料；原评估保留。',completed:'本地材料查找结束，不代表授权已通过。',
+ const text={queued:'本地材料查找等待中；原评估保留。',running:'正在查找本地材料；原评估保留。',completed:'本地材料查找已结束。请核对已找到材料的真实性和适用范围。',
   failed:'本次查找失败；历史材料和原评估保留，可重新查找。',cancelled:'本次查找已取消；历史材料和原评估保留，可重新查找。',interrupted:'本次查找已中断；历史材料和原评估保留，可重新查找。'};
  return {text:text[job.status],active:['queued','running'].includes(job.status),completed:job.status==='completed'};
 }

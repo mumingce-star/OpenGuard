@@ -1,3 +1,5 @@
+import { recordedResourceFormats } from "../services/resourceQuery";
+import { sourceFormatLabels, type SourceFormat } from "../services/sourceFormats";
 import { defaultTargets } from "../services/licenseCompatibility";
 import type { Scan } from "../types/domain";
 
@@ -58,4 +60,21 @@ export function OverviewDistributions({ scan, onRoot }: { scan: Scan; onRoot: (p
       </section>
     </div>
   </>;
+}
+
+export function SourceFormatOverview({ scan }: { scan: Scan }) {
+  const evidence = new Map(scan.evidence.map(item => [item.id, item.path]));
+  const counts = new Map<SourceFormat, number>();
+  let observed = 0;
+  for (const resource of scan.resources) {
+    const formats = recordedResourceFormats(resource, evidence);
+    if (formats.length) observed++;
+    for (const format of formats) counts.set(format, (counts.get(format) ?? 0) + 1);
+  }
+  const items = [...counts].sort(([left, a], [right, b]) => b - a || left.localeCompare(right));
+  return <section className="og-v32-card og-v33-source-summary" aria-label="来源格式分布">
+    <div><h2>来源格式分布</h2><p>已加载扫描中 {observed}/{scan.resources.length} 项关联可识别格式。同一资源可来自多个格式。</p></div>
+    {items.length > 0 ? <dl>{items.map(([format, count]) => <div key={format} data-source-format={format}>
+      <dt>{sourceFormatLabels[format]}</dt><dd>{count}</dd></div>)}</dl> : <p>当前快照未记录可识别的来源格式。</p>}
+  </section>;
 }

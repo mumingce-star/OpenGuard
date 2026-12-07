@@ -86,8 +86,8 @@ def known_action_error(text):
 
 LIMITATIONS = [
     'AI只提出待核验行动，不能签发来源、确认许可适用性或义务履行。',
-    '材料保持user_supplied_unverified/pending；逐字引用正确不等于来源可信或语义审核通过。',
-    '用途为演示用途假设；Git根LICENSE不自动覆盖npm发行包、其他依赖或实际交付范围。',
+    '材料状态仍为用户提供、待核验。请核对原文出处、引文上下文及语义适用范围。',
+    '用途是演示假设。请分别核对 Git 根许可证、npm 发行包、其他依赖和实际交付范围。',
     '结果变更由程序计算；Qwen解释不改变已有P2 Result、Advice、Summary或正式规则。',
     '结构与已知错误模式检查不保证行动完整或语义正确，内容仍需人工复核。',
 ]
@@ -247,7 +247,9 @@ class P2AnalysisService:
                     previous_result_id=value['previous_result_id'],
                     subject={'resource_id': subject['resource_id'], 'version': subject['version']})
                 try:
-                    _, previous, payload, refs = self._v4_input(sid, aid, body)
+                    _, previous, payload, refs = self._v4_input(
+                        sid, aid, body, _replay_context=value['context'],
+                    )
                 except P2Error:
                     raise ValueError('saved v4 context no longer matches') from None
                 if (value['source_refs'] != refs
@@ -272,7 +274,7 @@ class P2AnalysisService:
             raise P2Error('p2_ai_saved_output_rejected', 409) from None
         return value
 
-    def _v4_input(self, sid, aid, body):
+    def _v4_input(self, sid, aid, body, *, _replay_context=None):
         from .v4_action_plan import ANALYSIS_PROTOCOL, V4_ECOSYSTEMS, build_context
 
         version = body.binding.assessment_version
@@ -313,6 +315,11 @@ class P2AnalysisService:
         view = self.p2.material_claims(sid, aid, result['result_id'], version)
         try:
             context = build_context(run, view, resource, body.material_ids, usage=result['usage'])
+            if _replay_context is not None and context != _replay_context:
+                # Recompute both material revisions with one historical copy
+                # policy. The full saved context is still validated on return.
+                old_view = self.p2.material_claims(sid, aid, result['result_id'], version, _historical_copy=True)
+                context = build_context(run, old_view, resource, body.material_ids, usage=result['usage'])
         except (ValueError, TypeError, KeyError):
             raise P2Error('p2_ai_v4_context_invalid', 409) from None
         return result, previous, {'analysis_protocol': ANALYSIS_PROTOCOL, 'context': context,

@@ -28,6 +28,7 @@ function load(relative, dependencies = {}) {
 const presentation = load('../src/services/assessmentPresentation.ts');
 const { Report } = load('../src/pages/Report.tsx', {
   '../services/assessmentPresentation': presentation,
+  '../components/ScanModeNotice': { ScanModeBadge: () => null },
   '../components/SarifInspectorDrawer': { SarifControls: () => null },
   '../services/sbomExport': { canExportSbom: () => false, sbomFormats: [] },
   '../services/scans': { reportDownloadUrl: (id, format) => `/api/v1/scans/${id}/report?format=${format}&download=true` },
@@ -50,8 +51,8 @@ const render = value => renderToStaticMarkup(React.createElement(Report, { scan:
 function section(html, id) { return html.match(new RegExp(`<section id="${id}"[\\s\\S]*?</section>`))?.[0] ?? ''; }
 
 for (const [code, title, detail] of [
-  ['pipeline_stage_failed', '扫描阶段执行失败', '不能据此判断未处理部分没有风险'],
-  ['zip_ingestion_failed', 'ZIP 输入读取失败', '不是许可证不允许使用'],
+  ['pipeline_stage_failed', '扫描阶段执行失败', '未处理部分仍待扫描'],
+  ['zip_ingestion_failed', 'ZIP 输入读取失败', '检查输入格式、路径或大小限制'],
   ['report_publish_failed', '报告生成或保存失败', '不会重新提交扫描'],
 ]) test('known failure has a precise explanation: ' + code, () => {
   const shown = presentation.presentDiagnostic({ code, message: 'saved original', stage: 'scan' });
@@ -70,13 +71,15 @@ test('partial report distinguishes incomplete scanning from a successful license
 test('failed report does not imply zero findings proves safety', () => {
   const summary = section(render(scan({ status: 'failed', diagnostics: [{ code: 'pipeline_stage_failed', stage: 'scan', message: 'Stage failed.', recoverable: false }] })), 'report-0');
   assert.match(summary, /扫描失败/);
-  assert.match(summary, /零发现不能解释为没有风险/);
+  assert.match(summary, /当前发现数仅覆盖已处理的范围.*补查未处理部分/);
+  assert.doesNotMatch(summary, /许可已确认|风险已排除/);
 });
 
 test('completed report explains process completion without asserting license approval', () => {
   const summary = section(render(scan({ status: 'completed' })), 'report-0');
   assert.match(summary, /扫描流程已完成/);
-  assert.match(summary, /不代表许可证适用性已获确认/);
+  assert.match(summary, /对照实际用途核对许可原文的适用范围/);
+  assert.doesNotMatch(summary, /许可已获确认|获得授权/);
 });
 
 test('coverage diagnosis retains original fields and resolves only exact Evidence IDs', () => {
@@ -123,5 +126,5 @@ test('legacy error without structured diagnosis is not silently lost from report
 test('absence of diagnosis is not presented as proof of full coverage', () => {
   const appendix = section(render(scan({ status: 'completed' })), 'report-5');
   assert.match(appendix, /当前快照未提供结构化诊断/);
-  assert.match(appendix, /不代表整个仓库已核验/);
+  assert.match(appendix, /结合扫描覆盖范围和证据核对/);
 });

@@ -20,7 +20,7 @@ CONDITION = ('The above copyright notice and this permission notice shall be\n'
 LIMITATIONS = [
     '以下是基于已保存材料的核验行动，不是允许商业使用、分发或正式许可适用性的结论。',
     '材料仍为user_supplied_unverified/pending；Git根LICENSE仅对应所记录提交的源码，不覆盖其他依赖或npm发行包。',
-    '用途为演示用途假设，不证明实际安装、交付、使用或义务已履行；正式来源与适用范围仍待审核。',
+    '用途为演示假设。请核对正式来源、实际使用和交付范围，并保留履行记录。',
     '行动是固定Result的只读派生；不改写已保存Advice、Result、Summary或许可证规则。',
 ]
 
@@ -142,14 +142,14 @@ def build_local_actions(p2, result, row, candidate):
            '核对http-server@14.1.2中实际使用的文件是否来自本次记录的Git提交，保留文件清单及对应Hash；本条原文不能证明npm发行包或其他依赖的许可范围。', [])
     if usage['modified'] is True:
         action('CHECK_MODIFIED_FILES',
-               '核对修改后的http-server源码清单，对照原文中的副本或实质部分条件，记录版权与许可声明的保留位置和待补项；当前材料不证明义务已经履行。', ['modified'])
+               '请对照条款核对修改后的 http-server 源码清单，标明副本或实质部分，并记录版权与许可声明的保留位置和待补项。', ['modified'])
     if usage['distributed'] is True or usage['source_disclosure'] is True:
         fields = [key for key in ('distributed', 'source_disclosure') if usage[key] is True]
         action('CHECK_PLANNED_DELIVERY',
                '核对拟交付或公开的文件集合，确认哪些属于该提交源码的副本或实质部分，再逐项核对版权和许可声明的保留位置；保留清单，不把用途声明当成实际交付证据。', fields)
     if usage['network_service'] is True:
         action('CHECK_SERVICE_DELIVERY_BOUNDARY',
-               '核对在线服务是否另外提供源码、下载件或文件副本，记录具体交付边界后再对照所引用条件；仅运行服务不等于已经分发，也不能证明声明义务已履行。', ['network_service'])
+               '请核对在线服务是否另行提供源码、下载件或文件副本。记录交付范围，再对照所引条款确认声明保留情况。', ['network_service'])
     unknown = [key for key in USES if usage[key] is None]
     if unknown:
         value['gaps'] = sorted(set(value['gaps'] + ['usage_' + key + '_unknown' for key in unknown]))

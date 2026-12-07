@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, StrictBool, field_validator
 from app.domain.usage import UsageDeclaration
 
 from app.domain.models import (
@@ -30,6 +30,7 @@ class GitScanCreateRequest(P0Model):
     source: str = Field(min_length=1, max_length=2048)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
     usage: UsageDeclaration | None = None
+    single_root: StrictBool = False
 
     @field_validator("source", "idempotency_key")
     @classmethod
@@ -43,6 +44,7 @@ class ZipScanCreateFields(P0Model):
     source_type: Literal["zip"]
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
     usage: UsageDeclaration | None = None
+    single_root: StrictBool = False
 
     @field_validator("idempotency_key")
     @classmethod
@@ -70,6 +72,7 @@ class ScanRunStatusView(P0Model):
     finished_at: datetime | None = None
     ai_progress: dict | None = None
     work_progress: dict[str, int | str] | None = None
+    scan_mode: Literal["monorepo", "single-root"] = "monorepo"
 
 
 class ResourceView(P0Model):
@@ -115,6 +118,21 @@ class ResourcesResponse(P0Model):
     project_roots: list[ProjectRootCoverageView] = Field(default_factory=list)
     resource_root_map: dict[str, str] = Field(default_factory=dict)
     project_root_inventory_complete: bool = False
+
+
+class FormattedResourceView(ResourceView):
+    source_format: str | None
+    source_formats: list[str]
+
+
+class ResourcePage(ResourcesResponse):
+    items: list[FormattedResourceView]
+    root_path: str | None
+    q: str | None
+    limit: int
+    offset: int
+    total_count: int
+    resource_source_formats: dict[str, list[str]]
 
 
 class RisksResponse(P0Model):

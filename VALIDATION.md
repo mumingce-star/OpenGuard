@@ -1,4 +1,40 @@
-# OpenGuard v3.2.0 验证记录
+# OpenGuard v3.3.0 验证记录
+
+工程提交为 `20a7c85c9162ea02d0b6434e81fdd7138c960e3c`，分支 `feat/v3.3-lockfiles-and-dogfooding`。OpenGuard CI Run `47815968240` 与该 push 绑定，首轮 4/4，重跑 0 次，原作业日志错误标记 0。 [官方运行](https://github.com/mumingce-star/OpenGuard/actions/runs/47815968240)
+
+- Ubuntu 和 macOS 分别通过核心 Python 915/915、41 例 Bench 清单、SARIF 冒烟和 37/37 自检。915 项由原 860 项、TASK89 31 项和 TASK89B 24 项组成。
+- 前端实测生成 TASK37 5、TASK78 1、TASK79 1、TASK86 13 和 TASK89 31 项取证。v33 12/12 使用同一 Run 生产步骤的 SHA-256，v33b 6/6。配置 34/34、导航 9/9、TypeScript 与 Vite 通过。
+- Docker 以 UID 10001 运行，在 `--network none` 下完成 37/37 自检，映射接口成功步骤核对 200、200、403 和正常退出 0。
+
+## TASK90 硬停与 TASK90B 修复
+
+- TASK90 官方 Run `47809324078` 首轮为 3/4。Ubuntu 核心门禁 913 通过、2 项失败，均在读到已持久化终态后立即检查临时 ZIP。该轮归档为 `output/releases/v3.3-task90-ci/`，清单 52/52，独立复核 `HARD_STOP_COMPLIANT`。
+- TASK90B 在测试里等待 dispatcher 工作线程结束，再检查 ZIP、ready 记录和诊断。80 毫秒延迟在旧测试复现两处失败。修复后无延迟与注入延迟两轮分别通过 24/24。官方首轮 4/4 绑定工程提交 `20a7c85c9162ea02d0b6434e81fdd7138c960e3c`。业务、工作流和 Web 产物保持原字节。
+
+## 已签收的工程与前端证据
+
+- TASK89 `f342fc57b1160522798a527058203b8ece825e19`，证据 53/53，原 Python 860/860、专项 31/31。六原件自扫为 pnpm 86 项、Python 锁 27 项。大仓 333 条依赖证据，上传及扫描实测 2.829 s。
+- FRONTEND_V3.3 `b22b007b535a610540f45e4f70e749d3d37a8647`，证据 73/73。Chrome 158 两轮各 11/11，封存 37 张截图，覆盖 320px。双 SBOM 读回为 CycloneDX 338/92 和 SPDX 337/92。
+- TASK89B `4f4132276dcb45248796e1b83fb643bfc2403ba3`，证据 70/70，AST 与动态专项 24/24。封存全栈风格手册、真 ASGI 捕获、旧报告和 P2 历史只读回放证据。
+- FRONTEND_V3.3B `79ceac28edf5cd6910aa2cb8a6487fca3d028789`，证据 58/58。19 项禁用词清零，搜索框图标到输入起点间隙实测 12px，v33b 6/6，Chrome 158 业务验收 21/21。
+
+## 五项洁净冷验
+
+以下为同一工程提交的冻结草稿洁净冷验实测。终版 ZIP 从冻结提交重建并复验，摘要和终版日志见包外回执。
+
+| 分组 | 核验结果 |
+| --- | --- |
+| 包和冻结文档 | ZIP 1,071 件，清单 1,070/1,070，Web 8 件及 1,453,958 B 核对一致 |
+| Python 与宿主自检 | 915/915、持久化 ZIP 44/44、Notice 163/163、自检 37/37 |
+| 基准与确定性替身 | Bench-v2 39/40、184/185、校准 1/1，严重安全错 0。证明存在 200，移除证明 503。stub 22/22 |
+| 前端兼容 | tsc、206/206、v31 15/15、v32 17/17、v33 live 12/12、v33b 6/6、workflow 195/195、导航 9/9、配置 34/34。Vite 重建 8 件逐字节一致 |
+| 离线命令行 | check、JSON、SARIF 2.1.0、CycloneDX 1.5、SPDX 2.3。SARIF semanticVersion 为 3.3.0。真实六原件 ZIP 默认多根读取 86/27，单根复现顶层缺清单，另用已有顶层清单的样例验证单根成功 |
+
+Notice 历史夹具验摘要后只放入隔离测试副本。各套件分母独立。冷验外网与真实模型调用均为 0。终版冻结提交、双构摘要和日志见 `output/releases/v3.3.0/TASK90B_RECEIPT.md`。
+
+## v3.2.0 及前序历史记录
+
+以下为既往版本的归档记录，保留原验证分母与当时状态。
 
 工程 SHA 为 `1a7d01960bb0510c2c708169b82912efa4a570b9`，分支 `feat/v3.2-workbench-elevation`。OpenGuard CI Run `47662138630` 为该 SHA 的 push 首轮 4/4，重跑 0 次。 [官方运行](https://github.com/mumingce-star/OpenGuard/actions/runs/47662138630)
 

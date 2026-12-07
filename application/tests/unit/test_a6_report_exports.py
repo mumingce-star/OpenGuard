@@ -178,7 +178,7 @@ def test_partial_report_discloses_missing_rules_without_inventing_findings() -> 
     assert json_payload["scan_run"]["errors"][0]["code"] == "rules_stage_not_connected"
     assert "阶段性报告" in html
     assert "不会在本报告中被推断或补写" in html
-    assert "这不等于项目已通过许可证合规核验" in html
+    assert "请核对扫描覆盖范围和许可证原文" in html
     assert all(row[6] == "待核验" for row in csv_rows[1:])
 
 

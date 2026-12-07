@@ -29,7 +29,7 @@ RULE = 'mit-complete-text/1'
 USES = ('commercial', 'modified', 'distributed', 'network_service', 'training', 'redistributed_assets', 'source_disclosure')
 SUPPORTED = {'commercial', 'modified', 'distributed', 'network_service'}
 CONDITIONS = ['在软件副本或实质部分中保留原版权声明和完整 MIT 许可声明', '按实际交付范围确认该精确资源版本，并保留可追溯的发行来源记录']
-LIMITATIONS = ['仅为已绑定材料的条款初评，来源适用性及实际履行尚未经人工签认', '依据为该精确版本的官方发行材料；项目实际安装副本尚未逐文件比对', '不覆盖其他资源、其他版本、商标、专利或未提供的附加条款；不代表项目整体获得授权']
+LIMITATIONS = ['已结合绑定材料初步整理条款，请人工核对来源适用性和履行情况', '依据为该精确版本的官方发行材料；项目实际安装副本尚未逐文件比对', '此处仅整理本资源和版本的已提供条款，其他资源、版本或权利须分别核对']
 
 
 class SourcePackage(DTO):
@@ -395,7 +395,7 @@ def _project_sources(result, resources, materials, declared_licenses, sources, p
             label = {'commercial': '商业集成', 'modified': '修改与二次开发', 'distributed': '随产品分发或交付', 'network_service': '在线服务中的使用'}[usage]
             entries.append(ResourceAdvice(subject=row['subject'], name=resource.name,
                 recommendation=f'{resource.name} {row["subject"]["version"]}：现有完整 MIT 文本支持将{label}作为有条件方案。',
-                conditions=CONDITIONS, limitations=LIMITATIONS + (['当前扫描覆盖仍有缺口，此条款判断不表示所有依赖均已覆盖。'] if 'scan_coverage_incomplete' in row['gaps'] else []) + (['当前用户已明确排除该资源的交付；此判断不扩大实际交付范围。'] if row['user_assertions'].get('DELIVERY_SCOPE_FOR_RESOURCES') == 'NO_EXCLUDE' else []),
+                conditions=CONDITIONS, limitations=LIMITATIONS + (['当前扫描覆盖仍有缺口，请补核未覆盖依赖。'] if 'scan_coverage_incomplete' in row['gaps'] else []) + (['当前用户已明确排除该资源的交付；此判断不扩大实际交付范围。'] if row['user_assertions'].get('DELIVERY_SCOPE_FOR_RESOURCES') == 'NO_EXCLUDE' else []),
                 material_ids=[m['material_id'] for m in matching], material_sha256=[m['source_sha256'] for m in matching],
                 evidence_ids=sorted(set(e for m in matching for e in m['evidence_ids'])),
                 source_urls=[source['record'].metadata_url, source['record'].tarball_url]))

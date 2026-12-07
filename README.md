@@ -1,16 +1,16 @@
-# OpenGuard v3.2.0
+# OpenGuard v3.3.0
 
 OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作台。它从项目输入中发现资源和依赖，关联许可证、声明用途和原文证据，并将研判及报告固定为可复核的版本。
 
 本包提供本机 `TEST_ONLY` 运行环境。版本和产品树见 [VERSION.json](VERSION.json)，文件校验见 [FILE_HASHES.json](FILE_HASHES.json)，实测范围见 [VALIDATION.md](VALIDATION.md)。这是本地里程碑，远程发布状态以 `VERSION.json` 为准。
 
-## v3.2.0 本地冻结
+## v3.3.0 本地冻结
 
-本版在已验收的后端与 Web 产物上完成官方 CI。包内 8 件预构建 Web 文件共 1,424,456 B。冻结候选待独立重打包与冷验。 [验证记录](VALIDATION.md)
+OpenGuard v3.3.0 的工程提交已通过官方 CI。包内八份预构建 Web 文件共 1,453,958 B。冻结候选待独立重打包与冷验。 [验证记录](VALIDATION.md)
 
-- **扫描与证据工作台。** 多根覆盖使用后端确认的目录与资源归属。兼容矩阵支持筛选、逐根 LICENSE 体检与证据抽屉。概览、关系图和合规差异均可按已保存事实继续下钻。
-- **策略、归档与自动化。** 风险中心提供可视化策略构建、审计时间线与策略 JSON 下载。账户索引可定位固定 Report V2 归档。报告与差异页支持预览和下载 SARIF 2.1.0，也可下载 CycloneDX 1.5 与 SPDX 2.3。CLI 保留离线扫描、基线门禁和 Composite Action。
-- **规则与实证。** 三组 15 项导航中有 5 项无需扫描。规则目录与 SPDX 试算使用 40 条义务规则，基准页展示 41 例封存实证与局限。许可证判断保留证据不足和 `UNKNOWN` 状态。OpenGuard 不构成法律意见。
+- **现代依赖锁与构建清单。** 支持 pnpm v6/v9、Yarn Classic v1 与 Berry YAML、Python `requirements*.lock` 和 `constraints*.txt`，以及 `build.gradle` / `build.gradle.kts` 的静态三段字面量。依赖记录带来源格式、相对路径和原件摘要。Gradle 变量、版本目录和动态表达式留在覆盖缺口中，待核实版本保持 `UNKNOWN`。
+- **单根和多根扫描。** Web 支持单根开关，CLI 使用 `scan --single-root`。可按子根、名称和来源定位依赖。以 OpenGuard 自身六份原件进行离线自扫，多生态大仓实测 333 条依赖证据。
+- **工作台表达。** 报告、评估、材料说明和前端页面先列事实，再给核验建议。AI 提示词采用自然中文，保留引用绑定、证据不足和越界结论校验。历史报告继续按归档原字节回读。
 
 ## 核心能力
 
@@ -47,7 +47,7 @@ python3.12 openguard.py self-test
 python3.12 openguard.py start
 ```
 
-`verify_package.py` 核对清单中 1,052 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
+`verify_package.py` 核对清单中 1,070 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
 
 `self-test` 启动临时回环服务，使用隔离的 `TEST_ONLY` 账户与数据验证 `material-claims/4`、补材引起的 r1→r2 变化、历史 Result 的原字节和评估包下载。本版已复验 37 项自检。自检证据保存在该包的 `runtime/self-tests/`，服务在命令退出前停止。
 
@@ -145,6 +145,7 @@ TASK74B 使用同一固定本机模型（Ollama `0.33.3` 与 `qwen3:4b-instruct-
 - **v2.10.0** 已发布并经 PR #8 收编至受保护主分支。涵盖 SPDX 递归下降解析、`2026.12.1` 的 40 条义务规则、TASK73B 七项修复、Monorepo 有界多根与 `--single-root`、五生态受控 v4，以及 TASK74B 真机复消融。
 - **v3.0.0** 已公开发布并经 PR #10 收编至受保护主分支。保留基线增量门禁、标准 SBOM、Action 和可信零候选归档。
 - **v3.1.0** 完成工作台、导航和 DevOps 改进，已公开发布并经 PR #11 收编至受保护主分支。
-- **v3.2.0** 接入多根证据投影、在线 SARIF、策略审计、归档索引、SPDX 试算与离线实证页。已完成官方 CI 和本地冻结验证，待独立终验。
+- **v3.2.0** 已公开发版并完成受保护主分支收编，引入多根证据投影、在线 SARIF、策略审计和归档索引。
+- **v3.3.0** 扩展锁文件扫描、单根切换、大仓检索和工作台表达。本地冻结已进入独立验收。
 
 OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。第三方组件按各自许可归属，见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。

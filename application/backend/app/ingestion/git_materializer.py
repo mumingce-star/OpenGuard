@@ -161,7 +161,9 @@ def _selection_priority(entry: GitTreeEntry) -> tuple[int, int, bytes]:
     name = entry.parts[-1].lower()
     if name.startswith(("license", "licence", "copying", "notice")):
         priority = 0
-    elif name in {"pyproject.toml", "package.json", "setup.py", "setup.cfg", "cargo.toml", "go.mod", "pom.xml"} or name.startswith("requirements"):
+    elif (name in {"pyproject.toml", "package.json", "setup.py", "setup.cfg", "cargo.toml", "go.mod", "pom.xml",
+                   "build.gradle", "build.gradle.kts"}
+          or name.startswith("requirements") or name.startswith("constraints") and name.endswith(".txt")):
         priority = 1
     elif name in {"uv.lock", "poetry.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "cargo.lock", "go.sum", "gradle.lockfile"}:
         priority = 2
@@ -243,7 +245,8 @@ def materialize_bounded_git_tree(runner: GitProcessRunner, repository: Path, wor
         if any(p in {".git", ".hg", ".svn", ".venv", "venv", "__pycache__", "site-packages", "node_modules"} for p in entry.parts[:-1]):
             return None
         name = entry.parts[-1]
-        if name == "pyproject.toml" or (name.startswith("requirements") and name.endswith(".txt")):
+        if (name == "pyproject.toml" or name.startswith("requirements") and name.endswith((".txt", ".lock"))
+                or name.startswith("constraints") and name.endswith(".txt")):
             return "python"
         return "javascript" if name in {"package.json", "package-lock.json"} else None
     admitted = []

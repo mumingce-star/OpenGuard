@@ -1,4 +1,5 @@
-import { OverviewDistributions } from "../components/WorkbenchCharts";
+import { ScanModeBadge, SingleRootManifestNotice } from "../components/ScanModeNotice";
+import { OverviewDistributions, SourceFormatOverview } from "../components/WorkbenchCharts";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Scan } from "../types/domain";
 import { resourceTypes, handlingLabels } from "../types/domain";
@@ -113,29 +114,37 @@ export function Overview({
     ? new Date(scan.finishedAt).toLocaleString()
     : (["queued", "running"].includes(scan.status) ? "尚未完成扫描" : "完成时间未提供");
   const observed = scan.resources.filter(r => r.license && !/^(unknown|NOASSERTION|none|未知)$/i.test(r.license)).length;
+  if (scan.resultsReady === false && scan.scanMode === "single-root" &&
+    scan.diagnostics?.some(item => item.code === "dependency_manifest_not_found")) {
+    return <div className="og-overview">
+      <header className="og-overview-heading page-head"><div><h1>{scan.project} 扫描概览</h1><ScanModeBadge mode={scan.scanMode} /></div></header>
+      <SingleRootManifestNotice scan={scan} onNewScan={() => go("new-scan")} />
+    </div>;
+  }
   return <div className="og-overview">
-    <header className="og-overview-heading page-head"><div><h1 id="overview-title">{scan.project} 扫描概览</h1><p>{finishedLabel} · 所有数量来自当前扫描，未知与待核验不默认放行。</p></div><div className="og-actions"><button onClick={()=>go('progress')}>查看扫描阶段</button><GlassArrowButton onClick={()=>go('assessment')}>进入项目评估</GlassArrowButton></div></header>
+    <header className="og-overview-heading page-head"><div><h1 id="overview-title">{scan.project} 扫描概览</h1><p>{finishedLabel} · 所有数量来自当前扫描，未知与待核验不默认放行。</p><ScanModeBadge mode={scan.scanMode} /></div><div className="og-actions"><button onClick={()=>go('progress')}>查看扫描阶段</button><GlassArrowButton onClick={()=>go('assessment')}>进入项目评估</GlassArrowButton></div></header>
     <section className="og-v3-kpi" aria-label="扫描事实摘要"><div className="og-overview-inventory"><button onClick={()=>go('resources','resource_view=all')}><span>识别第三方资源</span><strong>{scan.resources.length}</strong><small>个资源</small></button><span><span>采集溯源证据链</span><strong>{scan.evidence.length}</strong><small>条证据</small></span></div><div><span>许可依据待核验</span><strong>{scan.risks.filter(r=>r.ruleId==='license-evidence-gate' && r.outcome==='review_required').length}</strong><small>按规则门禁原值统计</small></div><div><span>项目用途与材料评估</span><button onClick={()=>go('assessment')}>查看已保存评估 →</button><small>用途与材料结果独立于扫描事实</small></div></section>
     <aside className="og-v3-callout"><div><strong>建议下一步：在「项目评估」核对用途与对应版本的 LICENSE 原文</strong><p>许可证声明仅作为候选线索，材料缺口与适用边界继续保留。</p></div><button onClick={()=>go('assessment')}>进入评估工作台</button></aside>
     {scan.mode==='api'&&p2WorkbenchEnabled&&<details className="og-v3-assessment-summary"><summary>查看项目用途与材料评估摘要</summary><AutomaticOverview scan={scan} go={go}/></details>}
     {canExportSbom(scan) && <OverviewScanSummary scan={scan} go={go} />}
     {scan.mode === "api" && <OverviewDistributions scan={scan}
       onRoot={path => go("resources", new URLSearchParams({ resource_view: "all", root: path }).toString())} />}
+    {scan.mode === "api" && <SourceFormatOverview scan={scan} />}
     <div className="og-overview-grid">
       <div className="og-overview-priority"><Panel title={onlyLicenseGates?'规则严重度与优先核验队列':'规则严重度与优先发现'} action={<button onClick={()=>go('risks')}>查看全部 {scan.risks.length} 条发现 →</button>}>
         <div className="og-v3-severity-bar" aria-hidden="true">{severities.map(({severity,count})=><i key={severity} style={{flex:count,background:severityColors[severity]}}/>)}</div>
         <div className="og-overview-metrics" aria-label="五级风险严重度">{severities.map(({severity,count})=><button className={`og-overview-metric severity-${severity}`} data-severity={severity} onClick={()=>go('risks','severity='+severity)} key={severity} aria-label={`${severityTitles[severity]} ${count} 条，查看对应发现`}><i aria-hidden="true" style={{background:severityColors[severity]}}/><span>{severityTitles[severity]}</span><strong>{count}</strong></button>)}</div>
-        <details className="og-formal-severity-details"><summary>查看正式规则严重度与原扫描统计</summary><p>{severityContext}</p><small>零高风险不代表许可已确认或已获授权；未知和待核验不会被自动升级为高风险。</small></details>
-        {scan.risks.length===0?<Empty title={scan.resources.length?'本次未发现风险提示':'本次没有资源结果'} detail="未发现不代表已完成全部许可核验，请结合扫描状态与覆盖边界确认。"/>:<div className="og-overview-risk-list">{[...scan.risks].sort((a,b)=>severityOrder.indexOf(a.severity)-severityOrder.indexOf(b.severity)).slice(0,5).map(r=><button className="og-overview-risk" key={r.id} onClick={()=>go('risks','',r.id)}><span className="og-overview-risk-copy"><strong>{scan.resources.find(x=>x.id===r.resourceId)?.name??'资源待补充'} <small>{scan.resources.find(x=>x.id===r.resourceId)?.version??'版本待确认'}</small></strong><small>{r.ruleId==='license-evidence-gate'&&r.outcome==='review_required'?'许可依据待核验':r.title}</small></span><SeverityBadge value={r.severity}/><span>{r.evidenceIds.length} 条证据</span><span className="og-overview-handling">{handlingLabels[r.handling]} →</span></button>)}</div>}
+        <details className="og-formal-severity-details"><summary>查看正式规则严重度与原扫描统计</summary><p>{severityContext}</p><small>严重度取自本次扫描的正式规则分级。许可未知与待核验项请在项目评估中逐项核对。</small></details>
+        {scan.risks.length===0?<Empty title={scan.resources.length?'本次未发现风险提示':'本次没有资源结果'} detail="请结合本次扫描状态和覆盖范围，核对待确认的许可依据。"/>:<div className="og-overview-risk-list">{[...scan.risks].sort((a,b)=>severityOrder.indexOf(a.severity)-severityOrder.indexOf(b.severity)).slice(0,5).map(r=><button className="og-overview-risk" key={r.id} onClick={()=>go('risks','',r.id)}><span className="og-overview-risk-copy"><strong>{scan.resources.find(x=>x.id===r.resourceId)?.name??'资源待补充'} <small>{scan.resources.find(x=>x.id===r.resourceId)?.version??'版本待确认'}</small></strong><small>{r.ruleId==='license-evidence-gate'&&r.outcome==='review_required'?'许可依据待核验':r.title}</small></span><SeverityBadge value={r.severity}/><span>{r.evidenceIds.length} 条证据</span><span className="og-overview-handling">{handlingLabels[r.handling]} →</span></button>)}</div>}
         <footer className="og-v3-panel-foot"><span>展示前 {Math.min(5,scan.risks.length)} 项，共 {scan.risks.length} 条发现</span><button onClick={()=>go('resources')}>在资源清单展开全部 →</button></footer>
       </Panel></div>
       <div className="og-overview-statistics"><Panel title="资源构成与许可线索态势" action={<button onClick={()=>go('graph','graph_mode=global')}>查看关系图 →</button>}>
         <div className="og-overview-resource-chart"><div className="og-overview-donut" aria-hidden="true"><svg viewBox="0 0 120 120"><circle className="og-overview-donut-track" cx="60" cy="60" r="47" fill="none" strokeWidth="12"/>{resources.map(({type,count},i)=>{const share=s.resources?count/s.resources*100:0,offset=s.resources?resources.slice(0,i).reduce((sum,x)=>sum+x.count,0)/s.resources*100:0;return count>0?<circle key={type} cx="60" cy="60" r="47" fill="none" stroke={resourceColors[i]} strokeWidth="12" pathLength="100" strokeDasharray={`${share} ${100-share}`} strokeDashoffset={-offset} transform="rotate(-90 60 60)"/>:null;})}</svg><div><strong>{s.resources}</strong><span>项资源</span></div></div><div className="og-overview-legend">{resources.map(({type,count},i)=><button key={type} onClick={()=>go('resources','type='+type)}><i aria-hidden="true" style={{backgroundColor:resourceColors[i]}}/><span>{type}</span><b>{count}</b></button>)}</div></div>
         <div className="og-v3-coverage"><h3>许可证观测覆盖率 <span>{observed} / {s.resources}</span></h3><div className="og-v3-coverage-track"><i style={{width:(s.resources?observed/s.resources*100:0)+'%'}}/></div><p>已观测声明 <strong>{observed}</strong></p><p>未观测声明 <strong>{s.resources-observed}</strong></p></div>
-        <p className="og-v3-boundary">边界提醒：清单声明不等于授权确认。完整原文、精确版本与用途须在项目评估中逐项核对。</p>
+        <p className="og-v3-boundary">清单展示本次扫描记录的许可声明。请在项目评估中逐项核对原文、准确版本与用途。</p>
       </Panel></div>
     </div>
-    <aside className="auto-reading-guide overview-reading-guide"><details><summary>如何阅读概览与处理分类</summary><p>资源是第三方组件记录，证据是来源片段；证据数量不是准确率。处理分类不等于规则严重度。</p></details></aside>
+    <aside className="auto-reading-guide overview-reading-guide"><details><summary>如何阅读概览与处理分类</summary><p>资源列出第三方组件，证据可定位来源原文。请按处理分类查看下一步，按规则严重度查看扫描发现。</p></details></aside>
 
     {scan.mode==='api'&&!p2WorkbenchEnabled&&<section className="og-overview-usage"><OverviewDecision scanId={scan.id}/></section>}
     <details className="og-overview-scan-id"><summary>扫描身份</summary><code>{scan.id}</code></details>

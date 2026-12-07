@@ -118,7 +118,7 @@ def test_exact_status_translation_without_new_conclusion(status):
     text = render_report_html(doc).decode()
     assert text.count(f'class="badge {status}"') == 6
     assert CONCLUSIONS[status] in text
-    assert "证据不足不等于禁止使用，也不等于可以放心使用" in text
+    assert "报告汇总本次扫描采集的证据" in text
 
 
 def test_partial_scan_is_never_shown_as_complete_success():
@@ -126,7 +126,7 @@ def test_partial_scan_is_never_shown_as_complete_success():
     content(doc, "scan_facts")["status"] = "partial"
     text = render_report_html(doc).decode()
     assert "部分扫描完成" in text
-    assert "本次不是完整成功扫描" in text
+    assert "本次扫描覆盖不完整" in text
 
 
 def test_untrusted_text_is_escaped_and_cannot_add_active_tags():
@@ -148,7 +148,7 @@ def test_done_is_only_workflow_status_not_compliance():
     doc = example()
     content(doc, "workflow")["tasks"][0].update(status="done", note="已核对提交材料")
     text = render_report_html(doc).decode()
-    assert "任务完成也不表示相关义务已经履行" in text
+    assert "实际交付记录核对适用许可与义务履行情况" in text
     assert "仅统计本报告包含的 1 项固定版本任务" in text
     assert "已核对提交材料" in text
     assert "合规率" not in text
@@ -157,7 +157,7 @@ def test_done_is_only_workflow_status_not_compliance():
 def test_empty_tasks_not_equated_with_no_problems():
     doc = example()
     content(doc, "workflow").update(tasks=[], task_refs=[])
-    assert "本报告未包含整改任务；不代表项目没有任务" in render_report_html(doc).decode()
+    assert "本报告暂未记录关联整改任务" in render_report_html(doc).decode()
 
 
 def test_historical_ai_status_and_text_are_not_promoted():

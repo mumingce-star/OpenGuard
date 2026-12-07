@@ -185,7 +185,7 @@ actions每项必须有kind、target_id、basis_kind、basis_ids四字段。kind�
 license_condition的basis_ids是quote_id，必须同时出现在clauses且category为condition，只能针对当前组件准确源码范围。usage_gap的basis_ids是gap_id，不是许可证依据；训练数据、模型和其他资产没有被当前Git LICENSE覆盖，不能给它们分配本组件条款。
 用途使用当前usage，不能改变true/false/null。目录没有的行动不输出。distributed=false没有交付行动；即使true，行动也只针对计划范围，绝不声称实际交付、使用或义务履行已经发生。
 change_explanations每条只输出index和kind；必须按程序change_kind_by_index给出的完整对应表选择，不可自行重新分类。usage.开头的field对应usage_change，资源状态或引用变化才对应resource_change。所有changes都必须覆盖一次，无changes时输出空数组；不要自己编造变化。
-程序会核对你的结构选择并另外生成明确标注的展示文字；展示文字不是你的逐字原文。来源未正式接纳，资料采用、许可适用与义务履行互不等同。
+程序核对结构选择后生成展示文字。来源与适用范围仍待核验，请按已给出的证据区分材料采用、许可适用和履行记录。
 '''
     prompt += '\nchange_kind_by_index（程序只读对应表）：' + canonical(_change_contract(value)).decode('utf-8') + '\n'
     if 'plan_feedback' in value:
@@ -235,21 +235,40 @@ def _keys(value, keys, path):
         _fail('plan_output_shape', path, {'required_keys': list(keys)}, recoverable=False)
 
 
-def _render(kind, subject):
+# Prior rendered text is part of the integrity contract for saved /2 plans.
+# These templates are used only by validate_saved_plan's historical replay.
+_LEGACY_ACTION_TEXT = {
+    'CHECK_COMPONENT_SOURCE': '核对实际使用的{component}文件与记录的Git提交是否一致，保留文件清单及Hash；当前原文不证明npm发行包或其他依赖的范围。',
+    'CHECK_MODIFIED_COPY': '核对修改后的{component}文件中哪些属于该源码的副本或实质部分，记录版权和许可声明保留位置及待补项；不代表义务已经履行。',
+    'CHECK_PLANNED_COMPONENT_DELIVERY': '核对拟交付的{component}文件清单，再对照所引条件记录声明保留位置；这是计划范围核验，不表示交付已经发生。',
+    'CHECK_PUBLIC_SOURCE_SCOPE': '核对计划公开的{component}源码文件集合，对照所引条件记录声明保留位置；不表示源码已经公开。',
+    'CHECK_COMMERCIAL_SCOPE': '补充商业使用方式、涉及文件及实际范围的记录；商业用途声明不等于已取得许可认可。',
+    'CHECK_SERVICE_SCOPE': '核对在线服务是否另外向用户提供源码或文件，记录实际边界；仅运行服务不等于已经分发。',
+    'CHECK_TRAINING_SCOPE': '补充训练输入、所用代码及各自来源清单，分别核对适用范围；本组件Git LICENSE不能覆盖训练数据、模型或其他资源。',
+    'CHECK_ASSET_SCOPE': '补充拟再分发资源的实际对象、准确版本及各自许可来源清单；不能用本组件Git LICENSE替代其他资源的依据。',
+}
+_LEGACY_USAGE_CHANGE_SUFFIX = '；这不是实际使用、交付或义务履行的证明。'
+_LEGACY_RESOURCE_CHANGE_SUFFIX = '已按固定新旧结果发生变化；新增材料不等于许可通过。'
+
+
+def _render(kind, subject, *, historical_copy=False):
     component = 'http-server@' + subject['version']
-    texts = {
-        'CHECK_COMPONENT_SOURCE': f'核对实际使用的{component}文件与记录的Git提交是否一致，保留文件清单及Hash；当前原文不证明npm发行包或其他依赖的范围。',
-        'CHECK_MODIFIED_COPY': f'核对修改后的{component}文件中哪些属于该源码的副本或实质部分，记录版权和许可声明保留位置及待补项；不代表义务已经履行。',
-        'CHECK_PLANNED_COMPONENT_DELIVERY': f'核对拟交付的{component}文件清单，再对照所引条件记录声明保留位置；这是计划范围核验，不表示交付已经发生。',
-        'CHECK_PUBLIC_SOURCE_SCOPE': f'核对计划公开的{component}源码文件集合，对照所引条件记录声明保留位置；不表示源码已经公开。',
-        'CHECK_COMMERCIAL_SCOPE': '补充商业使用方式、涉及文件及实际范围的记录；商业用途声明不等于已取得许可认可。',
-        'CHECK_SERVICE_SCOPE': '核对在线服务是否另外向用户提供源码或文件，记录实际边界；仅运行服务不等于已经分发。',
-        'CHECK_TRAINING_SCOPE': '补充训练输入、所用代码及各自来源清单，分别核对适用范围；本组件Git LICENSE不能覆盖训练数据、模型或其他资源。',
-        'CHECK_ASSET_SCOPE': '补充拟再分发资源的实际对象、准确版本及各自许可来源清单；不能用本组件Git LICENSE替代其他资源的依据。',
-    }
     if kind.startswith('CONFIRM_'):
         field = kind[len('CONFIRM_'):].lower()
-        return '确认' + _USE_NAMES[field] + '的实际计划，并记录是、否或仍未知；当前未知值不会自动改成否。'
+        text = '确认' + _USE_NAMES[field] + '的实际计划，并记录是、否或仍未知'
+        return text + ('；当前未知值不会自动改成否。' if historical_copy else '，保留相应的用途记录。')
+    if historical_copy:
+        return _LEGACY_ACTION_TEXT[kind].format(component=component)
+    texts = {
+        'CHECK_COMPONENT_SOURCE': f'对照 Git 提交核对实际使用的 {component} 文件，保留文件清单及摘要。请另行核对 npm 发行包和其他依赖。',
+        'CHECK_MODIFIED_COPY': f'核对修改后的 {component} 文件中哪些包含副本或实质部分，记录版权和许可声明的保留位置及待补项。',
+        'CHECK_PLANNED_COMPONENT_DELIVERY': f'列出拟交付的 {component} 文件，对照所引条款核对声明的保留位置。',
+        'CHECK_PUBLIC_SOURCE_SCOPE': f'列出计划公开的 {component} 源码，对照所引条款记录声明的保留位置。',
+        'CHECK_COMMERCIAL_SCOPE': '列出实际商业使用方式及所涉文件，逐项核对许可原文的适用范围。',
+        'CHECK_SERVICE_SCOPE': '核对在线服务是否另行提供源码或文件，并记录拟交付的范围。',
+        'CHECK_TRAINING_SCOPE': '分别记录训练输入、所用代码和各自来源，再逐项核对代码、数据及模型的许可范围。',
+        'CHECK_ASSET_SCOPE': '列出拟再分发资源、准确版本及各自许可证原文，逐项核对分发条件。',
+    }
     return texts[kind]
 
 
@@ -275,7 +294,7 @@ def _change_contract(payload):
     return expected
 
 
-def _change_rows(payload, selected):
+def _change_rows(payload, selected, *, historical_copy=False):
     changes = payload.get('changes', [])
     contract = _change_contract(payload)
     if not isinstance(changes, list) or not isinstance(selected, list) or len(selected) != len(changes):
@@ -306,16 +325,18 @@ def _change_rows(payload, selected):
             if (key not in USES or not _same(after, payload['usage'][key])
                     or (type(before) is not bool and before is not None) or _same(before, after)):
                 _fail('plan_input_change_conflict', '/changes', recoverable=False)
-            text = f'{_USE_NAMES[key]}用途声明由{labels[before]}变为{labels[after]}；这不是实际使用、交付或义务履行的证明。'
+            text = f'{_USE_NAMES[key]}用途声明由{labels[before]}变为{labels[after]}'
+            text += _LEGACY_USAGE_CHANGE_SUFFIX if historical_copy else '。请按实际使用、交付和履行记录核对影响。'
         elif field in {'state', 'material_ids', 'answer_ids', 'gaps'}:
-            text = {'state': '资源状态', 'material_ids': '材料引用', 'answer_ids': '回答引用', 'gaps': '待核验缺口'}[field] + '已按固定新旧结果发生变化；新增材料不等于许可通过。'
+            text = {'state': '资源状态', 'material_ids': '材料引用', 'answer_ids': '回答引用', 'gaps': '待核验缺口'}[field]
+            text += _LEGACY_RESOURCE_CHANGE_SUFFIX if historical_copy else '已更新。请按本版证据核对变化内容和适用范围。'
         else:
             _fail('plan_input_change_scope', '/changes', recoverable=False)
         result.append({**deepcopy(row), 'explanation': text, 'display_origin': DISPLAY_ORIGIN})
     return result
 
 
-def validate_plan(raw, enriched_payload):
+def validate_plan(raw, enriched_payload, *, _historical_copy=False):
     payload = prepare_plan_payload(enriched_payload)
     context = payload['plan_context']
     try:
@@ -369,13 +390,13 @@ def validate_plan(raw, enriched_payload):
             refs = list(dict.fromkeys(selected[q]['material_id'] for q in ids))
         else:
             refs = []  # A business-scope gap is never a fake Git licence citation.
-        rendered.append({'text': _render(kind, context['subject']), 'source_material_ids': refs,
+        rendered.append({'text': _render(kind, context['subject'], historical_copy=_historical_copy), 'source_material_ids': refs,
             'claim_level': 'verification_action_only', 'action_kind': kind,
             'target_id': allowed['target_id'], 'basis_kind': allowed['basis_kind'],
             'basis_ids': ids, 'usage_fields': allowed['usage_fields'],
             'plan_protocol': PROTOCOL, 'display_origin': DISPLAY_ORIGIN})
         bindings.append(deepcopy(allowed))
-    changes = _change_rows(payload, obj['change_explanations'])
+    changes = _change_rows(payload, obj['change_explanations'], historical_copy=_historical_copy)
     details = {'protocol': PROTOCOL, 'status': 'validated', 'context_sha256': context['context_sha256'],
         'context': context, 'selection_sha256': digest(obj), 'display_origin': DISPLAY_ORIGIN,
         'action_bindings': bindings, 'human_review_required': False,

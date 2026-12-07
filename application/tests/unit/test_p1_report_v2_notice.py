@@ -230,7 +230,7 @@ def test_html_escapes_text_and_keeps_full_appendix(notice_http):
     snapshot=post(h,refs=[ref(draft)]).json()
     artifacts={a['format']:h.client.get(a['href']).content for a in snapshot['artifacts']}
     page=artifacts['html'].decode()
-    assert 'NOTICE 草稿／待人工核验' in page and '摘录不等于完整原文' in page
+    assert 'NOTICE 草稿／待人工核验' in page and '摘录用于定位条款' in page
     assert '材料缺失' in page and '&lt;missing&gt;' in page and '&lt;gap&gt;' in page
     assert '<script>' not in page and '<img ' not in page
     doc=json.loads(artifacts['json'])

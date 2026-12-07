@@ -128,6 +128,7 @@ export function loadPanel() {
       require: (specifier) => {
         if (specifier === '../types/domain') return domain;
         if (specifier === '../services/licenseCompatibility') return compatService;
+        if (specifier === '../services/workbenchQuery') return app.load('services/workbenchQuery.ts');
         if (specifier === '../services/scans') return { ApiError: class ApiError extends Error {} };
         if (specifier === './ScanEvidenceDrawer') return {
           EvidenceIds: ({ ids }) => React.createElement('span', null, ids.join('、')),

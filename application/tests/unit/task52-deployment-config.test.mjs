@@ -108,3 +108,34 @@ test('CI env expressions respect their scopes and share step-local capture paths
   assert.equal(consumers[task78], capture78);
   assert.equal(consumers[task79], capture79);
 });
+
+test('CI binds live TASK89 evidence and runs both v3.3 copy and contract gates', () => {
+  const workflow = parse(read('.github/workflows/openguard-ci.yml'));
+  const {steps} = workflow.jobs['frontend-node-and-build'];
+  const producer = steps.find(step => step.id === 'task89_capture');
+  const consumer = steps.find(step => step.name === 'TypeScript and frontend Node tests');
+  const capture = '${{ runner.temp }}/task89-lockfile-capture.json';
+  const newKeys = ['OPENGUARD_TASK89_CAPTURE', 'OPENGUARD_V33_CAPTURE',
+    'OPENGUARD_V33_CAPTURE_MODE', 'OPENGUARD_V33_CAPTURE_SHA256'];
+  for (const scope of [workflow, ...Object.values(workflow.jobs)]) {
+    for (const key of newKeys) assert.ok(!Object.hasOwn(scope.env ?? {}, key), key);
+  }
+
+  assert.ok(producer && consumer && steps.indexOf(producer) < steps.indexOf(consumer));
+  assert.equal(producer.name, 'Generate TASK89 lockfile workbench evidence');
+  assert.equal(producer.env.OPENGUARD_TASK89_CAPTURE, capture);
+  assert.equal(producer.env.PYTHONPATH, 'application/backend:application');
+  assert.equal(producer.env.GIT_ALLOW_PROTOCOL, 'file');
+  assert.match(producer.run, /^python -B -m pytest -q -p no:cacheprovider application\/tests\/unit\/test_task89_lockfiles_and_dogfooding\.py$/m);
+  assert.match(producer.run, /hashlib\.sha256\(raw\)\.hexdigest\(\).*>> "\$GITHUB_OUTPUT"/);
+  assert.equal(consumer.env.OPENGUARD_V33_CAPTURE, capture);
+  assert.equal(consumer.env.OPENGUARD_V33_CAPTURE_MODE, 'live');
+  assert.equal(consumer.env.OPENGUARD_V33_CAPTURE_SHA256, '${{ steps.task89_capture.outputs.sha256 }}');
+  assert.match(consumer.run, /^node --test tests\/v33-lockfiles-workbench\.test\.mjs$/m);
+  assert.match(consumer.run, /^node --test tests\/v33b-copy-clarity\.test\.mjs$/m);
+
+  const core = workflow.jobs['cross-platform-python-and-selftest'].steps
+    .find(step => step.name === 'Run the core Python gates');
+  assert.match(core.run, /tests\/unit\/test_task89_lockfiles_and_dogfooding\.py\b/);
+  assert.match(core.run, /tests\/unit\/test_task89b_copy_clarity\.py\b/);
+});

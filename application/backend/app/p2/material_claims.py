@@ -269,8 +269,13 @@ def _source_for(resource, subject, sources):
     return source
 
 
+# Bound into older claim IDs and view IDs. Only historical plan replay selects it.
+_LEGACY_RESTRICTION_COPY = '用户声明交付义务尚未履行；需明确义务对象与范围，不能据此认定某一具体条款被违反'
+_RESTRICTION_COPY = '用户声明交付义务尚未履行。请核对所涉对象、交付范围和对应条款。'
+
+
 def project_core(result, resources, materials, source_root, source_sha, declared_licenses,
-                 *, declaration_facts=None, role_facts=None, source_snapshot=None):
+                 *, declaration_facts=None, role_facts=None, source_snapshot=None, _historical_copy=False):
     """Project one immutable result from a single checked source snapshot."""
     declarations, roles = declaration_facts or {}, role_facts or {}
     rows = {r['subject']['resource_id']: r for r in result['resources']}
@@ -451,7 +456,7 @@ def project_core(result, resources, materials, source_root, source_sha, declared
                 if declared == APACHE and result['usage']['modified'] is True:
                     conditions.append(APACHE_MODIFIED)
             elif state == 'RESTRICTION':
-                conditions = ['用户声明交付义务尚未履行；需明确义务对象与范围，不能据此认定某一具体条款被违反']
+                conditions = [_LEGACY_RESTRICTION_COPY if _historical_copy else _RESTRICTION_COPY]
             elif NOTICE_MATCHED in reasons:
                 conditions = [NOTICE_REVIEW]
             evidence_ids = sorted({e['evidence_id'] for m in obs for e in m['evidence']} | set(declaration_by_resource[rid]['declaration_evidence_ids']) | {e for c in counters for e in c['evidence_ids']})
@@ -564,7 +569,8 @@ def _impact(result, core, previous, prior_core):
 
 def project(result, resources, materials, source_root, source_sha, declared_licenses,
             *, declaration_facts=None, role_facts=None, previous_result=None,
-            previous_materials=(), previous_declaration_facts=None, previous_role_facts=None):
+            previous_materials=(), previous_declaration_facts=None, previous_role_facts=None,
+            _historical_copy=False):
     """Read both immutable revisions against the same checked release bytes."""
     if previous_result is not None:
         if (previous_result['result_id'] != result['previous_result_id']
@@ -578,8 +584,10 @@ def project(result, resources, materials, source_root, source_sha, declared_lice
                                    inspect_notices=True, allowed_licenses=MATERIAL_TEXT_LICENSES,
                                    strict_legacy_mit=False)
     core = project_core(result, resources, materials, source_root, source_sha, declared_licenses,
-                        declaration_facts=declaration_facts, role_facts=role_facts, source_snapshot=source_snapshot)
+                        declaration_facts=declaration_facts, role_facts=role_facts, source_snapshot=source_snapshot,
+                        _historical_copy=_historical_copy)
     prior = None if previous_result is None else project_core(
         previous_result, resources, previous_materials, source_root, source_sha, declared_licenses,
-        declaration_facts=previous_declaration_facts, role_facts=previous_role_facts, source_snapshot=source_snapshot)
+        declaration_facts=previous_declaration_facts, role_facts=previous_role_facts, source_snapshot=source_snapshot,
+        _historical_copy=_historical_copy)
     return MaterialClaims(**core, incremental_impact=_impact(result, core, previous_result, prior)).model_dump(mode='json')

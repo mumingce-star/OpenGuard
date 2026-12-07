@@ -106,7 +106,7 @@ export function P2AiAnalysis({assessment:a,result:r,scan,readOnly,disabled=false
   {notice&&<p className="p2-ai-note" role="status">{notice}</p>}
   {pending&&<p className="p2-ai-note" data-ai-pending="">{pending.state==='sent'?'本版模型请求已发出，等待真实回执。':'本版请求结果尚未确认。请读取已保存分析；不会自动重放或重建请求键。'}</p>}
   <details className="p2-ai-controls"><summary>查看输入范围与分析操作<span>{r.material_ids.length?`${r.material_ids.length} 份本版保存材料`:'本版尚未绑定材料'}</span></summary>
-  <p className="p2-muted">{v4Enabled?'分析绑定资源的 v4 研判和本次所选材料。无材料时可解释待核验事项，上传材料仍须核对来源。':'仅分析你在本版选择的已绑定材料；服务端会核对资源、版本、原文字节和引用范围。可用材料范围由服务器配置与校验共同限定，上传不等于来源已认证。'}</p>
+  <p className="p2-muted">{v4Enabled?'分析绑定资源的 v4 研判和本次所选材料。无材料时可解释待核验事项，上传材料仍须核对来源。':'仅分析你在本版选择的已绑定材料；服务端会核对资源、版本、原文字节和引用范围。可分析的材料范围以通过服务端校验的记录为准。请另查材料来源与适用范围。'}</p>
   {!r.material_ids.length&&!v4Enabled?<p className="p2-ai-empty">本版尚未绑定 LICENSE / NOTICE。先补充准确资源的原文，已有扫描与规则结论仍可阅读。{onAddMaterial&&<button type="button" disabled={readOnly||disabled} onClick={onAddMaterial}>补充本版材料</button>}</p>:<>
    {!automatic&&<>
    {v4Enabled&&<label>本次分析的扫描资源 <select value={subject?.row.subject.resource_id??''} disabled={busy||loading||readOnly||disabled||!!pending}

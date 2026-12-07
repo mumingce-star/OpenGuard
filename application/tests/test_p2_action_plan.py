@@ -85,7 +85,7 @@ def test_validated_plan_keeps_condition_and_usage_gap_sources_separate(payload):
     assert actions[0]['source_material_ids'] == [payload['materials'][0]['material_id']]
     assert actions[1]['source_material_ids'] == actions[2]['source_material_ids'] == []
     assert actions[1]['basis_kind'] == 'usage_gap'
-    assert '训练数据、模型或其他资源' in actions[1]['text']
+    assert '逐项核对代码、数据及模型的许可范围' in actions[1]['text']
     assert all(a['display_origin'] == DISPLAY_ORIGIN for a in actions)
     assert all(a['claim_level'] == 'verification_action_only' for a in actions)
     assert details['status'] == 'validated' and details['formal_effect'] == 'none'
@@ -106,7 +106,7 @@ def test_false_current_usage_excludes_inapplicable_action(payload, kind):
 def test_true_distribution_supports_only_planned_never_completed_delivery(payload):
     payload['usage']['distributed'] = True
     _, actions, _, _ = validate(payload, selection(payload, ['CHECK_PLANNED_COMPONENT_DELIVERY']))
-    assert '拟交付' in actions[0]['text'] and '不表示交付已经发生' in actions[0]['text']
+    assert '列出拟交付' in actions[0]['text'] and '条款核对声明的保留位置' in actions[0]['text']
     assert '已交付文件清单' not in actions[0]['text']
     assert actions[0]['usage_fields'] == ['distributed']
 

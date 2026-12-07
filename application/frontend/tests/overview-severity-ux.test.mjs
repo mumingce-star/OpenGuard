@@ -13,7 +13,8 @@ function render(scan) {
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
     module:m, exports:m.exports, require:name => name === 'react/jsx-runtime' ? { jsx:(type,props)=>({type,props}), jsxs:(type,props)=>({type,props}) }
     : name === 'react' ? {}
-    : name.endsWith('/components/WorkbenchCharts') ? { OverviewDistributions: 'OverviewDistributions' }
+    : name.endsWith('/components/ScanModeNotice') ? { ScanModeBadge: 'ScanModeBadge', SingleRootManifestNotice: 'SingleRootManifestNotice' }
+    : name.endsWith('/components/WorkbenchCharts') ? { OverviewDistributions: 'OverviewDistributions', SourceFormatOverview: 'SourceFormatOverview' }
     : name.endsWith('/components/SarifInspectorDrawer') ? { SarifControls: 'SarifControls' }
     : name.endsWith('/components/ui') ? {Panel:'Panel',SeverityBadge:'SeverityBadge',Empty:'Empty'}
     : name.endsWith('/components/AutomaticProjectAssessment') ? {AutomaticOverview:'AutomaticOverview'}
@@ -50,7 +51,8 @@ test('all informational license gates remain information instead of invented hig
   const h=render(scanWith(['info','info','info']));
   assert.deepEqual(h.cards.map(h.count),[0,0,0,0,3]);
   assert.match(h.text,/许可依据待核验提示/);
-  assert.match(h.text,/零高风险不代表许可已确认/);
+  assert.match(h.text,/严重度取自本次扫描的正式规则分级.*许可未知与待核验项请在项目评估中逐项核对/);
+  assert.doesNotMatch(h.text,/许可已确认|已获授权/);
 });
 
 test('informational findings from another rule are not mislabeled license evidence gaps',()=>{
@@ -64,7 +66,10 @@ test('zero findings preserve all five zero buckets without manufacturing a succe
   const h=render(scanWith([]));
   assert.deepEqual(h.cards.map(h.count),[0,0,0,0,0]);
   assert.doesNotMatch(h.text,/均为许可依据待核验提示/);
-  assert.match(h.text,/不代表许可已确认/);
+  assert.match(h.text,/许可未知与待核验项请在项目评估中逐项核对/);
+  const emptyState = nodes(h.tree).find(entry => entry.type === 'Empty');
+  assert.match(emptyState?.props?.detail ?? '', /结合本次扫描状态和覆盖范围，核对待确认的许可依据/);
+  assert.doesNotMatch(h.text,/许可已确认|已获授权/);
 });
 
 test('resource and evidence statistics are separate from severity counts and not fixed at demo totals',()=>{

@@ -799,14 +799,13 @@ def test_html_is_self_contained_and_truth_preserving(
     text = raw.decode("utf-8")
 
     assert (
-        "报告生成成功不表示合规已经验证"
+        "请结合源码原文和实际交付记录核对适用许可与义务履行情况"
         in text
     )
 
-    assert (
-        "任务完成也不表示相关义务已经履行"
-        in text
-    )
+    visible = text.split('<pre id="report-document">', 1)[0]
+    assert "整改处理进度" in visible
+    assert "义务已经履行" not in visible and "已通过合规审核" not in visible
 
     assert "file://" not in text
     assert "/Users/" not in text

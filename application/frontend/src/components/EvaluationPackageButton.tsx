@@ -45,7 +45,7 @@ export function EvaluationPackageButton({ assessment, result }: { assessment: As
     {analysisIds.length > 1 && <label>选择要导出的固定 AI 分析 <select aria-label="评估包固定AI分析" value={analysisId} disabled={state === 'busy'} onChange={event => setAnalysisId(event.target.value)}>
       <option value="">请选择；不会自动取最新或丢弃失败记录</option>
       {analysisIds.map((id, index) => <option key={id} value={id}>第 {index + 1} 份保存记录 · {id}</option>)}
-    </select><small>请与上方“本版分析身份、材料Hash与运行记录”中的完整身份核对；保存顺序不代表分析成功。</small></label>}
+    </select><small>请选择要导出的分析，并对照上方的分析身份、材料摘要和运行状态核对。</small></label>}
     {archives.length > 0 && <label>附加已归档报告 <select aria-label="评估包附加固定归档" value={archiveId} disabled={state === 'busy'} onChange={event => setArchiveId(event.target.value)}>
       <option value="">仅本版原评估报告与P2结果</option>
       {archives.map(archive => <option key={archive.snapshotId} value={archive.snapshotId}>{new Date(archive.createdAt).toLocaleString()} · {archive.snapshotId.slice(0, 18)}…</option>)}

@@ -273,7 +273,7 @@ export function RiskDetail({
               </ActionButton>
             }
           >
-            {risk.remediation?.startsWith("【资源级AI解释】") && <p className="og-warning">来源说明：【资源级AI解释】为模型辅助解释；【扫描事实】【读取范围】【结论边界】及【证据定位】【事实导航】等步骤由程序依据扫描记录整理，不是模型原话，也不表示链接已核验授权。</p>}
+            {risk.remediation?.startsWith("【资源级AI解释】") && <p className="og-warning">【资源级AI解释】来自模型。程序按扫描记录整理【扫描事实】【读取范围】【结论边界】【证据定位】和【事实导航】。请打开原件核对链接对应的许可及适用范围。</p>}
             <p style={{ whiteSpace: "pre-wrap" }}>{risk.remediation ?? "未提供生成建议，请依据已列出的原文进行人工复核。"}</p>
             <p className="og-warning">
               完成整改后仍需真实复扫；不预测风险降级或准备度分数。

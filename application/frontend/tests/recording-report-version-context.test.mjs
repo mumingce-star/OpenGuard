@@ -51,7 +51,7 @@ test('recording report UI names all three independent preservation scopes', () =
   const archive = fs.readFileSync(new URL('../src/pages/ReportV2.tsx', import.meta.url), 'utf8');
   assert.match(report, /本页保留扫描事实/);
   assert.match(report, /后续评估覆盖/);
-  assert.match(archive, /评估第 2 版也不等于 Result r2/);
+  assert.match(archive, /请分别按评估版次与 Result 编号查找/);
   assert.match(archive, /P2 补充材料生成的 Result 修订及同版摘要独立保存/);
   assert.match(archive, /回看当前固定 P2 结果与同版摘要/);
 });

@@ -35,7 +35,7 @@ export function SavedResultAssessmentArticle({scan,assessment,result,sourceStatu
   distributed:'列出实际发给他人的代码、安装包和依赖，把对应版本的 LICENSE／NOTICE 放入交付清单，并核对条款要求。',
   network_service:'区分只提供浏览器访问，还是同时向用户交付代码或文件；分别核对服务使用和文件交付涉及的条款。',
   training:(fixedHttpServer?'http-server 可为训练资料提供文件访问等配套服务。':'')+'说明训练时实际使用的是代码、模型还是数据，再分别核对许可；软件工具的 LICENSE 不能代替训练数据或模型授权。',
-  redistributed_assets:(fixedHttpServer?'用 http-server 提供文件访问，不等于取得这些文件的再分发许可。':'')+'列出会再次提供给他人的模型、数据及其他资源，分别确认来源、准确版本和再分发条件。',
+  redistributed_assets:(fixedHttpServer?'http-server 提供文件访问。请核对要分发的文件各自的许可。':'')+'列出会再次提供给他人的模型、数据及其他资源，分别确认来源、准确版本和再分发条件。',
   source_disclosure:'发布前检查准备公开的源码、依赖和声明文件，核对每个组件的公开及声明要求；公开自己的代码不自动覆盖第三方资源。',
  };
  return <article className="auto-assessment auto-saved-story" aria-label="当前保存结果的项目整体说明" data-saved-result={result.result_id}>
@@ -48,10 +48,10 @@ export function SavedResultAssessmentArticle({scan,assessment,result,sourceStatu
    {fixedHttpServer&&<p className="auto-project-purpose"><strong>http-server 是静态文件服务器：</strong>把文件夹里的网页、图片等文件提供给浏览器访问，可用于本地预览或静态文件服务。它本身不是模型或训练数据。</p>}
    <p>评估 v{assessment.version} · 保存结果 r{result.revision} · {scan.evidence.length} 条扫描证据{result.data_scope==='TEST_ONLY'?' · 隔离演示数据，用途为演示假设':''}。由本版已保存用途与材料引用整理，不是模型输出。</p>
    <p><strong>当前能明确的是准备步骤。</strong>上述清单不新增许可判定；商业、修改、交付等用途是否满足许可条件，仍按对应组件和准确版本的保存依据确认。</p>
-   {notSelected.length>0&&<p>本次未选择：{notSelected.map(key=>usageFields[key]).join('、')}。这些值保留为“否”；不代表许可证禁止，也不会代替未知项。</p>}
-   <p>{result.material_ids.length?<>材料引用关联 {observed.length} 个资源{observedNames.length?`（${observedNames.join('、')}）`:''}。材料已保存不等于使用已批准；材料真实性、适用范围和义务履行仍分别待核验。</>:<>当前版本没有补充材料引用。联网找到但尚未采用的原文，不计入本版已保存材料；其他用途版本的材料也不会自动沿用。</>}</p>
+   {notSelected.length>0&&<p>本次未选择：{notSelected.map(key=>usageFields[key]).join('、')}。本版用途声明将这些项保存为“否”，未知项仍待核对。请按实际用途核对适用条件。</p>}
+   <p>{result.material_ids.length?<>材料引用关联 {observed.length} 个资源{observedNames.length?`（${observedNames.join('、')}）`:''}。请分别核对材料真实性、适用范围和义务履行情况。</>:<>当前版本没有补充材料引用。联网找到但尚未采用的原文，不计入本版已保存材料；其他用途版本的材料也不会自动沿用。</>}</p>
    {sourceStatus==='NOT_CONFIGURED'&&<p>独立 npm 发行材料初评来源尚未配置；联网取得的资料以下方“联网查找官方依据”的实际记录为准。两者不是同一项核验。</p>}
-   <p>保留声明，是将组件原有的版权与许可文本按条款随相应文件保留。扫描完成表示处理流程结束，不代表全项目已获许可；修改用途或采用材料后生成新版本，旧结果与旧报告保留。</p>
+   <p>保留声明，是将组件原有的版权与许可文本按条款随相应文件保留。扫描完成后，请按资源与用途核对许可。修改用途或采用材料会生成新版本，旧结果和旧报告可继续查看。</p>
   </details>
  </article>;
 }
@@ -63,14 +63,14 @@ export function AutomaticAssessmentArticle({scan,review}:{scan:Scan;review:Autom
  const conditionalLicenses=new Set(review.resources.filter(r=>r.state==='CONDITIONAL').map(r=>r.license_expression));
  return <article className="auto-assessment" aria-label="项目整体自动初评">
   <header><span className="auto-eyebrow">{scan.project} · 综合使用建议</span><h2>{conditional?'保留开源声明，优先处理维护与特殊条款':'按资源逐项核对，先明确适用条件'}</h2><p className="auto-provenance"><strong>确定性材料初评</strong><span>依据已配置来源及固定规则整理；不是模型输出</span>{review.data_scope==='TEST_ONLY'?' · 隔离演示数据':''}</p></header>
-  <aside className="auto-reading-guide" aria-label="项目评估阅读指南"><strong>这页帮你回答：项目怎么用，交付前要做什么？</strong><p>先读下面的整体建议，再看需要优先处理的组件。你不需要先懂许可证，也不必先填表；补充信息只用于让建议更贴近你的项目。</p><details><summary>第一次接触开源？展开看 3 个常用说法</summary><dl><div><dt>开源许可证</dt><dd>作者允许你怎样使用代码、使用时需要遵守哪些条件的说明。</dd></div><div><dt>保留声明</dt><dd>把组件原有的作者版权和许可文本随软件一并保留，不是要求你额外购买许可证。</dd></div><div><dt>单独审查</dt><dd>需要针对这个组件再核对；不表示它已经违规，也不表示它不能用。</dd></div></dl></details></aside>
+  <aside className="auto-reading-guide" aria-label="项目评估阅读指南"><strong>这页帮你回答：项目怎么用，交付前要做什么？</strong><p>先读下面的整体建议，再看需要优先处理的组件。你不需要先懂许可证，也不必先填表；补充信息只用于让建议更贴近你的项目。</p><details><summary>第一次接触开源？展开看 3 个常用说法</summary><dl><div><dt>开源许可证</dt><dd>作者允许你怎样使用代码、使用时需要遵守哪些条件的说明。</dd></div><div><dt>保留声明</dt><dd>把组件原有的作者版权和许可文本随软件一并保留，不是要求你额外购买许可证。</dd></div><div><dt>单独审查</dt><dd>请打开这个组件的证据，核对对应版本的许可、实际用途和适用条件。</dd></div></dl></details></aside>
   <div className="auto-answer">
    <p>{uses.length?`结合本次“${uses.join('、')}”的使用目标，`:'根据当前已识别的项目依赖，'}我的建议是<strong>按精确版本管理开源组件，将保留声明作为交付的常规步骤</strong>。本次共扫描到 {s.total_resources} 个资源，并自动核对了 {s.source_packages} 个官方 npm 发行包。{conditional>0?<>其中 <strong>{conditional} 个资源</strong>的完整 {licenseNames} 文本已与发行版本对应，可以在履行列明条款条件的前提下安排使用与交付。</>:<>当前完整条款尚未形成可自动支持的使用范围，以下仍可明确哪些材料和对象需要单独核对。</>}</p>
    {conditional>0&&<p>具体来说，对这部分资源应<strong>保留版权声明与许可文本</strong>。{conditionalLicenses.has('MIT')&&<>MIT 要求在软件副本或实质部分中保留这些声明；</>}{conditionalLicenses.has('ISC')&&<>ISC 要求在所有副本中保留版权和许可声明；</>}建议将对应版本的声明集中整理到随产品交付的第三方开源说明中，并让依赖版本与说明同步更新。这样能把抽象的许可条款转化为明确的交付动作。</p>}
-   <p>{s.maintenance_count>0?<>优先关注维护状态：<strong>{maintenanceNames}</strong>这 {s.maintenance_count} 个版本已被官方 npm 标记为 deprecated（弃用提示）。建议检查它们在项目中的实际用途，优先评估升级或替代方案，并验证兼容性。该标记反映维护信息，<strong>不是已发现漏洞</strong>；许可条件与维护问题应分别处理。</>:review.source_status==='NOT_CONFIGURED'?<>当前官方 npm 来源未配置，维护状态尚未核对；不能将没有观察结果理解为组件没有弃用问题。</>:<>本轮已取得的 npm 元数据中没有观察到 deprecated 标记；这不代表已完成漏洞扫描或持续维护审查。</>}</p>
-   <p>还需要单独审查 <strong>{s.priority_counts.manual} 个资源</strong>：{nonstandard>0&&<>其中 {nonstandard} 个已取得发行材料，但条款、附加声明或对象关联尚不能按标准 MIT/ISC 自动解释；</>}{unknown>0&&<>{unknown} 个精确版本的发行材料未取得；</>}{outside>0&&<>{outside} 个不属于本轮 npm 来源范围。</>}这些对象保留原有缺口，不套用其他依赖的 LICENSE。你可以直接阅读本次评估；如果希望结论更贴近实际交付，再按需补充项目情况或已有材料。</p>
+   <p>{s.maintenance_count>0?<>优先关注维护状态：<strong>{maintenanceNames}</strong>这 {s.maintenance_count} 个版本已被官方 npm 标记为 deprecated（弃用提示）。建议检查它们在项目中的实际用途，优先评估升级或替代方案，并验证兼容性。该标记反映维护信息，<strong>不是已发现漏洞</strong>；许可条件与维护问题应分别处理。</>:review.source_status==='NOT_CONFIGURED'?<>当前未配置官方 npm 来源，维护状态待核对。请查阅对应版本的官方发布记录。</>:<>本轮读取的 npm 元数据未记录 deprecated 标记。请另行查看漏洞与后续维护记录。</>}</p>
+   <p>还需要单独审查 <strong>{s.priority_counts.manual} 个资源</strong>：{nonstandard>0&&<>其中 {nonstandard} 个已取得发行材料，条款、附加声明或对象关联需要按原文单独核对；</>}{unknown>0&&<>{unknown} 个精确版本的发行材料未取得；</>}{outside>0&&<>{outside} 个不属于本轮 npm 来源范围。</>}这些对象保留原有缺口，不套用其他依赖的 LICENSE。你可以直接阅读本次评估；如果希望结论更贴近实际交付，再按需补充项目情况或已有材料。</p>
   </div>
-  <p className="auto-source-note">根据本次自动材料初评整理，已核对 {s.source_packages} 个官方精确发行包、{s.license_materials} 份许可／声明文本。以上不等于整个项目已经获得授权；实际安装字节及交付义务未逐项核验，正式评估保持原版本。</p>
+  <p className="auto-source-note">根据本次自动材料初评整理，已核对 {s.source_packages} 个官方精确发行包、{s.license_materials} 份许可／声明文本。正式评估保留原版。请对照实际安装文件和交付记录，逐项核对许可条款与义务。</p>
   <ReviewResourceDetails review={review}/>
  </article>;
 }
@@ -91,8 +91,8 @@ export function AutomaticOverview({scan,go}:{scan:Scan;go:(page:string,query?:st
 
 const overviewGuidance:Record<Priority,{meaning:string;why:string;action:string}>={
  routine:{meaning:'按说明保留必要声明',why:'完整条款支持有条件使用，未观察到官方弃用标记。',action:'随交付物保留版权和许可文本，并按组件列出的条件处理。'},
- attention:{meaning:'留意组件是否还在维护',why:'已有条款支持，但官方已将这个版本标记为弃用。',action:'检查当前用途是否受影响，评估升级或替代；弃用不等于漏洞。'},
- manual:{meaning:'需要逐个查看具体情况',why:'条款超出当前自动规则，或来源、版本、适用范围仍需核对。',action:'先查看每个组件的具体原因；必要时请项目维护者协助，不代表已经违规。'},
+ attention:{meaning:'留意组件是否还在维护',why:'已有条款支持，但官方已将这个版本标记为弃用。',action:'检查当前用途是否受影响，再评估升级或替代。漏洞请查阅安全公告。'},
+ manual:{meaning:'需要逐个查看具体情况',why:'条款超出当前自动规则，或来源、版本、适用范围仍需核对。',action:'先查看每个组件的具体原因。需要补充材料时，请项目维护者协助核对。'},
 };
 
 export function AutomaticOverviewContent({review,go,query}:{review:AutomaticReview;go:(page:string,query?:string)=>void;query:string}){
@@ -122,7 +122,7 @@ export function AutomaticOverviewContent({review,go,query}:{review:AutomaticRevi
    </details></li>)}</ul>:<p className="auto-overview-empty">本次初评没有归入此类的组件。</p>}
    {rows.length>5&&<div className="auto-overview-list-action"><button type="button" aria-expanded={showAll} onClick={()=>setShowAll(value=>!value)}>{showAll?'收起为前 5 个组件':`显示全部 ${rows.length} 个组件`}</button></div>}
   </div>
-  {review.summary.maintenance_count>0&&<p className="auto-maintenance-explanation">为什么“维护关注”不等于全部弃用组件？共 {review.summary.maintenance_count} 个组件被官方标记为弃用：{deprecatedAttention} 个归入“维护关注”，{deprecatedManual} 个归入“单独审查”。后者的条款或来源尚不满足自动支持条件，因此优先核对这些问题。弃用标记不是漏洞数量。</p>}
+  {review.summary.maintenance_count>0&&<p className="auto-maintenance-explanation">弃用组件如何分组？共 {review.summary.maintenance_count} 个组件被官方标记为弃用：{deprecatedAttention} 个归入“维护关注”，{deprecatedManual} 个归入“单独审查”。后者的条款或来源尚不满足自动支持条件，请优先核对这些问题，另按安全公告核对漏洞。</p>}
   <details className="auto-overview-license-details"><summary>了解许可证构成与材料来源</summary><p>许可证是组件的使用规则。MIT、ISC、Apache 等名称表示规则类别，具体条件仍以对应版本的完整文本为准。</p><dl className="auto-license-distribution">{review.summary.license_groups.map(g=><div key={g.license}><dt>{g.license==='UNOBSERVED'?'未观察到许可声明':g.license}</dt><dd>{g.count} 个组件</dd></div>)}</dl><p>已核对 {review.summary.source_packages} 个官方精确发行包、{review.summary.license_materials} 份许可／声明文本。以上是材料初评，许可适用性尚未完成人工签认。</p></details>
  </section>;
 }

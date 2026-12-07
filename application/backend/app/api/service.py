@@ -7,6 +7,7 @@ from app.api.resource_roots import project_root_coverage
 from app.scan_report_safety import public_workbench_text
 
 import hashlib
+from app.scan_mode import SINGLE_ROOT_PRODUCER, scan_mode
 import hmac
 import json
 import platform
@@ -20,6 +21,7 @@ from urllib.parse import unquote, urlsplit
 from uuid import UUID, uuid4
 
 from app.api.models import (
+    FormattedResourceView, ResourcePage,
     GitScanCreateRequest,
     ResourceFilters,
     ResourcesResponse,
@@ -55,6 +57,11 @@ from app.licenses.compatibility import (
 )
 from app.licenses.compatibility_models import LicenseCompatibilityResponse
 from app.p1.dependency_evidence import DependencyEvidenceItem, DependencySource, project_dependency_evidence
+from app.api.dependency_queries import (
+    SOURCE_FORMATS, FormattedDependencyEvidenceItem, dependency_paths, formats_for,
+    formatted_items, matches_query, search_query, validate_root_path,
+)
+from app.scanners.lock_graph import saved_lock_graph
 from app.p1.models import P1Model, P1ScanRef
 from app.p1.notice_source_store import NoticeSourceStoreError
 from app.persistence import SQLiteScanRunRegistry, ScanRegistryError, StoredScanRun
@@ -93,6 +100,12 @@ class DependencyEvidencePage(P1Model):
     coverage: Literal["unknown"] = "unknown"
     incomplete: bool
     items: list[DependencyEvidenceItem]
+
+
+class FormattedDependencyEvidencePage(DependencyEvidencePage):
+    format: str | None
+    q: str | None
+    items: list[FormattedDependencyEvidenceItem]
 
 
 def _dependency_cursor(key: bytes, query: str, snapshot: str, after: str) -> str:
@@ -174,7 +187,8 @@ class ScanApiService:
         created_at = self._clock()
         source_digest = hashlib.sha256(source.encode("utf-8")).hexdigest()
         fingerprint_payload = json.dumps(
-            {"source": source, "source_type": "git", **({"usage": request.usage.model_dump(mode="json", exclude={"declared_at"})} if request.usage else {})},
+            {"source": source, "source_type": "git", **({"single_root": True} if request.single_root else {}),
+             **({"usage": request.usage.model_dump(mode="json", exclude={"declared_at"})} if request.usage else {})},
             ensure_ascii=True,
             sort_keys=True,
             separators=(",", ":"),
@@ -202,7 +216,7 @@ class ScanApiService:
             ),
             provenance=RunProvenance(
                 input_digest=HashValue(algorithm="sha256", value=source_digest),
-                tool_versions=[],
+                tool_versions=[SINGLE_ROOT_PRODUCER] if request.single_root else [],
                 ruleset_version="pending",
                 contract_version=CONTRACT_VERSION,
                 ai_enabled=False,
@@ -280,7 +294,8 @@ class ScanApiService:
         created_at = self._clock()
         candidate_id = f"scn_{self._id_factory()}"
         fingerprint_payload = json.dumps(
-            {"input_digest": input_digest, "source_type": "zip", **({"usage": request.usage.model_dump(mode="json", exclude={"declared_at"})} if request.usage else {})},
+            {"input_digest": input_digest, "source_type": "zip", **({"single_root": True} if request.single_root else {}),
+             **({"usage": request.usage.model_dump(mode="json", exclude={"declared_at"})} if request.usage else {})},
             ensure_ascii=True,
             sort_keys=True,
             separators=(",", ":"),
@@ -308,7 +323,7 @@ class ScanApiService:
             ),
             provenance=RunProvenance(
                 input_digest=HashValue(algorithm="sha256", value=input_digest),
-                tool_versions=[],
+                tool_versions=[SINGLE_ROOT_PRODUCER] if request.single_root else [],
                 ruleset_version="pending",
                 contract_version=CONTRACT_VERSION,
                 ai_enabled=False,
@@ -371,9 +386,18 @@ class ScanApiService:
             created_at=run.created_at, started_at=run.started_at, finished_at=run.finished_at,
             ai_progress=ai_progress,
             work_progress=work_progress,
+            scan_mode=scan_mode(run),
         )
 
-    def resources(self, scan_id: str, filters: ResourceFilters) -> ResourcesResponse:
+    def resources(
+        self, scan_id: str, filters: ResourceFilters, *, root_path: str | None = None,
+        q: str | None = None, limit: int | None = None, offset: int | None = None,
+    ) -> ResourcesResponse | ResourcePage:
+        try:
+            root_path = validate_root_path(root_path)
+            query = search_query(q)
+        except ValueError:
+            _fail(status_code=400, code="invalid_argument", message="Invalid resource search parameters.", reason="query_invalid")
         run = self._ready_run(scan_id)
         items: list[ResourceView] = []
         if filters.kind in {None, "component"} and filters.provider is None and filters.verification_status is None:
@@ -389,9 +413,27 @@ class ScanApiService:
                 items.append(ResourceView(kind="ai_asset", resource=asset))
         items.sort(key=lambda item: (item.kind, item.resource.id))
         roots, root_map, complete = project_root_coverage(run)
-        return ResourcesResponse(items=items, total=len(items), filters=filters,
-                                 project_roots=roots, resource_root_map=root_map,
-                                 project_root_inventory_complete=complete)
+        base = dict(filters=filters, project_roots=roots, resource_root_map=root_map, project_root_inventory_complete=complete)
+        if all(value is None for value in (root_path, query, limit, offset)):
+            return ResourcesResponse(items=items, total=len(items), **base)
+        paths = dependency_paths(run)
+        owners = saved_lock_graph(run.components, run.evidence, run.project.root_digest).owners() if root_path is not None else {}
+        matching = [
+            item for item in items
+            if (root_path is None or root_map.get(item.resource.id) == root_path
+                or ("" if root_path == "." else root_path) in owners.get(item.resource.id, ()))
+            and matches_query(item.resource, paths, query)
+        ]
+        page_size, start = limit or 50, offset or 0
+        page = []
+        format_map = {}
+        for item in matching[start:start+page_size]:
+            formats = formats_for(item.resource, paths)
+            format_map[item.resource.id] = formats
+            page.append(FormattedResourceView(kind=item.kind, resource=item.resource,
+                source_format=formats[0] if len(formats) == 1 else None, source_formats=formats))
+        return ResourcePage(items=page, total=len(page), total_count=len(matching), root_path=root_path,
+            q=query, limit=page_size, offset=start, resource_source_formats=format_map, **base)
 
     def risks(self, scan_id: str, filters: RiskFilters) -> RisksResponse:
         run = self._ready_run(scan_id)
@@ -426,21 +468,42 @@ class ScanApiService:
     def dependency_evidence(
         self, scan_id: str, *, account_id: str, cursor_key: bytes,
         source: DependencySource | None, limit: int, cursor: str | None,
-    ) -> DependencyEvidencePage:
+        format: str | None = None, q: str | None = None,
+    ) -> DependencyEvidencePage | FormattedDependencyEvidencePage:
+        try:
+            if format is not None and format not in SOURCE_FORMATS and format != "all":
+                raise ValueError
+            query_text = search_query(q)
+        except ValueError:
+            _fail(status_code=400, code="dependency_evidence_query_invalid",
+                  message="Invalid dependency evidence filter.", reason="query_invalid")
         stored = self._get_stored_run(scan_id)
         run = stored.run
         self._require_ready(run)
         scan_ref = self._scan_ref(stored)
         key = hmac.digest(cursor_key, b"openguard/dependency-evidence/1\0" + account_id.encode(), "sha256")
-        query = digest({"scan_id": scan_ref.scan_id, "source": source, "limit": limit})
+        arguments = {"scan_id": scan_ref.scan_id, "source": source, "limit": limit}
+        enhanced = format is not None or query_text is not None
+        if enhanced:
+            arguments.update(format=format, q=query_text)
+        query = digest(arguments)
         snapshot = digest(scan_ref.model_dump(mode="json"))
         after = _dependency_cursor_after(cursor, key, query, snapshot) if cursor is not None else None
-        items, total, more = project_dependency_evidence(run, source=source, after=after, limit=limit)
+        resource_ids = None
+        if enhanced:
+            paths = dependency_paths(run)
+            resources = {component.id: component for component in run.components}
+            resource_ids = frozenset(component.id for component in run.components
+                if (format in (None, "all") or format in formats_for(component, paths))
+                and matches_query(component, paths, query_text))
+        items, total, more = project_dependency_evidence(run, source=source, after=after, limit=limit, resource_ids=resource_ids)
         next_cursor = _dependency_cursor(key, query, snapshot, items[-1].resource_id) if more else None
-        return DependencyEvidencePage(
-            scan_ref=scan_ref, source=source, limit=limit, total=total, returned=len(items), next_cursor=next_cursor,
-            incomplete=run.status is ScanStatus.PARTIAL or any(item.incomplete for item in items), items=items,
-        )
+        base = dict(scan_ref=scan_ref, source=source, limit=limit, total=total, returned=len(items), next_cursor=next_cursor,
+                    incomplete=run.status is ScanStatus.PARTIAL or any(item.incomplete for item in items))
+        if enhanced:
+            return FormattedDependencyEvidencePage(**base, format=format, q=query_text,
+                items=formatted_items(items, resources, paths, format))
+        return DependencyEvidencePage(**base, items=items)
 
     def license_compatibility(
         self, scan_id: str, *, target_license: str | None = None,
