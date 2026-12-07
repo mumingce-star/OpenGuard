@@ -334,6 +334,12 @@ def test_retired_ai_descriptor_terminalizes_without_running_new_prompt(tmp_path,
         dispatcher.start()
         terminal=_wait_terminal(registry,run.id)
         assert terminal.run.status is ScanStatus.FAILED and terminal.run.errors[-1].code == code
-        assert not builds and not archive.exists()
+        assert not builds
+        dispatcher.stop_and_join()
+        assert not builds
+        assert not archive.exists()
+        assert recovery.read(run.id, state="ready") is None
+        assert dispatcher.diagnostic_for(run.id) is None
+        assert dispatcher.fatal_diagnostic is None
     finally:
         _stop_dispatcher(dispatcher,registry)
