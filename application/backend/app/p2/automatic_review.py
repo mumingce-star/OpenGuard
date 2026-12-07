@@ -39,7 +39,7 @@ ISC_WARRANTY = ('THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL W
 LIMITATIONS = [
     '依据为精确版本的官方 npm 发行材料；项目实际安装字节未逐文件核验。',
     '处理优先级用于安排审查工作，不是漏洞严重度或违法判定。',
-    '条款初评不代表人工适用性签认、义务已履行或整个项目获得授权；不改写正式评估。',
+    '此处整理已取得的条款。请人工核对适用范围、授权依据及履行记录，正式评估以保存版本为准。',
     '仅解释完整标准 MIT/ISC 文本；其他条款、附加声明及未覆盖来源保留人工关注。',
 ]
 
@@ -444,7 +444,7 @@ def project(result: dict, resources: dict, *, root=None, profile_sha256=None, ma
             row['priority'] = 'attention' if row['maintenance_deprecated'] else 'routine'
             row['conditions'] = (['在软件副本或实质部分中保留版权声明及完整 MIT 许可声明。']
                                  if declaration == 'MIT' else ['在所有副本中保留版权声明与 ISC 许可声明。'])
-            row['conditions'].append('对外提供该精确版本时核对实际交付清单；本条不证明声明已随交付物保留。')
+            row['conditions'].append('对外提供该版本时，请对照实际交付清单核对版权与许可声明的保留位置。')
             row['reasons'] = ['官方精确发行包与完整标准 ' + declaration + ' 文本匹配，可按条款条件安排使用和交付。']
             if row['maintenance_deprecated']:
                 row['reasons'].append('官方 npm 将此版本标记为 deprecated；建议安排维护替代评估，不据此认定存在漏洞。')

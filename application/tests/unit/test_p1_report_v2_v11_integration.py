@@ -185,9 +185,11 @@ def _zip_members(case):
             "sub/uv.lock": _uv("report-test-conflict", "2.3.4"),
         }
     if case == "evidence-gap":
+        # Test 51 distinct source lines past the evidence cap while staying
+        # inside the separately enforced 16-root discovery limit.
         return {"package.json": ROOT_PACKAGE, **{
-            f"workspace-{i:02}/requirements.txt": b"report-test-repeated==1.2.3\n"
-            for i in range(51)
+            f"workspace-{i:02}/requirements.txt": b"report-test-repeated==1.2.3\n" * (3 if i == 12 else 4)
+            for i in range(13)
         }}
     assert case == "empty"
     return {"package.json": ROOT_PACKAGE}

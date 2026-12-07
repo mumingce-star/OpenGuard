@@ -29,7 +29,7 @@ from app.domain.models import (
 
 _INPUT_SCHEMA = "openguard.ai-remediation-input/v1"
 _OUTPUT_SCHEMA = "openguard.ai-remediation/v1"
-REVIEW_PLAN_SUMMARY = "现有证据尚未完成许可核验，不能据此判定授权有效或无效。"
+REVIEW_PLAN_SUMMARY = "当前许可依据仍待核验，请核对对应版本的许可证原文和适用范围。"
 _MAX_RESPONSE_BYTES = 64 * 1024
 _NAMESPACE = uuid.UUID("92e3059e-f59c-4b2b-960d-44d9e91c0b51")
 _SENSITIVE_FRAGMENT = re.compile(
@@ -428,7 +428,7 @@ def _resource_batches(run: ScanRun, eligible: list[RiskFinding], provider: _Prov
                           "不是工作流时按原始工具证据确认资源类型和来源；未确认入口时记录缺失，不把它当成模型或数据集。")
             if context["license"] and context["license"] not in {"NOASSERTION", "NONE"}:
                 lookup = (f"【事实导航】已有许可记录 {context['license']}，先核对原声明是否适用于 {resource.name} 的版本 {version}，"
-                          "保留对应许可原文和版本来源，再核对声明要求及适用范围；已有表达式不代表义务已经满足。")
+                          "保留对应许可证原文和版本来源，再对照实际使用范围核对声明要求及履行记录。")
             steps = [f"【证据定位】打开本条证据 {location}，核对包或资源名称、版本及其所属依赖组或示例上下文。",
                      lookup,
                      "【核验动作】对照实际用途与是否分发，逐项记录对应条款、适用条件和未确认项；保留原文与版本来源，再决定是否需要补充声明。"]

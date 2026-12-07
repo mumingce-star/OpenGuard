@@ -799,7 +799,7 @@ def test_html_is_self_contained_and_truth_preserving(
     text = raw.decode("utf-8")
 
     assert (
-        "报告生成成功不表示合规已经验证"
+        "请结合源码原文和实际交付记录核对适用许可与义务履行情况"
         in text
     )
 

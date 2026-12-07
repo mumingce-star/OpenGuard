@@ -159,7 +159,7 @@ def test_resource_known_license_has_different_action_from_missing_license():
     result = apply_ai_remediations(run, provider)
     assert result.status == "generated"
     assert all("已有许可记录 MIT" in r.steps[1] for r in result.run.remediations)
-    assert all("不代表义务已经满足" in r.steps[1] for r in result.run.remediations)
+    assert all("核对声明要求及履行记录" in r.steps[1] for r in result.run.remediations)
 
 
 def test_resource_invalid_member_is_visible_degradation_without_discarding_valid_member():

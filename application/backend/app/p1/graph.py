@@ -94,9 +94,9 @@ class GraphReader:
         stored = self._stored(scan_id)
         run = stored.run
         if run.status in {ScanStatus.QUEUED, ScanStatus.RUNNING}:
-            _fail("not_ready", 409, "扫描尚未完成，暂不能生成资源图。")
+            _fail("not_ready", 409, "扫描仍在处理，完成后可查看资源图。")
         if run.status not in {ScanStatus.COMPLETED, ScanStatus.PARTIAL}:
-            _fail("not_comparable", 409, "扫描状态不可用于资源图。")
+            _fail("not_comparable", 409, "这次扫描未生成可用的资源图，建议查看扫描详情。")
         resources = [("component", index, item) for index, item in enumerate(run.components)]
         resources += [("ai_asset", index, item) for index, item in enumerate(run.ai_assets)]
         by_resource_id = {item.id: (kind, index, item) for kind, index, item in resources}

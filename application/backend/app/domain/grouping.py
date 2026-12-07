@@ -81,7 +81,7 @@ def build_grouping(run: ScanRun, finding_ids: set[str] | None = None) -> dict:
     'summary':f"依据{ctx['scope']}中的{ctx['resource_type']}记录归组；{ctx['version_basis']}。{ctx['usage']}。",
     'context':ctx,'finding_ids':[],'resource_ids':[],
     'severity_counts':{level:0 for level in LEVELS},
-    'advice':{'kind':'rule','summary':'规则说明：请按逐项证据核对适用许可，当前分组不代表许可核验通过。','steps':[]}}
+    'advice':{'kind':'rule','summary':'请逐项核对许可证原文、关联版本及适用范围。','steps':[]}}
   group=groups[gid];group['finding_ids'].append(f.id);group['resource_ids'].append(f.resource_id)
   group['severity_counts'][f.severity.value]+=1
  for group in groups.values():

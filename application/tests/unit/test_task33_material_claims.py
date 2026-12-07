@@ -425,7 +425,7 @@ def test_task34_general_user_assertion_not_specific_notice_violation(setup):
     assert advice['state']=='RESTRICTION'
     assert advice['reasons']==['USER_REPORTS_DELIVERY_OBLIGATION_UNFULFILLED']
     assert all('NOTICE' not in x for x in advice['conditions'])
-    assert '具体条款' in advice['conditions'][0]
+    assert '核对所涉对象、交付范围和对应条款' in advice['conditions'][0]
 
 
 def test_task34_role_requires_matching_scan_origin_not_upload_selection(setup):

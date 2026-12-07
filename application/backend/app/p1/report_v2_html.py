@@ -13,6 +13,7 @@ from itertools import chain
 import json
 
 from app.assessment.review_groups import review_view
+from app.reporting.render import REPORT_DISCLAIMER
 
 from .models import REPORT_DEPENDENCY_EVIDENCE_SCHEMA, REPORT_GOVERNANCE_SNAPSHOT_SCHEMA
 from .report_v2_store import MAX_REPORT_ARTIFACT_BYTES
@@ -155,7 +156,7 @@ def _review_groups(assessment: dict, view: dict) -> str:
         parts.append(_items([item["text"] for item in group["items"]]))
         parts.append("</details>")
     if not view["groups"]:
-        parts.append("<p>当前评估没有列出待核验原因；不代表授权已经确认。</p>")
+        parts.append("<p>当前评估未列出待核验原因，请按用途核对适用许可和授权依据。</p>")
     return "".join(parts)
 
 
@@ -166,7 +167,7 @@ def _actions(assessment: dict) -> str:
         for text in row["next_steps"]:
             sources.setdefault(text, set()).add(row["resource_id"])
     if not sources:
-        return "<p>当前评估未记录具体核验步骤；不自动补造整改建议。</p>"
+        return "<p>当前评估未记录核验步骤，请先核对相关资源的证据。</p>"
     rows = [f'<li>{_esc(text)}<span class="muted">（关联 {len(resources)} 条资源记录）</span></li>'
             for text, resources in sources.items()]
     body = "<ol>" + "".join(rows[:6]) + "</ol>"
@@ -179,7 +180,7 @@ def _actions(assessment: dict) -> str:
 def _workflow(workflow: dict) -> str:
     tasks = workflow["tasks"]
     if not tasks:
-        return "<p>本报告未包含整改任务；不代表项目没有任务或没有需要处理的问题。</p>"
+        return "<p>本报告暂未记录关联整改任务。如需跟进，请在「整改任务」中按核验结果补充。</p>"
     counts = Counter(task["status"] for task in tasks)
     if set(counts) - set(TASK_STATES):
         raise ValueError("report_html_task_status_invalid")
@@ -207,10 +208,10 @@ def _graph_summary(document: dict) -> str:
     coverage = graph["coverage"]
     parts = ['<section class="panel"><h2>本报告的资源关系</h2>',
              f'<p>固定资源图包含 {len(graph["nodes"])} 个节点、{len(graph["edges"])} 条事实关系。</p>',
-             '<p class="muted">资源图只展示已有事实关系，不代表授权已确认。',
+             '<p class="muted">资源图汇总已记录的关系。请按资源核对授权依据。',
              '节点、边及证据指针保留在本报告的完整固定快照中。</p>']
     if graph["scan_ref"]["status"] != "completed" or coverage["scan_gaps"]:
-        parts.append('<p class="notice">图中已有事实完整展示，不代表扫描覆盖完整。</p>')
+        parts.append('<p class="notice">已展示图中记录的全部关系。扫描范围请查阅完整依据。</p>')
     parts.append('</section>')
     return "".join(parts)
 
@@ -221,7 +222,7 @@ def _notice_summary(document: dict) -> str:
     if not drafts:
         return ''
     parts = ['<section class="panel"><h2>NOTICE 草稿／待人工核验</h2>',
-             '<p class="notice">摘录不等于完整原文，草稿不代表义务已履行。缺口不是违规，生成成功不是合规通过。</p>']
+             '<p class="notice">摘录用于定位条款，草稿用于整理 Notice。请对照完整原文和交付记录核对义务履行情况。</p>']
     for draft in drafts:
         parts.append(f'<h3>固定草稿 {_esc(draft["draft_id"])}</h3>'
                      f'<p>内容 Hash：{_esc(draft["content_hash"])}</p>')
@@ -373,7 +374,7 @@ def _governance_parts(document: dict) -> Iterator[str]:
         yield "</details>"
     yield "<h3>根目录许可证核验</h3>"
     if not observation["root_license_checks"]:
-        yield "<p>未记录根目录许可证正文。</p>"
+        yield "<dl><dt>根许可证原件</dt><dd>此归档未记录已核验的根许可证原件</dd></dl>"
     for check in observation["root_license_checks"]:
         yield _dependency_fields((("原始文件", check["file_path"]), ("文件 SHA-256", check["sha256"]),
                                   ("声明许可证", check["declared_license"]), ("识别原文", check["text_license"]),
@@ -444,13 +445,11 @@ def render_report_html(document: dict) -> bytes:
              f'评估版本：{_esc(binding["assessment_ref"]["version"])}</p>',
              '<h2>项目整体评价</h2>',
              f'<p>{_esc(assessment["summary"])}</p>',
-             '<p class="muted">以上原文来自这份报告绑定的正式评估，不是本页面重新判断。</p>',
-             '<p class="notice">证据不足不等于禁止使用，也不等于可以放心使用。'
-             '报告生成成功不表示合规已经验证；任务完成也不表示相关义务已经履行。</p>',
+             '<p class="muted">以上摘要来自本报告绑定的正式评估。</p>',
+             '<p class="notice">报告汇总本次扫描采集的证据。请结合源码原文和实际交付记录核对适用许可与义务履行情况。</p>',
              '</header>']
     if status != "completed":
-        parts.append('<section class="panel"><p class="notice">本次不是完整成功扫描。'
-                     '缺失记录不等于不存在风险，覆盖限制保留在完整依据中。</p></section>')
+        parts.append('<section class="panel"><p class="notice">本次扫描覆盖不完整。请查看完整依据中的覆盖缺口，优先补查相关范围。</p></section>')
     panels = [
         ("不同用途的已有结论", _dimension_cards(assessment, view)),
         ("按类核验清单", _review_groups(assessment, view)),
@@ -468,7 +467,7 @@ def render_report_html(document: dict) -> bytes:
                      + '</details></section>')
     else:
         parts.append('<section class="panel"><h2>已记录的义务要求</h2>'
-                     '<p>当前快照没有义务记录；不代表没有义务。</p></section>')
+                     '<p>本报告暂未记录义务条目。请核对涉及资源的适用许可证。</p></section>')
     parts.append('<section class="panel"><h2>整改处理进度</h2>' + _workflow(workflow) + '</section>')
     parts.append(_graph_summary(document))
     parts.append(_notice_summary(document))
@@ -480,14 +479,14 @@ def render_report_html(document: dict) -> bytes:
                  f'<p>{_esc(ai_text)}</p></details></section>')
     parts.append('<section class="panel"><h2>本次扫描记录概览</h2>'
                  f'<div class="task-grid">{stats}</div><p class="muted">'
-                 '规则发现记录不全是违规；AI 资产零记录也不证明不存在 AI 资产。</p></section>')
+                 '规则发现和 AI 资产均按本次扫描记录统计。请结合原始证据核对适用范围。</p></section>')
     appendix_start = ('<section class="panel"><h2>完整依据与版本信息</h2>'
                       '<p>资源明细、证据、原始字段、链接和哈希在下方保留；默认折叠，不删除。'
                       '折叠不是脱敏，分享报告前仍需检查原始证据。</p>'
                       '<details id="report-full-document"><summary>展开完整固定快照与技术依据</summary>'
                       '<pre id="report-document">')
-    appendix_end = ('</pre></details></section><footer>这是一份历史固定版本报告，不是实时页面。'
-                    '后续任务或评估变化不会修改本报告；需要新内容时请显式生成新报告。</footer></body></html>')
+    appendix_end = ('</pre></details></section><footer><p>本报告保留归档时的评估与整改状态。需要反映后续变化时，请生成新报告。</p>'
+                    f'<p>{_esc(REPORT_DISCLAIMER)}</p></footer></body></html>')
     if versioned:
         if document["schema_version"] == "1.2":
             encoder = json.JSONEncoder(ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)

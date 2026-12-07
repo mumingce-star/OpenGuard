@@ -16,7 +16,7 @@ import stat
 import threading
 import uuid
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass
 from pathlib import Path
 from typing import Any, Callable
 
@@ -52,6 +52,9 @@ _AI_IDENTITY_KEYS = frozenset(
     {"provider", "model_id", "runtime_version", "manifest_digest", "prompt_schema_digest"}
 )
 _UPLOAD_NAME = re.compile(r"^openguard-upload-[A-Za-z0-9_]{1,128}\.zip$")
+# An accepted descriptor from the previous copy can be read and terminalized,
+# while a new worker uses only the current prompt identity.
+_RETIRED_PROMPT_SCHEMA_DIGEST = "c4ca012d5ee7cc7cd804ccfc4c9375f5a6b9c2a1f800e3c9deadecb62118b096"
 
 
 def _locked_prompt_schema_digest() -> str:
@@ -199,8 +202,9 @@ class ZipExecutionProfile:
     plan_version: str = ZIP_DISPATCH_PLAN_VERSION
     external_scanners: bool = False
     single_root: bool = False
+    _reading_saved_descriptor: InitVar[bool] = False
 
-    def __post_init__(self) -> None:
+    def __post_init__(self, _reading_saved_descriptor: bool) -> None:
         if (
             type(self.ai_requested) is not bool
             or type(self.external_scanners) is not bool
@@ -230,10 +234,15 @@ class ZipExecutionProfile:
             or identity["runtime_version"] != OLLAMA_VERSION
             or identity["manifest_digest"] != MANIFEST_DIGEST
             or type(identity["prompt_schema_digest"]) is not str
-            or identity["prompt_schema_digest"] != _locked_prompt_schema_digest()
+            or (identity["prompt_schema_digest"] != _locked_prompt_schema_digest()
+                and not (_reading_saved_descriptor and identity["prompt_schema_digest"] == _RETIRED_PROMPT_SCHEMA_DIGEST))
         ):
             _fail("dispatch_descriptor_invalid")
         object.__setattr__(self, "ai_identity", dict(identity))
+
+    @property
+    def uses_current_prompt(self) -> bool:
+        return self.ai_identity is None or self.ai_identity["prompt_schema_digest"] == _locked_prompt_schema_digest()
 
     @classmethod
     def from_provider(
@@ -301,6 +310,7 @@ class ZipExecutionProfile:
             plan_version=value["plan_version"],
             external_scanners=value.get("external_scanners", False),
             single_root=value.get("single_root", False),
+            _reading_saved_descriptor=True,
         )
 
 
@@ -316,7 +326,7 @@ class ZipDispatchDescriptor:
     def from_run(cls, run: ScanRun, profile: ZipExecutionProfile) -> "ZipDispatchDescriptor":
         if type(run) is not ScanRun or type(profile) is not ZipExecutionProfile:
             _fail("dispatch_descriptor_invalid")
-        if run.project.source_type is not SourceType.ZIP:
+        if run.project.source_type is not SourceType.ZIP or not profile.uses_current_prompt:
             _fail("dispatch_descriptor_invalid")
         scan_id = _validate_scan_id(run.id)
         upload_name = _validate_basename(run.project.source)

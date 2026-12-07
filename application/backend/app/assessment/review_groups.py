@@ -16,15 +16,17 @@ GAP_CODES = {
     "当前有限决策表未覆盖该许可表达式、对象类型或范围，不推断其它授权": "rules",
 }
 USAGE_REASON = "该用途细节未明确；预设名称不会自动补齐用途前提"
-AI_REASON = "模型、数据、素材和 API 需独立核验；未检出不等于不存在或不适用"
+AI_REASON = "请分别核对模型、数据、素材和 API 的实际使用清单与授权条件。"
+# Exact fingerprint of the reason written into older signed assessments.
+_LEGACY_AI_REASON_SHA256 = "8e7df060391c0cf07017cef58caa25f9168a435884963ca88d6b8bd3beee6b9e"
 CATEGORIES = {
     "usage": ("用途尚未明确", "确认准备怎样使用或交付项目；未知不是默认同意。"),
-    "license": ("许可与对象版本的对应关系待核验", "核对相关资源的许可依据；根许可证不自动适用于依赖。"),
-    "version": ("实际版本待确定", "已有版本范围不等于实际安装或交付版本；不要求为核验而执行目标项目。"),
+    "license": ("许可与对象版本的对应关系待核验", "请按资源和版本核对许可证原文，逐项确认适用范围。"),
+    "version": ("实际版本待确定", "请从锁文件或交付清单确认实际版本，核验时无需运行目标项目。"),
     "scope": ("实际使用或交付范围待确认", "声明位置可已知，但最终使用范围仍需依据；两者不要混为一谈。"),
-    "coverage": ("覆盖限制及项目级说明", "这里含扫描诊断、汇总状态和项目级说明，不等于独立漏扫或违规数量。"),
+    "coverage": ("覆盖限制及项目级说明", "这里汇总扫描诊断和项目说明，请逐项核对扫描覆盖范围。"),
     "rules": ("当前决策能力尚未覆盖", "这是系统能力边界，不应全部转嫁为用户补资料任务。"),
-    "ai_review": ("AI资产需要独立核对", "没有资源记录不等于绝对不存在；提示数量不是资产数量。"),
+    "ai_review": ("AI资产需要独立核对", "请对照实际资产清单核对授权条件。这里统计待核对提示。"),
     "other": ("其他待核验原因", "未识别的新原因保留原文，不静默删除或套用已知类别。"),
 }
 
@@ -71,7 +73,7 @@ def review_view(assessment) -> dict:
                 code = "coverage"
             elif text == USAGE_REASON:
                 code = "usage"
-            elif text == AI_REASON:
+            elif text == AI_REASON or hashlib.sha256(text.encode("utf-8")).hexdigest() == _LEGACY_AI_REASON_SHA256:
                 code = "ai_review"
             else:
                 code = "other"

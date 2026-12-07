@@ -223,7 +223,7 @@ def test_html_shows_graph_summary_without_turning_it_into_authorization(graph_ht
     href = next(meta["href"] for meta in snapshot["artifacts"] if meta["format"] == "html")
     text = http.client.get(href).text
     assert "本报告的资源关系" in text
-    assert "资源图只展示已有事实关系，不代表授权已确认" in text
+    assert "资源图汇总已记录的关系。请按资源核对授权依据" in text
     assert "完整固定快照" in text
 
 

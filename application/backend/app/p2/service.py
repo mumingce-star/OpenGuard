@@ -289,7 +289,7 @@ class P2Service:
                     raise P2Error('p2_evidence_conflict', conflict_rule='distinct_verified_license_materials')
             return project(result, resources, materials, self.public_source_root, self.public_source_profile_sha256, declared)
 
-    def material_claims(self, sid, aid, identity, version):
+    def material_claims(self, sid, aid, identity, version, *, _historical_copy=False):
         from .material_claims import evidence_context, project
         with self.store.connection() as db:
             result = self._read_result(db, sid, aid, identity, version)
@@ -368,7 +368,7 @@ class P2Service:
             return project(result, resources, materials, self.public_source_root, self.public_source_profile_sha256, declared,
                            declaration_facts=declarations, role_facts=roles, previous_result=previous,
                            previous_materials=prior_materials, previous_declaration_facts=prior_declarations,
-                           previous_role_facts=prior_roles)
+                           previous_role_facts=prior_roles, _historical_copy=_historical_copy)
 
     def automatic_review(self, sid, aid, identity, version):
         """Read pinned release materials without fetching or changing any saved result."""

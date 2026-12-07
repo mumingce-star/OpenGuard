@@ -117,12 +117,20 @@ def validate_saved_plan(value, payload):
     enriched = prepare_plan_payload({**payload, 'analysis_protocol': ANALYSIS_PROTOCOL})
     if value.get('plan_input_sha256') != digest(enriched):
         raise ValueError('saved plan input identity conflict')
-    clauses, actions, changes, details = validate_plan(canonical(value['plan']).decode('utf-8'), enriched)
+    selection = canonical(value['plan']).decode('utf-8')
+    clauses, actions, changes, details = validate_plan(selection, enriched)
     candidate = payload.get('source_candidate_inputs') is True
     expected_clauses = [{('source_candidate_id' if k == 'material_id' else k): v for k, v in c.items()} for c in clauses] if candidate else clauses
-    expected_actions = [{('source_candidate_ids' if k == 'source_material_ids' else k): v for k, v in a.items()} for a in actions] if candidate else actions
-    if value.get('clauses') != expected_clauses or value.get('actions') != expected_actions or value.get('changes') != changes:
+    if value.get('clauses') != expected_clauses:
         raise ValueError('saved plan rendered output conflict')
+    def recorded_copy_matches(actions, changes):
+        expected = [{('source_candidate_ids' if k == 'source_material_ids' else k): v for k, v in a.items()} for a in actions] if candidate else actions
+        return (value.get('actions'), value.get('changes')) == (expected, changes)
+    if not recorded_copy_matches(actions, changes):
+        # Accept one entire historical projection, never a mix of templates.
+        _, old_actions, old_changes, _ = validate_plan(selection, enriched, _historical_copy=True)
+        if not recorded_copy_matches(old_actions, old_changes):
+            raise ValueError('saved plan rendered output conflict')
     stored = value.get('validation_details', {})
     if any(stored.get(k) != v for k, v in details.items()):
         raise ValueError('saved plan validation conflict')

@@ -16,10 +16,10 @@ _CACHE_LOCK = threading.Lock()
 _PROGRESS: OrderedDict[str, dict] = OrderedDict()
 _NAMESPACE = uuid.UUID('92e3059e-f59c-4b2b-960d-44d9e91c0b51')
 GROUP_PROMPT = (
- '你为已经确定性归组的共同情境写简洁中文核验步骤，不审查个体资源。'
+ '用自然简洁的中文为已归组的共同情境写核验步骤，说明本组共同要查的证据。'
  '没有提供任何成员名、版本值或代表摘录，不可声称逐项审阅或获知实际使用。'
  '只输出指定JSON。summary以本组核验加scope开头，说明当前核验重点；steps三步，每步约二十至四十个汉字；limitations一句约二十至四十个汉字。'
- '证据已验证只表示引用可信，不表示许可证或授权已验证。未确认许可表达式是一种未知状态，绝不是可供比对的许可证标准。'
+ '证据校验覆盖扫描定位和引用。许可证原文或适用范围仍待核对时，写清核对对象和应保留的记录。未知许可表达式保持待确认。'
  '软件核验应先用各自证据查版本与声明，再到该版本官方来源找许可原文，最后结合实际分发用途记录条款对应。'
  '接口资源核验服务提供方对应服务版本的使用条款，不以软件开源许可证代替服务条款。模型和数据集核验对应版本资源卡的许可与用途限制。'
  '明确版本已有记录时不要称版本缺失；许可证已确认表达时核对适用范围，不再声称未发现任何声明。'
@@ -41,7 +41,7 @@ def model_context(context):
   '许可表达式':('尚未确认；这是未知状态而非许可证名称' if context['license_expression'] in (None,'NONE','NOASSERTION') else context['license_expression']),
   '许可核验状态':context['license_status'],
   '是否观察到许可原文':context['license_text_observed'],
-  '证据说明':'现有证据类型与验证状态仅指扫描定位和引用，不代表许可或授权通过',
+  '证据说明':'证据状态记录扫描定位和引用。请另行核对许可证原文和适用范围。',
   '证据类型':context['evidence_kinds'], '许可原文证据类型':context['license_evidence_kinds'],
   '当前用途':context['usage'], '具体义务':context['obligations'], '未覆盖限制':context['coverage'],
   '规则':context['rule_id'], '规则版本':context['rule_version'], '触发条件':context['trigger'],

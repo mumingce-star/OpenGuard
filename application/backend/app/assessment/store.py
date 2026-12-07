@@ -14,6 +14,7 @@ import stat
 from pathlib import Path
 from urllib.parse import quote
 from app.domain.models import ScanRun
+from app.reporting.render import REPORT_DISCLAIMER
 from .engine import canonical_bytes, facts_digest
 from .models import Assessment
 from .review_groups import render_grouped_reviews
@@ -51,8 +52,8 @@ def render_assessment_html(assessment: Assessment, run: ScanRun | None = None) -
         f'<p>目标版本：{esc(assessment.revision or assessment.input_hash)} · 用途：{esc(presets[assessment.usage.preset])} · {esc(assessment.generated_at.isoformat())}</p>'
         f'<p>真实扫描状态：{esc(statuses.get(assessment.scan_status,assessment.scan_status))}</p><p>{esc(assessment.summary)}</p>'
         f'<p>AI说明状态：{esc(ai_states[assessment.ai_status])}</p><p>{esc(assessment.ai_summary or "尚无有效 AI 总评；以上为确定性评估。")}</p>'
-        + cards + '<h2>必须履行的义务</h2><ul>' + (obligations or '<li>当前没有可确认的完整义务清单；不代表没有义务。</li>') + '</ul>' + action_html
-        + '<p>这是证据与用途约束下的合规整理，不是法律保证。义务存在不表示已经违反或已经履行。</p>'
+        + cards + '<h2>必须履行的义务</h2><ul>' + (obligations or '<li>当前评估暂未记录完整的义务清单，请核对相关许可证条款。</li>') + '</ul>' + action_html
+        + f'<footer>{html.escape(REPORT_DISCLAIMER)}</footer>'
         + links + '<details><summary>完整资源、发现、证据与所有未核验事项</summary><pre>' + esc(raw) + '</pre></details></html>')
     return content.encode('utf-8')
 

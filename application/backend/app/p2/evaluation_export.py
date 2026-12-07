@@ -328,9 +328,9 @@ def build_package(p2, assessment_service, report_service, sid, aid, result_id, v
                + ('本例用途为演示假设。' if result['data_scope'] == 'TEST_ONLY' else '') + '</p><ul>' + usage_html + '</ul>'
                + '<h2>材料与结果变化</h2><p>本Result关联 ' + str(len(materials)) + ' 份材料；重新计算 '
                + str(len(result['recomputed_resource_ids'])) + ' 个资源，复用 ' + str(len(result['reused_resource_ids']))
-               + ' 个资源。此处统计属于固定Result，不代表所有资源已获许可。</p><ul>'
+               + ' 个资源。统计取自本版固定结果，请逐项核对资源的授权依据。</p><ul>'
                + (material_html or '<li>本Result没有关联材料；不从其他Assessment自动补入。</li>') + '</ul>'
-               + '<h2>已保存的条件建议</h2><ul>' + (condition_html or '<li>本Result尚无具有完整条件依据的保存建议；不能据此宣称禁止或许可使用。</li>') + '</ul>'
+               + '<h2>已保存的条件建议</h2><ul>' + (condition_html or '<li>本版结果暂未记录条件依据完整的建议。请补充许可原文并核对适用用途。</li>') + '</ul>'
                + '<h2>原文支持的具体核验行动</h2><ul>' + (actions_html or '<li>当前固定版本尚无独立原文支持行动；可查看具体缺口和来源记录。</li>') + '</ul>'
                + '<h2>独立Qwen辅助分析</h2><p>固定状态：' + esc(model_status.get('state'))
                + '。辅助分析不改变正式Assessment、P2 Result或许可状态。</p><ul>'
@@ -343,7 +343,7 @@ def build_package(p2, assessment_service, report_service, sid, aid, result_id, v
              '<li><a href="02_P2/Result.json">查看固定P2 Result及保存建议</a>，<a href="02_P2/Summary.json">查看同版材料核对摘要</a>。摘要不是正式报告，也不保存行动文字。</li>'
              '<li>03_MATERIALS保留本Result引用的材料原文及pending来源等级；未引用的历史材料不会跨版补入。</li>'
              '<li>05_AI_AND_SOURCES记录独立AI分析、预览或准确失败/未配置状态；AI不签发来源或许可结论。</li>'
-             '<li>06_ACTIONS（若存在）提供原文支持的核验行动，不等于已批准商业使用或义务履行。</li></ol>'
+             '<li>06_ACTIONS（如已生成）列出条款支持的核验步骤。请结合实际用途与履行记录逐项确认。</li></ol>'
              '<p>Assessment.version与Result.revision分别计数。版本、引用及文件SHA256见VERSION_BINDING.json与FILE_HASHES.json。</p>'
              '<p>来源观察、材料采用、许可适用和义务履行是不同事实。请保留未核实事项。</p></html>').encode()
     add('START_HERE.html', start, kind='EXPORT_READER')

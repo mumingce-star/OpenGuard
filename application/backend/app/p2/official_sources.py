@@ -598,8 +598,8 @@ class OfficialSourceService:
                  'adoption_status': 'not_adopted', 'verification_state': 'pending', 'formal_effect': 'none',
                  'created_at': utc(), 'limitations': [
                      '官方端点取回原字节仅是来源观察，尚未正式接纳；采用前不属于已保存Material。',
-                     'Git提交根LICENSE与npm元数据分别记录；未获取npm发行包，不证明发行包LICENSE或实际安装、交付范围。',
-                     '采用后仍保持user_supplied_unverified/pending，不自动生成肯定许可结论。']}
+                     '已分别记录 Git 提交中的根许可证与 npm 元数据。请核对 npm 发行包原文、安装版本及实际交付范围。',
+                     '资料采用后状态仍为用户提供、待核验，请继续核对来源和适用范围。']}
         if partial:
             value['limitations'][1] = '仅取得固定Git提交根LICENSE；npm 14.1.2元数据端点明确返回404，版本发行信息缺失。不得视为npm发行包LICENSE、来源接纳或实际交付范围已确认。'
         sha = digest(value)
@@ -744,7 +744,7 @@ class OfficialSourceService:
                  'clauses': [{('source_candidate_id' if k == 'material_id' else k): v for k, v in c.items()} for c in clauses],
                  'actions': [{('source_candidate_ids' if k == 'source_material_ids' else k): v for k, v in a.items()} for a in actions],
                  'changes': changes, 'formal_effect': 'none', 'quote_index_unit': 'unicode_code_point',
-                 'limitations': ['这是尚未采用资料的Qwen预览，不代表Material已保存；确认采用后才更新P2 Result。',
+                 'limitations': ['这是候选资料的 Qwen 预览。确认采用后才会保存材料并更新本版结果。',
                                 *candidate['limitations'], *[x for x in LIMITATIONS if not x.startswith('材料保持')]]}
         value.update(protocol_fields)
         sha = digest(value); value.update(preview_id='p2preview_' + sha, preview_sha256=sha)

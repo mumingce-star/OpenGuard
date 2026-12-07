@@ -182,7 +182,7 @@ def test_zip_http_reaches_truthful_partial_and_restartable_downloads(tmp_path: P
 
         html = client.get(f"/api/v1/scans/{scan_id}/report", params={"format": "html", "download": True})
         assert "阶段性报告" in html.text
-        assert "这不等于项目已通过许可证合规核验" in html.text
+        assert "请核对扫描覆盖范围和许可证原文" in html.text
         payload = client.get(
             f"/api/v1/scans/{scan_id}/report",
             params={"format": "json", "download": True},
