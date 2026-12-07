@@ -3,7 +3,7 @@
 import re
 
 MODERN_FILES = {"pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn"}
-MODERN_PYTHON = {}
+MODERN_PYTHON = {"requirements": (".lock", "requirements-lock"), "constraints": (".txt", "constraints-txt")}
 
 
 def modern_format(filename: str) -> str | None:

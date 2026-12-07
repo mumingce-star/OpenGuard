@@ -227,7 +227,7 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
                    else "manifest" if kind in MANIFEST_FORMATS else "lock")
     format_ecosystems = {
         "uv": "pypi", "poetry": "pypi", "pdm": "pypi", "pipfile": "pypi", "npm-lock": "npm",
-        "pnpm": "npm", "yarn": "npm",
+        "pnpm": "npm", "yarn": "npm", "requirements-lock": "pypi", "constraints-txt": "pypi",
         "go-mod": "golang", "go-sum": "golang", "cargo-toml": "cargo", "cargo-lock": "cargo",
         "maven-pom": "maven", "gradle-lock": "maven",
     }

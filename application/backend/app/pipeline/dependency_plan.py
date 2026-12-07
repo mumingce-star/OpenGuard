@@ -43,7 +43,7 @@ from app.scanners import (
     parse_python_manifests,
 )
 from app.scanners.dependency_observation_mapper import ObservationMapping, coalesce_go_subjects
-from app.scanners.modern_dependency_sources import modern_format
+from app.scanners.modern_dependency_sources import modern_format, modern_line_location
 from app.scanners.lock_graph import LOCK_EDGE_PRODUCER, saved_lock_graph
 from app.scanners.monorepo_discovery import DiscoveryScope, PRODUCER as DISCOVERY_PRODUCER, ROOT_INVENTORY_PRODUCER
 from app.scan_report_safety import public_workbench_text
@@ -177,6 +177,9 @@ def _lock_version_conflicts(components: list[Component], evidence: list[Evidence
             if item.content_hash is None:
                 continue
             path, _, locator = item.locator.partition(":")
+            position = modern_line_location(item.locator)
+            if position:
+                path = position[0]
             directory, _, filename = path.rpartition("/")
             producer = item.producer.name
             if component.ecosystem in MULTI_ECOSYSTEMS:

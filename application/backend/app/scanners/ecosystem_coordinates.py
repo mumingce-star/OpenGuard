@@ -9,8 +9,8 @@ MANIFEST_PRODUCER = "openguard.dependency-observations.manifest"
 LOCK_PRODUCER = "openguard.dependency-observations.lock"
 MANIFEST_FILENAMES = {"golang": "go.mod", "cargo": "Cargo.toml", "maven": "pom.xml"}
 LOCK_FILENAMES = {"golang": "go.sum", "cargo": "Cargo.lock", "maven": "gradle.lockfile"}
-MANIFEST_FORMATS = frozenset({"go-mod", "cargo-toml", "maven-pom"})
-LOCK_FORMATS = frozenset({"go-sum", "cargo-lock", "gradle-lock"})
+MANIFEST_FORMATS = frozenset({"go-mod", "cargo-toml", "maven-pom", "constraints-txt"})
+LOCK_FORMATS = frozenset({"go-sum", "cargo-lock", "gradle-lock", "requirements-lock"})
 
 def valid_name(ecosystem, name):
     if ecosystem == "golang":
