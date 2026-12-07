@@ -1,5 +1,5 @@
 import { ScanModeBadge, SingleRootManifestNotice } from "../components/ScanModeNotice";
-import { OverviewDistributions } from "../components/WorkbenchCharts";
+import { OverviewDistributions, SourceFormatOverview } from "../components/WorkbenchCharts";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Scan } from "../types/domain";
 import { resourceTypes, handlingLabels } from "../types/domain";
@@ -129,6 +129,7 @@ export function Overview({
     {canExportSbom(scan) && <OverviewScanSummary scan={scan} go={go} />}
     {scan.mode === "api" && <OverviewDistributions scan={scan}
       onRoot={path => go("resources", new URLSearchParams({ resource_view: "all", root: path }).toString())} />}
+    {scan.mode === "api" && <SourceFormatOverview scan={scan} />}
     <div className="og-overview-grid">
       <div className="og-overview-priority"><Panel title={onlyLicenseGates?'规则严重度与优先核验队列':'规则严重度与优先发现'} action={<button onClick={()=>go('risks')}>查看全部 {scan.risks.length} 条发现 →</button>}>
         <div className="og-v3-severity-bar" aria-hidden="true">{severities.map(({severity,count})=><i key={severity} style={{flex:count,background:severityColors[severity]}}/>)}</div>

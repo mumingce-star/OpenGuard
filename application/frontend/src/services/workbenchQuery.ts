@@ -63,10 +63,13 @@ const casefoldOverrides: Readonly<Record<string, string>> = {
   "\ufb16": "\u057e\u0576", "\ufb17": "\u0574\u056d",
 };
 
+export function foldedWorkbenchText(value: string) {
+  return Array.from(value, char => casefoldOverrides[char] ?? char.toLowerCase()).join("");
+}
+
 export function workbenchQuery(value?: string | null) {
   const text = value?.trim() || null;
   if (text === null) return { text, canonical: null };
-  const scalars = Array.from(text);
-  if (scalars.length > 200) throw new Error("关键词最多 200 个字符。");
-  return { text, canonical: scalars.map(char => casefoldOverrides[char] ?? char.toLowerCase()).join("") };
+  if (Array.from(text).length > 200) throw new Error("关键词最多 200 个字符。");
+  return { text, canonical: foldedWorkbenchText(text) };
 }

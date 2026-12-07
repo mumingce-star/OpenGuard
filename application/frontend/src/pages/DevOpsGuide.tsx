@@ -47,6 +47,9 @@ export function DevOpsGuide() {
     <summary>CLI、GitHub Action 与 SARIF 接入</summary>
     <h2>在工作台浏览 SARIF</h2>
     <p>完成或部分完成扫描后，可在「扫描概览」或「合规报告」预览、下载 SARIF 2.1.0。在「扫描差异」明确选择基线后，可按新增、未变和目标未观测筛选发现，并下载带基线状态的原件。</p>
+    <h2>现代锁文件与扫描范围</h2>
+    <p>工作台可按 pnpm-lock.yaml v6/v9、Yarn Classic/Berry 的 yarn.lock、requirements.lock、constraints.txt 和 build.gradle(.kts) 定位已记录证据。锁文件和约束声明仍需结合原文核验适用性。</p>
+    <p>默认发现多根。只检查输入顶层时，在新建扫描中选「仅顶层单根」，或在 CLI 的 scan 命令附加 <code>--single-root</code>。仅有嵌套清单的仓库应选择多根。</p>
     <h2>在本地或 CI 扫描</h2>
     <p>在 OpenGuard 发布包目录中使用安装了锁定依赖的 CPython 3.12，扫描项目目录或 ZIP。输出文件必须是新文件。</p>
     <div className="og-actions"><button type="button" onClick={() => void copyText(cliSarif, notify)}>复制 SARIF 命令</button></div>

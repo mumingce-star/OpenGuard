@@ -52,29 +52,30 @@ function Gaps({ gaps }: { gaps: readonly string[] }) {
   </ul>;
 }
 
-function ConflictSide({ title, side }: { title: string; side: DependencyConflictSide | null }) {
+function ConflictSide({ title, side, compactHash }: { title: string; side: DependencyConflictSide | null; compactHash: boolean }) {
   return <div className="og-dependency-conflict-side">
     <h5>{title} <strong>{side?.version ?? "无法确定"}</strong></h5>
     {side && <>
       <p className="og-muted">{side.incomplete ? "证据不完整" : "证据完整"} · {side.evidence_returned}/{side.evidence_total} 条证据</p>
-      <EvidenceReader references={side.evidence} />
+      <EvidenceReader references={side.evidence} compactHash={compactHash} />
     </>}
   </div>;
 }
 
-function ConflictDetails({ conflict }: { conflict: DependencyVersionConflict }) {
+function ConflictDetails({ conflict, compactHash }: { conflict: DependencyVersionConflict; compactHash: boolean }) {
   return <section className="og-dependency-conflict" data-conflict-status={conflict.status}>
     <h4>{conflictLabels[conflict.status]}</h4>
     <p className="og-muted">版本冲突 · <code>{conflict.code}</code></p>
     <Gaps gaps={conflict.gaps} />
     <div className="og-dependency-conflict-sides">
-      <ConflictSide title="声明版本" side={conflict.declaration} />
-      <ConflictSide title="锁文件版本" side={conflict.lock} />
+      <ConflictSide title="声明版本" side={conflict.declaration} compactHash={compactHash} />
+      <ConflictSide title="锁文件版本" side={conflict.lock} compactHash={compactHash} />
     </div>
   </section>;
 }
 
 export function DependencyEvidenceDetails({ item, id }: { item: DependencyEvidenceItem; id: string }) {
+  const compactHash = item.source_formats !== undefined;
   const conflictGaps = new Set(item.conflicts.flatMap(conflict => conflict.gaps));
   const evidenceGaps = item.gaps.filter(gap => !conflictGaps.has(gap));
   const constraintsOnly = item.source_formats?.includes("constraints-txt") ??
@@ -83,14 +84,14 @@ export function DependencyEvidenceDetails({ item, id }: { item: DependencyEviden
     <h3>证据详情 <small>{item.evidence_returned}/{item.evidence_total} 条</small></h3>
     <Gaps gaps={evidenceGaps} />
     {constraintsOnly && <p className="og-v32-note">{constraintScopeNote}</p>}
-    <EvidenceReader references={item.evidence} />
+    <EvidenceReader references={item.evidence} compactHash={compactHash} />
     {item.conflicts.length > 0 && <section className="og-dependency-conflicts" aria-label="版本冲突">
       <h3>版本冲突 <small>{item.conflicts_returned}/{item.conflicts_total} 条</small></h3>
       {item.conflicts.map((conflict, index) => item.conflicts.length === 1
-        ? <ConflictDetails conflict={conflict} key={index} />
+        ? <ConflictDetails conflict={conflict} compactHash={compactHash} key={index} />
         : <details className="og-dependency-conflict-disclosure" key={index}>
           <summary>{conflictLabels[conflict.status]} · {conflict.declaration?.version ?? "声明未知"} / {conflict.lock?.version ?? "锁定未知"}</summary>
-          <ConflictDetails conflict={conflict} />
+          <ConflictDetails conflict={conflict} compactHash={compactHash} />
         </details>)}
     </section>}
   </section>;
@@ -109,7 +110,7 @@ function DependencyEvidenceRow({ item, expanded, onToggle }: {
     <button type="button"
       className={"og-resource-row og-dependency-row" + (expanded ? " is-selected" : "")}
       data-dependency-resource={item.resource_id}
-      aria-haspopup="dialog"
+      aria-haspopup={item.source_formats !== undefined ? "dialog" : undefined}
       aria-expanded={expanded}
       aria-controls={expanded ? detailId : undefined}
       onClick={onToggle}>
@@ -131,9 +132,10 @@ function DependencyEvidenceRow({ item, expanded, onToggle }: {
       </span>
       <span className="og-dependency-action">{expanded ? "收起证据详情" : "查看证据详情"}</span>
     </button>
-    {expanded && <Dialog className="og-v32-drawer" title="依赖证据详情" onClose={onToggle}>
-      <DependencyEvidenceDetails item={item} id={detailId} />
-    </Dialog>}
+    {expanded && (item.source_formats === undefined ? <DependencyEvidenceDetails item={item} id={detailId} />
+      : <Dialog className="og-v32-drawer" title="依赖证据详情" onClose={onToggle}>
+        <DependencyEvidenceDetails item={item} id={detailId} />
+      </Dialog>)}
   </li>;
 }
 
@@ -155,6 +157,7 @@ function DependencyEvidenceFeedPanel({ scanId, status, revision, diagnostics }: 
   const [limit, setLimit] = useState(50);
   const [pageIndex, setPageIndex] = useState(0);
   const q = useDebouncedText(keyword);
+  const enhanced = Boolean(format || q.trim());
   const active = useRef<AbortController | null>(null);
 
   const load = useCallback(async (previous: DependencyEvidenceFeed | null) => {
@@ -181,7 +184,7 @@ function DependencyEvidenceFeedPanel({ scanId, status, revision, diagnostics }: 
       }
       const feed = appendDependencyEvidencePage(previous, page, cursor);
       setSelected(null);
-      setPageIndex(previous ? Math.floor(previous.items.length / limit) : 0);
+      setPageIndex(previous && enhanced ? Math.floor(previous.items.length / limit) : 0);
       setState({ feed, loading: false, error: null });
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -190,7 +193,7 @@ function DependencyEvidenceFeedPanel({ scanId, status, revision, diagnostics }: 
       if (stale) { setSelected(null); setPageIndex(0); }
       setState({ feed: stale ? null : previous, loading: false, error: dependencyEvidenceError(error) });
     }
-  }, [scanId, revision, source, status, format, q, limit]);
+  }, [scanId, revision, source, status, format, q, limit, enhanced]);
 
   useEffect(() => {
     if (q !== keyword) return;
@@ -207,8 +210,8 @@ function DependencyEvidenceFeedPanel({ scanId, status, revision, diagnostics }: 
 
   const { feed, loading, error } = state;
   const start = pageIndex * limit;
-  const visible = feed?.items.slice(start, start + limit) ?? [];
-  const hasNextLoaded = !!feed && start + limit < feed.items.length;
+  const visible = (enhanced ? feed?.items.slice(start, start + limit) : feed?.items) ?? [];
+  const hasNextLoaded = enhanced && !!feed && start + limit < feed.items.length;
   const gapCodes = Object.keys(sourceGapLabels).filter(code => diagnostics.some(row =>
     row.code === code || row.message.includes(code)));
   const gradle = format === "gradle-build" || format === "gradle-lock" ||
@@ -274,10 +277,12 @@ function DependencyEvidenceFeedPanel({ scanId, status, revision, diagnostics }: 
           />)}
         </ul>
         <footer className="og-v3-panel-foot og-v33-dependency-pagination" aria-label="依赖证据分页">
-          <button type="button" disabled={loading || pageIndex === 0} onClick={() => {
-            setSelected(null); setPageIndex(index => index - 1);
-          }}>依赖上一页</button>
-          <span>第 {pageIndex + 1} 页</span>
+          {enhanced && <>
+            <button type="button" disabled={loading || pageIndex === 0} onClick={() => {
+              setSelected(null); setPageIndex(index => index - 1);
+            }}>依赖上一页</button>
+            <span>第 {pageIndex + 1} 页</span>
+          </>}
           {(hasNextLoaded || feed.next_cursor !== null) && <button type="button" disabled={loading} onClick={() => {
             if (hasNextLoaded) { setSelected(null); setPageIndex(index => index + 1); }
             else void load(feed);

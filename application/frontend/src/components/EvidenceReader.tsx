@@ -18,13 +18,13 @@ export const dependencyEvidenceSourceLabels: Record<DependencySource, string> = 
 };
 
 type ScanReaderProps = { scan: Scan; ids: string[]; initialId?: string };
-type ReferenceReaderProps = { references: readonly DependencyEvidenceRef[]; initialId?: string };
+type ReferenceReaderProps = { references: readonly DependencyEvidenceRef[]; initialId?: string; compactHash?: boolean };
 
 export function EvidenceReader(props: ScanReaderProps | ReferenceReaderProps) {
   return "references" in props ? <ReferenceEvidenceReader {...props} /> : <ScanEvidenceReader {...props} />;
 }
 
-function ReferenceEvidenceReader({ references, initialId }: ReferenceReaderProps) {
+function ReferenceEvidenceReader({ references, initialId, compactHash }: ReferenceReaderProps) {
   const [selected, setSelected] = useState(initialId ?? "");
   const notify = useNotice();
   const evidence = references.find(item => item.evidence_id === selected) ?? references[0];
@@ -52,7 +52,7 @@ function ReferenceEvidenceReader({ references, initialId }: ReferenceReaderProps
       {locator !== null && locator !== path && <><dt>记录定位</dt><dd><code>{locator}</code></dd></>}
       <dt>producer</dt><dd>{producer.name} <small>{producer.version} · {producer.type}</small></dd>
       <dt>Evidence ID</dt><dd><code>{id}</code></dd>
-      <dt>SHA-256</dt><dd>{sha === null ? "未提供原文件哈希" : <code title={sha}>{sha.slice(0, 12)}…</code>}</dd>
+      <dt>SHA-256</dt><dd>{sha === null ? "未提供原文件哈希" : <code title={sha}>{compactHash ? sha.slice(0, 12) + "…" : sha}</code>}</dd>
     </dl>
     <div className="og-actions">
       <ActionButton kind="copy" type="button" onClick={() => void copyText(id, notify)}>复制 Evidence ID</ActionButton>

@@ -63,6 +63,7 @@ export interface Resource {
   provider?: string | null;
   ecosystem?: string | null;
   manifestPath?: string;
+  sourceFormats?: import("../services/sourceFormats").SourceFormat[];
   authorizationStatus?: FactVerification;
   licenseVerification?: FactVerification;
   detectedBy?: string[];

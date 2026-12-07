@@ -1,3 +1,4 @@
+import { ScanModeBadge } from "./ScanModeNotice";
 import type { Scan } from "../types/domain";
 import { resourceRoot, unmappedRoot } from "../services/projectCoverage";
 
@@ -11,9 +12,9 @@ export function RootCoverageMap({ scan, selected, onSelect }: {
 }) {
   const unbound = scan.resources.filter(item => resourceRoot(scan.resourceRootMap, item.id) === null).length;
   const roots = scan.projectRoots ?? [];
-  return <section className="og-v32-card og-v32-coverage" aria-labelledby="root-map-title">
+  return <section className="og-v32-card og-v32-coverage" data-dense-roots={roots.length >= 8} aria-labelledby="root-map-title">
     <div className="og-v32-card-heading">
-      <h2 id="root-map-title">多根扫描覆盖图</h2>
+      <div><h2 id="root-map-title">多根扫描覆盖图</h2><ScanModeBadge mode={scan.scanMode} /></div>
       {selected && <button type="button" onClick={() => onSelect("")}>清除根目录筛选</button>}
     </div>
     {scan.projectRootInventoryComplete !== true && <p className="og-v32-note" role="status">

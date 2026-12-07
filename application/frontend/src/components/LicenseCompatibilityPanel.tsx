@@ -1,3 +1,4 @@
+import { foldedWorkbenchText } from "../services/workbenchQuery";
 import { EvidenceIds, ScanEvidenceDrawer } from "./ScanEvidenceDrawer";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { Scan } from "../types/domain";
@@ -20,6 +21,19 @@ import { Empty, Panel } from "./ui";
 import "./LicenseCompatibilityPanel.css";
 
 type StatusFilter = CompatibilityStatus | "";
+
+const compatibilityPageSize = 20;
+
+function CompatibilityPagination({ label, offset, total, onPage }: {
+  label: string; offset: number; total: number; onPage: (offset: number) => void;
+}) {
+  if (total <= compatibilityPageSize) return null;
+  return <div className="og-v33-compat-pagination" aria-label={label + "分页"}>
+    <span role="status">本页 {offset + 1}–{Math.min(total, offset + compatibilityPageSize)} / {total}</span>
+    <button type="button" disabled={offset === 0} onClick={() => onPage(offset - compatibilityPageSize)}>{label}上一页</button>
+    <button type="button" disabled={offset + compatibilityPageSize >= total} onClick={() => onPage(offset + compatibilityPageSize)}>{label}下一页</button>
+  </div>;
+}
 
 const matrixShortLabels: Record<CompatibilityStatus, string> = {
   COMPATIBLE: "兼容",
@@ -204,19 +218,33 @@ export function LicenseCompatibilityView({
   const targets = report?.supported_targets.length ? report.supported_targets : supportedTargets;
   const visibleTargets = filterCompatibilityTargets(targets, targetFilter, targetChoice);
   const [pair, setPair] = useState<{ left: string; right: string } | null>(null);
+  const [detailSearch, setDetailSearch] = useState("");
+  const [needsReview, setNeedsReview] = useState(false);
+  const [componentOffset, setComponentOffset] = useState(0);
+  const [conflictOffset, setConflictOffset] = useState(0);
   const rowsId = useId();
+  const search = foldedWorkbenchText(detailSearch.trim());
+  const matches = (values: (string | null)[]) => !search || values.some(value => value && foldedWorkbenchText(value).includes(search));
   const cellMap = new Map(report?.matrix.cells.map(cell => [cell.row + ":" + cell.col, cell]));
   const filteredPairs = report?.pairwise_conflicts.filter(item =>
     (!statusFilter || item.status === statusFilter) &&
+    matches([item.license_a, item.license_b, item.rule_id, ...item.components_a.map(row => row.name), ...item.components_b.map(row => row.name)]) &&
     (!pair || (item.license_a === pair.left && item.license_b === pair.right) ||
       (item.license_a === pair.right && item.license_b === pair.left))) ?? [];
   const pairResources = new Set(filteredPairs.flatMap(item =>
     [...item.components_a, ...item.components_b].map(component => component.resource_id)));
   const filteredRows = report?.target_assessments.filter(item =>
     (!statusFilter || item.status === statusFilter) &&
+    (!needsReview || item.status !== "COMPATIBLE") &&
+    matches([item.name, item.version, item.ecosystem, item.declared_license, item.rule_id, item.resource_id]) &&
     (!pair || item.declared_license === pair.left || item.declared_license === pair.right || pairResources.has(item.resource_id))) ?? [];
-  function resetSelection() {
+  function resetPages() {
     setExpandedId(null);
+    setComponentOffset(0);
+    setConflictOffset(0);
+  }
+  function resetSelection() {
+    resetPages();
     setPair(null);
     onStatusFilterChange("");
   }
@@ -299,7 +327,7 @@ export function LicenseCompatibilityView({
               className={`is-${status.toLowerCase()}` + (statusFilter === status ? " is-selected" : "")}
               onClick={() => {
                 setPair(null);
-                setExpandedId(null);
+                resetPages();
                 onStatusFilterChange(statusFilter === status ? "" : status);
               }}
             >
@@ -348,16 +376,22 @@ export function LicenseCompatibilityView({
           <span>{pair ? pair.left + " × " + pair.right : compatibilityStatusLabels[statusFilter as CompatibilityStatus]} · 匹配 {filteredRows.length} 条目标明细，{filteredPairs.length} 条两两记录</span>
           <button type="button" onClick={resetSelection}>重置矩阵筛选</button>
         </div>}
+        <div className="og-v33-compat-filters">
+          <label className="og-field">检索兼容明细<input type="search" value={detailSearch} maxLength={200}
+            placeholder="组件、许可证或规则编号" onChange={event => { resetPages(); setDetailSearch(event.target.value); }} /></label>
+          <label><input type="checkbox" checked={needsReview}
+            onChange={event => { resetPages(); setNeedsReview(event.target.checked); }} />仅异常与待核查</label>
+        </div>
         <div className="og-compat-section" id={rowsId}>
           <h4>目标 ← 依赖兼容性明细（{filteredRows.length} / {report.target_assessments.length}）</h4>
           {filteredRows.length === 0 ? (
             <Empty
-              title={statusFilter ? "当前筛选状态下无依赖组件" : "本次扫描未发现外部依赖组件"}
+              title={statusFilter || search || needsReview || pair ? "当前筛选下无依赖组件" : "本次扫描未发现外部依赖组件"}
               detail={statusFilter ? "可切换上方状态筛选或选择“全部”查看完整列表。" : undefined}
             />
           ) : (
             <ul className="og-resource-list og-compat-list">
-              {filteredRows.map(item => (
+              {filteredRows.slice(componentOffset, componentOffset + compatibilityPageSize).map(item => (
                 <AssessmentRow
                   key={item.resource_id}
                   item={item}
@@ -368,6 +402,8 @@ export function LicenseCompatibilityView({
               ))}
             </ul>
           )}
+          <CompatibilityPagination label="组件" offset={componentOffset} total={filteredRows.length}
+            onPage={offset => { setExpandedId(null); setComponentOffset(offset); }} />
         </div>
 
         <div className="og-compat-section">
@@ -376,13 +412,12 @@ export function LicenseCompatibilityView({
             <p className="og-muted">当前筛选没有对应的两两冲突或复核记录。</p>
           ) : (
             <div className="og-compat-pairs">
-              {filteredPairs.map(conflict => (
+              {filteredPairs.slice(conflictOffset, conflictOffset + compatibilityPageSize).map(conflict => (
                 <PairwiseCard key={`${conflict.license_a}::${conflict.license_b}`} conflict={conflict} openEvidence={openEvidence} />
               ))}
             </div>
           )}
-
-
+          <CompatibilityPagination label="冲突" offset={conflictOffset} total={filteredPairs.length} onPage={setConflictOffset} />
         </div>
 
         <footer className="og-compat-limits">
