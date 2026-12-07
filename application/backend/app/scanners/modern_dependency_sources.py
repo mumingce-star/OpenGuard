@@ -2,7 +2,7 @@
 
 import re
 
-MODERN_FILES = {"pnpm-lock.yaml": "pnpm"}
+MODERN_FILES = {"pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn"}
 MODERN_PYTHON = {}
 
 

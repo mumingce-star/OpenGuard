@@ -657,6 +657,9 @@ def read_dependency_observations(session, path: str, *, format: str, allow_neste
     if format == "pnpm":
         from .pnpm_lock import parse_pnpm_lock
         readers["pnpm"] = parse_pnpm_lock
+    elif format == "yarn":
+        from .yarn_lock import parse_yarn_lock
+        readers["yarn"] = parse_yarn_lock
     elif format in {"go-mod", "go-sum"}:
         from .go_dependencies import parse_go_mod, parse_go_sum
         readers.update({"go-mod": parse_go_mod, "go-sum": parse_go_sum})

@@ -226,7 +226,8 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
     source_kind = ("sbom" if result.format.startswith(("cyclonedx-", "spdx-"))
                    else "manifest" if kind in MANIFEST_FORMATS else "lock")
     format_ecosystems = {
-        "uv": "pypi", "poetry": "pypi", "pdm": "pypi", "pipfile": "pypi", "npm-lock": "npm", "pnpm": "npm",
+        "uv": "pypi", "poetry": "pypi", "pdm": "pypi", "pipfile": "pypi", "npm-lock": "npm",
+        "pnpm": "npm", "yarn": "npm",
         "go-mod": "golang", "go-sum": "golang", "cargo-toml": "cargo", "cargo-lock": "cargo",
         "maven-pom": "maven", "gradle-lock": "maven",
     }
