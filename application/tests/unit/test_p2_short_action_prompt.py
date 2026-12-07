@@ -41,7 +41,7 @@ def test_prompt_and_internal_action_schema_are_short_without_policy_change():
     assert '逐字原文只能放在clauses.quote' in system
     assert '不得从Git根LICENSE推导需要排除完整项目结构或第三方依赖的分发限制' in system
     assert '实际文件或分发范围未知时只要求记录和核对' in system
-    assert PROMPT_VERSION == 'p2-bound-material-actions/6'
+    assert PROMPT_VERSION == 'p2-bound-material-actions/7'
     assert schema['properties']['clauses']['items']['properties']['quote']['enum'] == list(dict.fromkeys(q for m in value['materials'] for q in m['quote_candidates']))
 
 

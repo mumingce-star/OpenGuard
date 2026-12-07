@@ -803,10 +803,9 @@ def test_html_is_self_contained_and_truth_preserving(
         in text
     )
 
-    assert (
-        "任务完成也不表示相关义务已经履行"
-        in text
-    )
+    visible = text.split('<pre id="report-document">', 1)[0]
+    assert "整改处理进度" in visible
+    assert "义务已经履行" not in visible and "已通过合规审核" not in visible
 
     assert "file://" not in text
     assert "/Users/" not in text
