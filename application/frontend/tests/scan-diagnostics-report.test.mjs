@@ -28,6 +28,7 @@ function load(relative, dependencies = {}) {
 const presentation = load('../src/services/assessmentPresentation.ts');
 const { Report } = load('../src/pages/Report.tsx', {
   '../services/assessmentPresentation': presentation,
+  '../components/ScanModeNotice': { ScanModeBadge: () => null },
   '../components/SarifInspectorDrawer': { SarifControls: () => null },
   '../services/sbomExport': { canExportSbom: () => false, sbomFormats: [] },
   '../services/scans': { reportDownloadUrl: (id, format) => `/api/v1/scans/${id}/report?format=${format}&download=true` },

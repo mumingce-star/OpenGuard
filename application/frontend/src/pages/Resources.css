@@ -40,6 +40,8 @@
 .og-v33-format-roster { display: flex; flex-wrap: wrap; gap: 4px 6px; min-inline-size: 0; margin-block-start: 4px; }
 .og-v33-ai-resource { min-inline-size: 0; }
 .og-resource-section .og-resource-row > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.og-v3-resources .og-empty > .og-empty-emblem,
+.og-v3-resources .og-empty > .og-empty-emblem svg { max-inline-size: 100%; }
 .og-v32-coverage[data-dense-roots="true"] .og-v32-root-grid {
   grid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr));
   gap: 8px;

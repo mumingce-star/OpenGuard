@@ -73,21 +73,26 @@ function components(panelStates = []) {
     copyText: value => { copied.push(value); },
     useNotice: () => () => {},
   };
-  const domain = runtime().load("types/domain.ts");
+  const r = runtime();
+  const domain = r.load("types/domain.ts");
+  const formats = r.load("services/sourceFormats.ts");
   const reader = load("EvidenceReader.tsx", {
     "../types/domain": domain,
+    "../services/sourceFormats": formats,
     "../services/model": { safeUrl: () => null },
     "./ui": ui,
   });
   let stateIndex = 0;
   const panel = load("DependencyEvidencePanel.tsx", {
     "../types/domain": domain,
+    "../services/sourceFormats": formats,
     "../services/dependencyEvidence": {},
+    "../hooks/useDebouncedText": { useDebouncedText: value => value },
     "../services/scans": {},
     "./EvidenceReader": reader,
     "./DependencyEvidencePanel.css": {},
     "./ui": ui,
-    react: { ...React, useState: () => [panelStates[stateIndex++], () => {}] },
+    react: { ...React, useState: initial => [stateIndex < panelStates.length ? panelStates[stateIndex++] : initial, () => {}] },
   });
   return { ...reader, ...panel, callbacks, copied };
 }

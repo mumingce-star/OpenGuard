@@ -13,7 +13,8 @@ function render(scan) {
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
     module:m, exports:m.exports, require:name => name === 'react/jsx-runtime' ? { jsx:(type,props)=>({type,props}), jsxs:(type,props)=>({type,props}) }
     : name === 'react' ? {}
-    : name.endsWith('/components/WorkbenchCharts') ? { OverviewDistributions: 'OverviewDistributions' }
+    : name.endsWith('/components/ScanModeNotice') ? { ScanModeBadge: 'ScanModeBadge', SingleRootManifestNotice: 'SingleRootManifestNotice' }
+    : name.endsWith('/components/WorkbenchCharts') ? { OverviewDistributions: 'OverviewDistributions', SourceFormatOverview: 'SourceFormatOverview' }
     : name.endsWith('/components/SarifInspectorDrawer') ? { SarifControls: 'SarifControls' }
     : name.endsWith('/components/ui') ? {Panel:'Panel',SeverityBadge:'SeverityBadge',Empty:'Empty'}
     : name.endsWith('/components/AutomaticProjectAssessment') ? {AutomaticOverview:'AutomaticOverview'}
