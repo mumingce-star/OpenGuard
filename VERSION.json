@@ -1,12 +1,12 @@
 {
-  "version": "3.2.0",
+  "version": "3.3.0",
   "release_channel": "local-verified-milestone",
   "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
   "release_tag": null,
   "release_url": null,
   "runtime_scope": "TEST_ONLY",
-  "source_branch": "feat/v3.2-workbench-elevation",
-  "source_parent_commit": "1a7d01960bb0510c2c708169b82912efa4a570b9",
+  "source_branch": "feat/v3.3-lockfiles-and-dogfooding",
+  "source_parent_commit": "20a7c85c9162ea02d0b6434e81fdd7138c960e3c",
   "source_commit_chain": [
     {
       "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
@@ -319,13 +319,81 @@
     {
       "commit": "1a7d01960bb0510c2c708169b82912efa4a570b9",
       "scope": "TASK87 Stage 0 Wire OpenGuard v3.2 workbench evidence into CI"
+    },
+    {
+      "commit": "5de5865e204dae15bebe46b7edd41abe5b7abb45",
+      "scope": "TASK89 Parse bounded pnpm lockfiles and retain scoped npm dependency edges"
+    },
+    {
+      "commit": "8f1b6dbbac1c15aebc4fb701cf1c23aa5e258433",
+      "scope": "TASK89 Parse Classic and Berry Yarn lockfile observations"
+    },
+    {
+      "commit": "2f27221f9753dfacc1df655c7c92476695b31671",
+      "scope": "TASK89 Observe Python requirement pins and constraints with exact source lines"
+    },
+    {
+      "commit": "a528900444cb76f4345a1b12f1cee88d8c93259e",
+      "scope": "TASK89 Observe static Gradle dependency coordinates and flag unresolved script expressions"
+    },
+    {
+      "commit": "c0dfaecd43f98e01ae1bc788251993754f1e994d",
+      "scope": "TASK89 Persist Web scan scope and expose opt-in dependency views and diagnostics"
+    },
+    {
+      "commit": "f342fc57b1160522798a527058203b8ece825e19",
+      "scope": "TASK89 Gate OpenGuard self-scans and large mixed workspaces through CLI and ASGI"
+    },
+    {
+      "commit": "41878a0d039a7b4f8dc4c40cfb4e0add30a6e733",
+      "scope": "FRONTEND_V3.3 Expose scan scope without changing default requests"
+    },
+    {
+      "commit": "c74511905b774dd01ad4a3cac882d578ab9240e1",
+      "scope": "FRONTEND_V3.3 Browse modern lockfile evidence with bound filters"
+    },
+    {
+      "commit": "17db1e033f3116ada3d50a71f988ab163b9db017",
+      "scope": "FRONTEND_V3.3 Page large inventories and compatibility results"
+    },
+    {
+      "commit": "b22b007b535a610540f45e4f70e749d3d37a8647",
+      "scope": "FRONTEND_V3.3 Verify v3.3 lockfile contracts and rebuild the offline web workbench"
+    },
+    {
+      "commit": "57a23223cbba4ef8d348c4e7c85e1da3cd626d44",
+      "scope": "TASK89B Clarify backend compliance copy and preserve strict AI and historical replay guards"
+    },
+    {
+      "commit": "4f4132276dcb45248796e1b83fb643bfc2403ba3",
+      "scope": "TASK89B Align copy regressions with active contracts and retain byte-exact replay tests"
+    },
+    {
+      "commit": "fcdf6ff0a789885c4558c226531e487fc284af14",
+      "scope": "FRONTEND_V3.3B Clarify workbench copy and preserve saved plan verification"
+    },
+    {
+      "commit": "0866267d167bb02ab6a64e9ec5010d4fd697aa0e",
+      "scope": "FRONTEND_V3.3B Restore search field spacing and enforce copy clarity"
+    },
+    {
+      "commit": "79ceac28edf5cd6910aa2cb8a6487fca3d028789",
+      "scope": "FRONTEND_V3.3B Sync reproducible offline v3.3B web bundle"
+    },
+    {
+      "commit": "07414d031f73ef91154b0f8246248158995f0a10",
+      "scope": "TASK90 Stage 0 Integrate OpenGuard v3.3 contract, copy and producer-digest gates into official CI"
+    },
+    {
+      "commit": "20a7c85c9162ea02d0b6434e81fdd7138c960e3c",
+      "scope": "TASK90B Stage 0B Wait for retired dispatch cleanup before asserting the terminal test state"
     }
   ],
   "code_tree_sha1": {
-    "application": "87992655dc62d860b8b32b6b03a845e75db09feb",
-    "application/backend": "e144dd0497a62eb9c6894384ceb725f9a2232568",
-    "application/frontend": "a54cda241edea4e3bdbd443d76dca0d4ec0ec2c2",
-    "web": "00b575b25b6987e265f1e6756848a4117677df68",
+    "application": "4da7484355024ae71d8c86009a494dbbb49b06ee",
+    "application/backend": "3c3a558620ecba583b70f4e52d37924d6eb8f8aa",
+    "application/frontend": "79f300740d7212133c25f47ff9cd4019a95726ab",
+    "web": "c0bcff55dc9dbf618d13f3c49ff26299085a4f25",
     "deployment": "b8b2a587584c62863eee73c3c1bfe6a6fcb2ad7b",
     "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
   },
@@ -399,31 +467,31 @@
   },
   "source_manifest": "FILE_HASHES.json",
   "validation_reference": "VALIDATION.md",
-  "zip_and_freeze_commit_binding": "See output/releases/v3.2.0/TASK87_RECEIPT.md for the freeze commit, ZIP SHA-256 and final cold runs.",
+  "zip_and_freeze_commit_binding": "See output/releases/v3.3.0/TASK90B_RECEIPT.md for the freeze commit, ZIP SHA-256 and final cold runs.",
   "official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
-    "run_id": 47662138630,
-    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47662138630",
-    "head_sha": "1a7d01960bb0510c2c708169b82912efa4a570b9",
+    "run_id": 47815968240,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47815968240",
+    "head_sha": "20a7c85c9162ea02d0b6434e81fdd7138c960e3c",
     "run_attempt": 1,
     "conclusion": "SUCCESS",
     "jobs_passed": 4,
     "jobs_total": 4,
     "reruns": 0,
     "jobs": {
-      "cross-platform-python-and-selftest (macos-latest)": 146121851413,
-      "cross-platform-python-and-selftest (ubuntu-latest)": 146121851552,
-      "docker-build-and-smoke": 146121851066,
-      "frontend-node-and-build": 146121851357
+      "cross-platform-python-and-selftest (ubuntu-latest)": 146618105221,
+      "cross-platform-python-and-selftest (macos-latest)": 146618105653,
+      "frontend-node-and-build": 146618105751,
+      "docker-build-and-smoke": 146618106195
     },
     "evidence_manifest": {
-      "entries": 39,
-      "sha256": "ff3d3c64371c455cb99373c59e9bd109d5c8633a163e80feac8971da62dfe3f3"
+      "entries": 56,
+      "sha256": "4ca0c9ae61fdb3755fefea26f013fabd460556030ccebef1e487ce31ddc3d020"
     }
   },
   "validation_reference_metrics": {
-    "python_ci": "860/860",
+    "python_ci": "915/915",
     "notice_suites": "163/163",
     "self_test": "37/37",
     "bench_v2": {
@@ -438,18 +506,22 @@
       }
     },
     "ablation_stub": "22/22",
-    "package_hashes": "1052/1052",
-    "sarif_semantic_version": "3.2.0",
+    "package_hashes": "1070/1070",
+    "sarif_semantic_version": "3.3.0",
     "frontend": {
       "package": "206/206",
       "workflow": "195/195",
       "v31": "15/15",
       "v32": "17/17",
       "workspace_navigation": "9/9",
-      "scanners_and_config": "33/33",
-      "asgi_producers": "5+1+1+13"
+      "scanners_and_config": "34/34",
+      "asgi_producers": "5+1+1+13+31",
+      "v33": "12/12",
+      "v33b": "6/6"
     },
-    "counting": "Independent denominators."
+    "counting": "Independent denominators.",
+    "zip_durable": "44/44",
+    "cold_validation": "QUALIFICATION_VERIFIED"
   },
   "v3_0_previous_official_ci": {
     "provider": "GitHub Actions",
@@ -502,7 +574,7 @@
     "compiled_web_bytes": 1344783,
     "compiled_web_files": 8
   },
-  "workflow_git_blob": "749fe35918b47ad0db4fa3acaae06739c269b87d",
+  "workflow_git_blob": "cd90193a302a357440a8d212ee16dab556973813",
   "action_git_blob": "135318008fe5e2984f1e904a5ad790394b71b106",
   "v3_1_previous_official_ci": {
     "provider": "GitHub Actions",
@@ -560,23 +632,23 @@
   "web_blob_sha256": {
     "web/about.html": {
       "bytes": 898,
-      "sha256": "b599f37f9183c7ce6de692027d522dbb1c2c209d392d4ed17f91e2a9908d5f44"
+      "sha256": "5e2fceab3bf8bb3c626a64f0a151fde6fff1cbcbb63886380641234c0d09cfb7"
     },
-    "web/assets/main-4jhW0va9.css": {
-      "bytes": 451479,
-      "sha256": "74ec0d4bb2cf7833f968dd4ab3ca2dfdbe4a3e60aadf509f06707f5cab832324"
+    "web/assets/main-BGXdddAs.js": {
+      "bytes": 425079,
+      "sha256": "c66d9f3ff75b674b325b4ea7d7559c257813834dc85167e952a0aea5661d7c62"
     },
-    "web/assets/main-D-yi5hCh.js": {
-      "bytes": 408635,
-      "sha256": "299657db6787abeb78157b4a703caecf5e11b0d43c5ea51f82fd08391bd09e92"
-    },
-    "web/assets/p2-workbench-BBvEmK2p.js": {
-      "bytes": 316863,
-      "sha256": "98b7da3f62913cc6398ce2ebc9a16523b680638ba6922de7aff50333319e800a"
+    "web/assets/main-Ca4W1nGP.css": {
+      "bytes": 455559,
+      "sha256": "80ce7403a232e20521ae5f50f12515d6e2a74081e217d69808eb492a2d21bc00"
     },
     "web/assets/p2-workbench-BpK-WfaC.css": {
       "bytes": 50269,
       "sha256": "52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2"
+    },
+    "web/assets/p2-workbench-CFo17set.js": {
+      "bytes": 325841,
+      "sha256": "db79f12abf87294709b45c10e15b6bc5c917b26bd87c87a2801fa5e4d223621e"
     },
     "web/assets/react-runtime-YahHAMAi.js": {
       "bytes": 189620,
@@ -584,11 +656,81 @@
     },
     "web/index.html": {
       "bytes": 898,
-      "sha256": "b599f37f9183c7ce6de692027d522dbb1c2c209d392d4ed17f91e2a9908d5f44"
+      "sha256": "5e2fceab3bf8bb3c626a64f0a151fde6fff1cbcbb63886380641234c0d09cfb7"
     },
     "web/third-party-licenses.txt": {
       "bytes": 5794,
       "sha256": "6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53"
     }
-  }
+  },
+  "v3_2_previous_official_ci": {
+    "provider": "GitHub Actions",
+    "workflow": "OpenGuard CI",
+    "run_id": 47662138630,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47662138630",
+    "head_sha": "1a7d01960bb0510c2c708169b82912efa4a570b9",
+    "run_attempt": 1,
+    "conclusion": "SUCCESS",
+    "jobs_passed": 4,
+    "jobs_total": 4,
+    "reruns": 0,
+    "jobs": {
+      "cross-platform-python-and-selftest (macos-latest)": 146121851413,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 146121851552,
+      "docker-build-and-smoke": 146121851066,
+      "frontend-node-and-build": 146121851357
+    },
+    "evidence_manifest": {
+      "entries": 39,
+      "sha256": "ff3d3c64371c455cb99373c59e9bd109d5c8633a163e80feac8971da62dfe3f3"
+    }
+  },
+  "task90_stage_a_hard_stop": {
+    "run_id": 47809324078,
+    "head_sha": "07414d031f73ef91154b0f8246248158995f0a10",
+    "conclusion": "HARD_STOP_COMPLIANT",
+    "run_attempt": 1,
+    "jobs_passed": 3,
+    "jobs_total": 4,
+    "ubuntu_passed": 913,
+    "ubuntu_failed": 2,
+    "evidence_manifest": {
+      "entries": 52,
+      "sha256": "5f082d86716f9b9810a75679d6c4f63f4f2441e6d340253077cd095eea3f1b05"
+    }
+  },
+  "task90b_cleanup_test": {
+    "head_sha": "20a7c85c9162ea02d0b6434e81fdd7138c960e3c",
+    "fixture_delay_ms": 80,
+    "plain_passed": 24,
+    "delayed_passed": 24,
+    "negative_control_failures": 2,
+    "product_source_changed": false
+  },
+  "v3_3_accepted_inputs": [
+    {
+      "task": "TASK89",
+      "head": "f342fc57b1160522798a527058203b8ece825e19",
+      "evidence_entries": 53,
+      "evidence_manifest_sha256": "69ceb4e6ad77383b3d8dc2b9bd1d55073d6ab8c34460cef7f7dbeb0f77caaeec"
+    },
+    {
+      "task": "FRONTEND_V3.3",
+      "head": "b22b007b535a610540f45e4f70e749d3d37a8647",
+      "evidence_entries": 73,
+      "evidence_manifest_sha256": "0fa3b76538270c585b2995eb895e613b0f8ee26dc89fa5411d6c4cc742d6847c"
+    },
+    {
+      "task": "TASK89B",
+      "head": "4f4132276dcb45248796e1b83fb643bfc2403ba3",
+      "evidence_entries": 70,
+      "evidence_manifest_sha256": "fa040bdd15057ac1f6d078347c4e12685b76b570d20b7cdf0500a54fa0af9ad7"
+    },
+    {
+      "task": "FRONTEND_V3.3B",
+      "head": "79ceac28edf5cd6910aa2cb8a6487fca3d028789",
+      "evidence_entries": 58,
+      "evidence_manifest_sha256": "3997fe2c19e583493df3569e09ffeafba3bbea4cb8493b0540adb777a1ea2337"
+    }
+  ]
 }
