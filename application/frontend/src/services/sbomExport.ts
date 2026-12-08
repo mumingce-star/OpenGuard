@@ -48,8 +48,13 @@ function properties(value: unknown): value is { name: string; value: string }[] 
 function cdxPart(value: unknown): value is Obj & { 'bom-ref': string } {
   if (!record(value) || !exact(value, ['bom-ref', 'type', 'name', 'properties'], ['version', 'purl', 'group', 'licenses'])
     || !text(value['bom-ref']) || !text(value.name) || typeof value.type !== 'string'
-    || !['application', 'library', 'framework', 'platform'].includes(value.type)
+    || !['application', 'library', 'framework', 'platform', 'machine-learning-model', 'data'].includes(value.type)
     || !properties(value.properties)) return false;
+  if (value.type === 'machine-learning-model' || value.type === 'data') {
+    const assetKind = value.type === 'data' ? 'dataset' : 'model';
+    if (!/^ai-[a-f0-9]{64}$/.test(value['bom-ref']) || Object.hasOwn(value, 'purl') || Object.hasOwn(value, 'group') ||
+      value.properties.find(item => item.name === 'openguard:ai:asset_type')?.value !== assetKind) return false;
+  }
   if (Object.hasOwn(value, 'version') && !text(value.version) || Object.hasOwn(value, 'group') && !text(value.group)) return false;
   if (Object.hasOwn(value, 'purl') && (!text(value.version) || !text(value.purl) || !packageUrl.test(value.purl))) return false;
   if (!Object.hasOwn(value, 'licenses')) return true;
@@ -82,11 +87,20 @@ function cdx(value: Obj): boolean {
 
 function spdxPart(value: unknown): value is Obj & { SPDXID: string } {
   if (!record(value) || !exact(value, ['SPDXID', 'name', 'downloadLocation', 'filesAnalyzed',
-    'licenseConcluded', 'licenseDeclared', 'copyrightText', 'comment'], ['versionInfo', 'externalRefs'])
+    'licenseConcluded', 'licenseDeclared', 'copyrightText', 'comment'], ['versionInfo', 'externalRefs', 'primaryPackagePurpose'])
     || !text(value.SPDXID) || value.SPDXID === documentId || !spdxId.test(value.SPDXID) || !text(value.name)
     || value.downloadLocation !== 'NOASSERTION' || value.filesAnalyzed !== false || !text(value.licenseDeclared)
     || value.licenseConcluded !== 'NOASSERTION' || value.copyrightText !== 'NOASSERTION' || !text(value.comment)) return false;
   if (Object.hasOwn(value, 'versionInfo') && !text(value.versionInfo)) return false;
+  if (Object.hasOwn(value, 'primaryPackagePurpose')) {
+    if (value.primaryPackagePurpose !== 'OTHER' || !/^SPDXRef-ai-[a-f0-9]{64}$/.test(value.SPDXID) ||
+      Object.hasOwn(value, 'externalRefs')) return false;
+    try {
+      const properties: unknown = JSON.parse(value.comment);
+      return record(properties) && ['model', 'dataset'].some(kind => properties['openguard:ai:asset_type'] === kind)
+        && Object.entries(properties).every(([key, entry]) => key.startsWith('openguard:ai:') && typeof entry === 'string');
+    } catch { return false; }
+  }
   if (!Object.hasOwn(value, 'externalRefs')) return true;
   if (!text(value.versionInfo) || !Array.isArray(value.externalRefs) || value.externalRefs.length !== 1) return false;
   const [ref] = value.externalRefs;

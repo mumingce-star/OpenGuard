@@ -1,3 +1,4 @@
+import { aiPolicyTags, isAiLicenseId, type AiPolicyTag } from "./aiCompliance";
 import { defaultTargets, ecosystems } from "./licenseCompatibility";
 
 export const policyActions = {
@@ -14,9 +15,10 @@ type Condition = Partial<Record<keyof typeof policyUsageNames, boolean>>;
 type RuleInput = { key: number; id: string; action: keyof typeof policyActions; usage: Condition; rationale: string };
 export type LicenseRuleInput = RuleInput & { licenses: string[] };
 export type PackageRuleInput = RuleInput & { ecosystem: typeof ecosystems[number]; name: string; version: string };
+export type AiPolicyRuleInput = Omit<RuleInput, "usage"> & { licenseIds: string[]; riskTags: AiPolicyTag[] };
 export type PolicyDraft = {
   id: string; name: string; version: string; description: string; targetLicense: string;
-  rules: LicenseRuleInput[]; overrides: PackageRuleInput[];
+  rules: LicenseRuleInput[]; overrides: PackageRuleInput[]; aiRules?: AiPolicyRuleInput[];
 };
 
 const exactId = /^[A-Za-z0-9._-]{1,80}$/;
@@ -53,8 +55,23 @@ export function buildPolicyJson(draft: PolicyDraft) {
       && !/(^|\.)x(\.|$)/i.test(version), "包覆盖需要精确版本。");
     return { override_id: rule.id.trim(), ecosystem: rule.ecosystem, name, version, ...base(rule) };
   });
+  const aiRules = draft.aiRules ?? [];
+  requireField(aiRules.length <= 100, "AI 资产规则最多 100 条。");
+  const ai_asset_rules = aiRules.map(rule => {
+    const id = rule.id.trim(), rationale = rule.rationale.trim();
+    requireField(exactId.test(id) && !ids.has(id), "AI 资产规则需要与其他规则不同的有效标识。");
+    ids.add(id);
+    const license_ids = [...new Set(rule.licenseIds)], risk_tags = [...new Set(rule.riskTags)];
+    requireField(license_ids.length <= 20 && license_ids.every(value => value !== "UNKNOWN" && isAiLicenseId(value))
+      && risk_tags.length <= 6 && risk_tags.every(value => aiPolicyTags.includes(value))
+      && license_ids.length + risk_tags.length > 0, "每条 AI 资产规则至少选择一个规范许可或风险标签。");
+    requireField(Object.hasOwn(policyActions, rule.action) && !!rationale && Array.from(rationale).length <= 500,
+      "请填写 AI 资产规则的动作和依据说明。");
+    return { rule_id: id, action: rule.action, license_ids, risk_tags, rationale };
+  });
   return JSON.stringify({
     schema_version: "openguard-policy/1", policy_id: draft.id.trim(), name, version,
     description: draft.description.trim() || null, default_target_license: draft.targetLicense || null, rules, package_overrides,
+    ...(ai_asset_rules.length ? { ai_asset_rules } : {}),
   }, null, 2);
 }

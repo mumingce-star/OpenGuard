@@ -8,6 +8,8 @@ import { Panel, SeverityBadge, Empty, GlassArrowButton } from "../components/ui"
 import { OverviewDecision } from "../components/DecisionBrief";
 import { p2WorkbenchEnabled } from "../services/p2";
 import { AutomaticOverview } from "../components/AutomaticProjectAssessment";
+import { readAiCompliance } from "../services/aiCompliance";
+import { AiSummaryFacts } from "../components/AiComplianceDetails";
 import { readPolicyEvaluation } from "../services/policyGovernance";
 import { readLicenseCompatibility, targetSourceLabels } from "../services/licenseCompatibility";
 import { canExportSarif } from "../services/sarifExport";
@@ -66,6 +68,10 @@ export function OverviewScanSummary({ scan, go }: {
         <p><strong>{value.overall_decision}</strong>{value.policy_ref ? " · " + value.policy_ref.name + " " + value.policy_ref.version : " · 无活动策略"}</p>
         <p>评估用途：{(Object.keys(usageLabels) as (keyof typeof usageLabels)[]).filter(key => value.usage[key]).map(key => usageLabels[key]).join("、") || "当前评估无适用用途标记"}</p>
         <p>未豁免阻断 {value.counts.BLOCKED} 项，另记录不可豁免项 {value.non_waivable_blocks.length} 项</p>
+        {!!value.ai_asset_decisions?.length && <p data-ai-policy-summary>
+          AI 资产策略 · 阻断 {value.ai_asset_decisions.filter(row => row.decision === "BLOCKED").length} 项 ·
+          待复核 {value.ai_asset_decisions.filter(row => row.decision === "REVIEW_REQUIRED").length} 项
+        </p>}
         <button type="button" onClick={() => go("risks", "panel=policy")}>查看策略依据</button>
       </>}
     </SummaryRead>
@@ -84,6 +90,23 @@ export function OverviewScanSummary({ scan, go }: {
       <button type="button" onClick={() => go("diff")}>与历史扫描对比</button>
       {canExportSarif(scan) && <SarifControls key={scan.id} scanId={scan.id} />}
     </div>
+  </section>;
+}
+
+const readAiSummary = (scanId: string, signal: AbortSignal) => readAiCompliance(scanId, { limit: 1 }, signal);
+
+export function OverviewAiComplianceSummary({ scan, go }: {
+  scan: Scan; go: (page: string, query?: string) => void;
+}) {
+  if (!canExportSbom(scan)) return null;
+  return <section className="og-v34-shell og-v34-summary" aria-label="AI 资产合规摘要">
+    <SummaryRead key={scan.id} scanId={scan.id} read={readAiSummary} title="AI 资产合规摘要">
+      {page => <>
+        <AiSummaryFacts summary={page.summary} entries={["total_assets", "license_conflicts", "lineage_mismatches", "undeclared_licenses", "high_risk_assets"]} />
+        {page.summary.total_assets === 0 && <p>本次扫描未记录模型或数据集资产。</p>}
+        <button type="button" onClick={() => go("resources", "resource_view=ai-compliance")}>查看 AI 资产合规</button>
+      </>}
+    </SummaryRead>
   </section>;
 }
 
@@ -127,6 +150,7 @@ export function Overview({
     <aside className="og-v3-callout"><div><strong>建议下一步：在「项目评估」核对用途与对应版本的 LICENSE 原文</strong><p>许可证声明仅作为候选线索，材料缺口与适用边界继续保留。</p></div><button onClick={()=>go('assessment')}>进入评估工作台</button></aside>
     {scan.mode==='api'&&p2WorkbenchEnabled&&<details className="og-v3-assessment-summary"><summary>查看项目用途与材料评估摘要</summary><AutomaticOverview scan={scan} go={go}/></details>}
     {canExportSbom(scan) && <OverviewScanSummary scan={scan} go={go} />}
+    {canExportSbom(scan) && <OverviewAiComplianceSummary scan={scan} go={go} />}
     {scan.mode === "api" && <OverviewDistributions scan={scan}
       onRoot={path => go("resources", new URLSearchParams({ resource_view: "all", root: path }).toString())} />}
     {scan.mode === "api" && <SourceFormatOverview scan={scan} />}

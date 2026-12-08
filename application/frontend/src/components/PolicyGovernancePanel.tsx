@@ -119,6 +119,22 @@ export function PolicyEvaluationView({ report, onApply, busy, openEvidence }: {
       {report.non_waivable_blocks.map((b, i) => <li key={i}><strong>不可豁免</strong> <code>{b.code}</code>
         <p>{b.rationale}</p>{b.file_path && <code>{b.file_path}</code>}</li>)}
     </ul>}
+    {!!report.ai_asset_decisions?.length && <section className="og-v34-policy-data" aria-label="AI 资产策略判定">
+      <h4>AI 资产策略判定</h4>
+      <ul className="og-policy-list">{report.ai_asset_decisions.map(row => <li key={row.resource_id}
+        data-ai-policy-resource={row.resource_id} data-ai-policy-decision={row.decision}>
+        <div className="og-policy-heading"><strong>{row.name} · {row.asset_type === "model" ? "模型" : "数据集"}</strong>
+          <Badge value={row.decision} /></div>
+        <p>规范许可 <code>{row.declared_license}</code> · 原始风险 <code>{row.baseline_risk}</code></p>
+        <p>{row.rationale}</p>
+        {row.block_codes.length > 0 && <ul className="og-policy-blocks" aria-label="AI 策略阻断原因">
+          {row.block_codes.map(code => <li key={code}><code>{code}</code>
+            {code === "AI_LICENSE_CONFLICT" ? " · 不可豁免" : code === "AI_ASSET_POLICY_DENY" ? " · 组织策略阻断" : ""}
+          </li>)}
+        </ul>}
+        {row.matched_rule_ids.length > 0 && <p>命中规则 {row.matched_rule_ids.map(id => <code key={id}>{id}{" "}</code>)}</p>}
+      </li>)}</ul>
+    </section>}
     {report.component_decisions.length ? <ul className="og-policy-list">
       {report.component_decisions.map(row => {
         const scope = waiverScopeFor(row, report.usage);
