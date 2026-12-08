@@ -1,0 +1,3405 @@
+/* OpenGuard Design System — Refined Forest-Sage Audit Workbench
+ * Single authoritative visual & layout contract imported last in main.tsx.
+ * Preserves legacy CSS files/tokens intact for static compliance & contrast tests,
+ * strips frosted/glossy pseudo-bubbles, removes clipped sidebar/canvas clutter,
+ * and enforces crisp spacing, uniform control heights, and structured grids.
+ */
+
+@media screen {
+  :root,
+  .landing-shell,
+  .account-shell,
+  .account-status,
+  #root .og-app.og-ui-refined.og-workspace-light,
+  dialog.og-dialog {
+    --ds-canvas: #f6f8f7;
+    --ds-sidebar: #f1f5f2;
+    --ds-surface: #ffffff;
+    --ds-surface-subtle: #f9fbfa;
+    --ds-sage-soft: #ecf5f0;
+    --ds-sage-hover: #e2efe7;
+    --ds-sage-line: #bfd6c8;
+    --ds-border: #dce5df;
+    --ds-border-subtle: #eaeff0;
+    --ds-border-strong: #bbccc1;
+    --ds-ink: #10201a;
+    --ds-ink-2: #3b5147;
+    --ds-muted: #5d7268;
+    --ds-accent: #155e47;
+    --ds-accent-hover: #0f4936;
+    --ds-focus-ring: 0 0 0 3px rgba(21, 94, 71, 0.16);
+    --ds-shadow-xs: 0 1px 2px rgba(16, 32, 26, 0.04);
+    --ds-shadow-sm: 0 4px 12px rgba(16, 32, 26, 0.06), 0 1px 2px rgba(16, 32, 26, 0.04);
+    --ds-pass-ink: #14533d;
+    --ds-pass-bg: #ecf7f1;
+    --ds-pass-line: #b9deca;
+    --ds-warn-ink: #8a4b08;
+    --ds-warn-bg: #fff8eb;
+    --ds-warn-line: #efd196;
+    --ds-danger-ink: #9b2233;
+    --ds-danger-bg: #fef2f3;
+    --ds-danger-line: #f3c1c8;
+    --ds-info-ink: #1e4d6b;
+    --ds-info-bg: #eff6fa;
+    --ds-info-line: #bfd7e5;
+    --ds-neutral-ink: #42524b;
+    --ds-neutral-bg: #f1f4f2;
+    --ds-neutral-line: #d4ddd8;
+    --ds-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    --ds-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  /* ========================================================================
+   * 1. GLOBAL WORKBENCH SHELL (Sidebar, Topbar, Container, Controls, Toast)
+   * ======================================================================== */
+
+  body:has(.og-workspace-light) {
+    background: var(--ds-canvas);
+    color: var(--ds-ink);
+    font-family: var(--ds-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) {
+    --canvas: var(--ds-canvas);
+    --sidebar: var(--ds-sidebar);
+    --surface: var(--ds-surface);
+    --surface-tint: var(--ds-surface-subtle);
+    --sage-soft: var(--ds-sage-soft);
+    --sage-hover: var(--ds-sage-hover);
+    --sage-line: var(--ds-sage-line);
+    --border: var(--ds-border);
+    --border-soft: var(--ds-border-subtle);
+    --ink: var(--ds-ink);
+    --ink-2: var(--ds-ink-2);
+    --muted: var(--ds-muted);
+    --accent: var(--ds-accent);
+    --accent-dark: var(--ds-accent-hover);
+    --og-bg: var(--ds-canvas);
+    --og-panel: var(--ds-surface);
+    --og-border: var(--ds-border);
+    --og-text: var(--ds-ink);
+    --og-muted: var(--ds-muted);
+    --og-accent: var(--ds-accent);
+    --og-green-soft: var(--ds-sage-soft);
+    --og-green-line: var(--ds-sage-line);
+    --ui-panel-soft: var(--ds-surface-subtle);
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+    font-family: var(--ds-sans);
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ds-ink);
+    background: var(--ds-canvas);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(code, pre, kbd) {
+    font-family: var(--ds-mono);
+  }
+
+  /* Sidebar: enforce exact 224px / 64px contract; remove clipped bottom badge & circle watermark */
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-projecting) .og-sidebar {
+    width: 224px;
+    padding: 0;
+    background: var(--ds-sidebar);
+    border-right: 1px solid var(--ds-border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-projecting):not(.og-chat-shell) .og-workspace {
+    margin-left: 224px;
+    min-width: 0;
+    background: var(--ds-canvas);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact:not(.og-projecting) .og-sidebar {
+    width: 64px;
+    padding: 0;
+    align-items: center;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact:not(.og-projecting) .og-workspace {
+    margin-left: 64px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar > .brand {
+    height: 56px;
+    min-height: 56px;
+    width: 100%;
+    padding: 0 14px;
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--ds-border);
+    border-radius: 0;
+    background: transparent;
+    justify-content: flex-start;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ds-ink);
+    flex-shrink: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar .brand-mark {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    border-radius: 7px;
+    background: var(--ds-accent);
+    border: 1px solid var(--ds-accent);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    box-shadow: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-workspace-rail-toggle {
+    position: absolute;
+    right: 12px;
+    top: 14px;
+    margin: 0;
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 4px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ds-muted);
+    box-shadow: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-workspace-rail-toggle:hover {
+    background: var(--ds-sage-hover);
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact .og-sidebar > .brand {
+    width: 64px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact .og-workspace-rail-toggle {
+    position: static;
+    margin: 10px 0 6px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar-context {
+    height: auto;
+    min-height: 54px;
+    flex: 0 0 auto;
+    margin: 12px 12px 6px;
+    padding: 9px 12px;
+    border: 1px solid var(--ds-border);
+    border-left: 3px solid var(--ds-accent);
+    border-radius: 8px;
+    background: var(--ds-surface);
+    background-image: none;
+    box-shadow: var(--ds-shadow-xs);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar-context > span {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ds-muted);
+    letter-spacing: 0.02em;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar-context > strong {
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--ds-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar-context > small {
+    font: 500 10.5px/1.4 var(--ds-mono);
+    color: var(--ds-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar nav.og-workspace-nav {
+    padding: 8px 12px 14px;
+    gap: 2px;
+    flex: 1 1 auto;
+    overflow-y: auto;
+  }
+
+  /* Remove clipped bottom LOCAL-FIRST · WORKBENCH decorative box */
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar .og-workspace-nav::after {
+    content: none;
+    display: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-nav-group + .og-nav-group {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--ds-border);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-nav-group-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--ds-muted);
+    padding: 2px 9px 6px;
+    margin: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar nav .og-nav-item > button {
+    min-height: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    gap: 9px;
+    border: 1px solid transparent;
+    color: var(--ds-ink-2);
+    background: transparent;
+    box-shadow: none;
+    justify-content: flex-start;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar nav .og-nav-item > button:hover:not(:disabled) {
+    background: var(--ds-sage-hover);
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar nav .og-nav-item > button.active {
+    background: var(--ds-surface);
+    border-color: var(--ds-sage-line);
+    color: var(--ds-accent);
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--ds-accent), var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar nav .og-nav-item > button em {
+    margin-left: auto;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    border: 1px solid var(--ds-sage-line);
+    background: var(--ds-sage-soft);
+    color: var(--ds-accent);
+    font: 600 10.5px/16px var(--ds-mono);
+    font-style: normal;
+    text-align: center;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact .og-sidebar :is(.og-nav-group-title, .og-sidebar-context, footer, .og-nav-label, nav button em, .og-user-name) {
+    display: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact .og-sidebar nav.og-workspace-nav {
+    width: 64px;
+    padding: 6px 8px;
+    gap: 6px;
+    align-items: center;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact .og-sidebar .og-nav-item {
+    width: 40px;
+    flex: 0 0 40px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact .og-sidebar nav .og-nav-item > button {
+    width: 40px;
+    min-height: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar-user {
+    height: 50px;
+    min-height: 50px;
+    padding: 0 14px;
+    margin: 0;
+    border-top: 1px solid var(--ds-border);
+    background: rgba(255, 255, 255, 0.5);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--ds-ink-2);
+    flex-shrink: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-user-avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid var(--ds-sage-line);
+    background: var(--ds-surface);
+    color: var(--ds-accent);
+    font-size: 11px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-sidebar-user button {
+    min-height: 26px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--ds-border);
+    border-radius: 6px;
+    background: var(--ds-surface);
+    color: var(--ds-ink-2);
+    font-size: 11.5px;
+    font-weight: 550;
+  }
+
+  /* Topbar: single unified sticky 56px bar */
+  #root .og-app.og-ui-refined.og-workspace-light .og-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: 56px;
+    min-height: 56px;
+    padding: 0 28px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--ds-border);
+    box-shadow: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-topbar .og-breadcrumb {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ds-ink);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-topbar .og-breadcrumb > span {
+    color: var(--ds-muted);
+    font-weight: 450;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-topbar .og-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-topbar .og-actions :is(button, .og-badge, .og-mode-status summary) {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 550;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-topbar .og-actions > button {
+    border: 1px solid var(--ds-border-strong);
+    background: var(--ds-surface);
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-topbar .og-actions > button:hover {
+    background: var(--ds-sage-soft);
+    border-color: var(--ds-sage-line);
+    color: var(--ds-accent);
+  }
+
+  /* Main content container: remove background compass SVG & 116px/92px blueprint banners */
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) .og-content {
+    max-width: 1320px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 24px 28px 44px;
+    background-image: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) .og-content::after,
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resource-grid > .og-panel::after {
+    content: none;
+    display: none;
+  }
+
+  /* Page Headings: auto-height so subtitle + mode badges never collide */
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) :is(.page-head, .og-page-header, .og-overview-heading, .og-scan-heading, .og-progress-heading, .og-graph-heading) {
+    height: auto;
+    min-height: 0;
+    margin: 0 0 20px;
+    padding: 0 0 16px;
+    border: 0;
+    border-bottom: 1px solid var(--ds-border-subtle);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) :is(.og-page-header, .og-overview-heading, .og-scan-heading, .og-progress-heading, .og-graph-heading) h1 {
+    font-size: 21px;
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ds-ink);
+    margin: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) :is(.og-page-header, .og-overview-heading, .og-scan-heading, .og-progress-heading, .og-graph-heading) p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview-heading > div:first-child {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  /* Unified Controls, Buttons, Inputs, Selects (use :where so exclusions do not inflate specificity over primary CTAs) */
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) :is(button:where(:not(.og-topbar button):not(.og-nav-item button):not(.og-workspace-rail-toggle):not(.og-overview-risk):not(.og-risk-preview):not(.og-resource-row):not(.og-v32-root):not(.og-overview-metric):not(.og-overview-legend button):not(.og-compat-counts button):not(.og-v32-matrix-cell):not(.og-help button)), .og-action-button, .og-download-button, .og-arrow-button) {
+    min-height: 36px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--ds-border-strong);
+    background: var(--ds-surface);
+    color: var(--ds-ink);
+    font-size: 13px;
+    font-weight: 550;
+    line-height: 1.3;
+    box-shadow: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transform: none;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) :is(button:where(:not(.og-topbar button):not(.og-nav-item button):not(.og-workspace-rail-toggle):not(.og-overview-risk):not(.og-risk-preview):not(.og-resource-row):not(.og-v32-root):not(.og-overview-metric):not(.og-overview-legend button):not(.og-compat-counts button):not(.og-v32-matrix-cell):not(.og-help button)), .og-action-button, .og-download-button, .og-arrow-button):hover:not(:disabled) {
+    background: var(--ds-sage-soft);
+    border-color: var(--ds-sage-line);
+    color: var(--ds-accent);
+    transform: none;
+    box-shadow: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) :is(button.og-primary, button.p2-primary, button.og-action-primary, button.og-report-primary-export, form button[type="submit"]:not(.og-secondary)),
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) button.og-workbench-glass-arrow {
+    width: auto;
+    min-width: 0;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 8px;
+    border: 1px solid var(--ds-accent);
+    background: var(--ds-accent);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: var(--ds-shadow-xs);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) :is(button.og-primary, button.p2-primary, button.og-action-primary, button.og-report-primary-export, form button[type="submit"]:not(.og-secondary)):hover:not(:disabled),
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) button.og-workbench-glass-arrow:hover:not(:disabled) {
+    background: var(--ds-accent-hover);
+    border-color: var(--ds-accent-hover);
+    color: #ffffff;
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light button.og-workbench-glass-arrow::after,
+  #root .og-app.og-ui-refined.og-workspace-light button.og-workbench-glass-arrow .circle {
+    display: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light button.og-workbench-glass-arrow .button-text {
+    position: static;
+    margin: 0;
+    padding: 0;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light button.og-workbench-glass-arrow .button-text::after {
+    content: " →";
+  }
+
+  /* De-gloss Download buttons: remove purple glyph circle & frosted capsule */
+  #root .og-app.og-ui-refined.og-workspace-light :is(.og-v3-resources, .og-report-export-actions, .og-panel) .og-download-button {
+    min-height: 36px;
+    height: auto;
+    padding: 7px 14px;
+    border: 1px solid var(--ds-border-strong);
+    border-radius: 8px;
+    background: var(--ds-surface);
+    color: var(--ds-ink);
+    box-shadow: var(--ds-shadow-xs);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    font-size: 13px;
+    font-weight: 550;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(.og-v3-resources, .og-report-export-actions, .og-panel) .og-download-button:hover:not(:disabled) {
+    background: var(--ds-sage-soft);
+    border-color: var(--ds-sage-line);
+    color: var(--ds-accent);
+    transform: none;
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(.og-v3-resources, .og-report-export-actions, .og-panel) .og-download-button .og-ui-glyph {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ds-accent);
+    box-shadow: none;
+    transform: none;
+  }
+
+  /* Segmented Tab Bar (.og-tabs) */
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) nav.og-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    margin: 0 0 18px;
+    border: 1px solid var(--ds-border);
+    border-radius: 9px;
+    background: #eaf1ec;
+    max-width: 100%;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) nav.og-tabs > button {
+    min-height: 32px;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ds-muted);
+    font-size: 13px;
+    font-weight: 550;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) nav.og-tabs > button:hover:not(:disabled):not([aria-pressed="true"]) {
+    background: rgba(255, 255, 255, 0.55);
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) nav.og-tabs > button[aria-pressed="true"] {
+    background: var(--ds-surface);
+    color: var(--ds-accent);
+    border-color: var(--ds-border);
+    font-weight: 600;
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  /* Inputs & Selects & Search Controls */
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) :is(input:not([type="checkbox"]):not([type="radio"]), select) {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 11px;
+    border: 1px solid var(--ds-border-strong);
+    border-radius: 8px;
+    background: var(--ds-surface);
+    color: var(--ds-ink);
+    font-size: 13px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) textarea {
+    padding: 9px 11px;
+    border: 1px solid var(--ds-border-strong);
+    border-radius: 8px;
+    background: var(--ds-surface);
+    color: var(--ds-ink);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) :is(input, select, textarea):focus {
+    outline: none;
+    border-color: var(--ds-accent);
+    box-shadow: var(--ds-focus-ring);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-search-control::before {
+    display: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-search-control {
+    position: relative;
+    display: block;
+    width: 100%;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-search-control > .og-ui-glyph {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    color: var(--ds-muted);
+    pointer-events: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-search-control > input[type="search"] {
+    width: 100%;
+    padding-left: 40px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-search-control:has(> kbd) > input[type="search"] {
+    padding-right: 46px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-search-control kbd {
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 1px 5px;
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: var(--ds-muted);
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border);
+    border-radius: 4px;
+    pointer-events: none;
+  }
+
+  /* Uniform Panels */
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) .og-panel {
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    background: var(--ds-surface);
+    box-shadow: var(--ds-shadow-xs);
+    overflow: hidden;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) .og-panel > header {
+    min-height: 48px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--ds-border-subtle);
+    background: var(--ds-surface);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) .og-panel > header h2 {
+    font-size: 14.5px;
+    font-weight: 650;
+    color: var(--ds-ink);
+    margin: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) .og-panel > header p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--ds-muted);
+  }
+
+  /* Toast: relocate to top-right safe zone under sticky topbar so bottom CTAs are never covered */
+  #root .og-toast {
+    position: fixed;
+    top: 68px;
+    right: 24px;
+    bottom: auto;
+    left: auto;
+    z-index: 95;
+    max-width: min(440px, calc(100vw - 32px));
+    padding: 10px 14px;
+    border: 1px solid var(--ds-border);
+    border-left: 3px solid var(--ds-accent);
+    border-radius: 9px;
+    background: var(--ds-surface);
+    color: var(--ds-ink);
+    box-shadow: var(--ds-shadow-sm);
+    font-size: 13px;
+    gap: 10px;
+  }
+
+  #root .og-toast.error {
+    background: var(--ds-danger-bg);
+    border-color: var(--ds-danger-line);
+    border-left-color: var(--ds-danger-ink);
+    color: var(--ds-danger-ink);
+  }
+
+  #root .og-toast button {
+    min-height: 26px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--ds-border);
+    background: var(--ds-surface-subtle);
+    color: var(--ds-ink-2);
+    font-size: 12px;
+  }
+
+  /* Empty States: compact balanced proportions */
+  #root .og-app.og-ui-refined.og-workspace-light .og-empty {
+    padding: 28px 20px;
+    border: 1px dashed var(--ds-sage-line);
+    border-radius: 10px;
+    background: var(--ds-surface);
+    background-image: none;
+    gap: 8px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-empty > .og-empty-emblem,
+  #root .og-app.og-ui-refined.og-workspace-light .og-empty > .og-empty-emblem svg {
+    width: 210px;
+    height: 78px;
+  }
+
+  /* ========================================================================
+   * 2. LANDING PAGE (/ & /about.html) & AUTH (/login & /register)
+   * ======================================================================== */
+
+  #root .landing-shell {
+    background: var(--ds-canvas);
+    color: var(--ds-ink);
+    font-family: var(--ds-sans);
+  }
+
+  #root .landing-shell .landing-nav {
+    width: min(1160px, calc(100% - 48px));
+    height: 72px;
+    border-bottom: 1px solid var(--ds-border);
+  }
+
+  #root .landing-shell .brand {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ds-ink);
+    gap: 10px;
+  }
+
+  #root .landing-shell .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--ds-accent);
+    border: 1px solid var(--ds-accent);
+    color: #ffffff;
+    font-size: 11px;
+    box-shadow: none;
+  }
+
+  #root .landing-shell .nav-cta {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: var(--ds-accent);
+    border: 1px solid var(--ds-accent);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  #root .landing-shell .nav-cta:hover {
+    background: var(--ds-accent-hover);
+  }
+
+  #root .landing-home .hero-section {
+    min-height: calc(100svh - 72px);
+    padding: 40px 24px 36px;
+    gap: 6px;
+  }
+
+  /* De-gloss Hero Action Pills -> crisp 44px modern editorial buttons */
+  #root .landing-home .hero-actions {
+    width: auto;
+    max-width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 22px;
+  }
+
+  #root .landing-home .hero-actions .learn-more {
+    width: auto;
+    min-width: 164px;
+    height: 44px;
+    flex: 0 0 auto;
+    padding: 0 22px;
+    border-radius: 8px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: var(--ds-shadow-xs);
+    transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+  }
+
+  #root .landing-home .hero-actions .learn-more::after,
+  #root .landing-home .hero-actions .learn-more .circle {
+    display: none;
+  }
+
+  #root .landing-home .hero-actions .learn-more .button-text {
+    position: static;
+    margin: 0;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  #root .landing-home .hero-actions .hero-cta-primary {
+    background: var(--ds-accent);
+    border: 1px solid var(--ds-accent);
+  }
+
+  #root .landing-home .hero-actions .hero-cta-primary .button-text {
+    color: #ffffff;
+  }
+
+  #root .landing-home .hero-actions .hero-cta-primary .button-text::after {
+    content: " →";
+  }
+
+  #root .landing-home .hero-actions .hero-cta-primary:hover {
+    background: var(--ds-accent-hover);
+    border-color: var(--ds-accent-hover);
+    transform: translateY(-1px);
+    box-shadow: var(--ds-shadow-sm);
+  }
+
+  #root .landing-home .hero-actions .hero-cta-secondary {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border-strong);
+  }
+
+  #root .landing-home .hero-actions .hero-cta-secondary .button-text {
+    color: var(--ds-accent);
+  }
+
+  #root .landing-home .hero-actions .hero-cta-secondary:hover {
+    background: var(--ds-sage-soft);
+    border-color: var(--ds-sage-line);
+    transform: translateY(-1px);
+  }
+
+  #root .landing-shell .og-arrow-button {
+    min-height: 40px;
+    padding: 0 18px;
+    border-radius: 8px;
+    border: 1px solid var(--ds-border-strong);
+    background: var(--ds-surface);
+    color: var(--ds-accent);
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .landing-shell .og-arrow-button .og-ui-glyph {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ds-accent);
+  }
+
+  #root .landing-about .signal-card.og-glass-card,
+  #root .landing-about .og-favorite-story-card,
+  #root .landing-about :is(.og-flip-front, .og-flip-back) {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: 12px;
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .account-shell,
+  #root .account-status {
+    --og-auth-accent: var(--ds-accent);
+    --og-auth-accent-dark: var(--ds-accent-hover);
+    --og-auth-border: var(--ds-border);
+    --og-auth-ink: var(--ds-ink);
+    --og-auth-muted: var(--ds-muted);
+    font-family: var(--ds-sans);
+  }
+
+  /* ========================================================================
+   * 3. OVERVIEW PAGE (/overview)
+   * ======================================================================== */
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* Strip distracting corner SVG illustrations from KPI & summary panels */
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v3-kpi :is(button, span, div),
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-overview-statistics > .og-panel {
+    background-image: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v3-kpi {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    background: var(--ds-surface);
+    box-shadow: var(--ds-shadow-xs);
+    overflow: hidden;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v3-kpi > div:not(.og-overview-inventory),
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-overview-inventory > * {
+    min-height: 104px;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+    border-right: 1px solid var(--ds-border-subtle);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v3-kpi > div:last-child {
+    border-right: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v3-kpi strong {
+    font-size: 26px;
+    line-height: 1.15;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v3-kpi > div:nth-child(2) strong {
+    color: var(--ds-warn-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v3-kpi > div:nth-child(3) button {
+    min-height: 32px;
+    height: 32px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    border: 1px solid var(--ds-border-strong);
+    background: var(--ds-surface-subtle);
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v3-callout {
+    padding: 14px 18px;
+    border: 1px solid var(--ds-sage-line);
+    border-left: 3px solid var(--ds-accent);
+    border-radius: 10px;
+    background: var(--ds-sage-soft);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 18px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v3-assessment-summary {
+    padding: 12px 18px;
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    background: var(--ds-surface);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v3-assessment-summary summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ds-ink-2);
+  }
+
+  /* Three-column Compliance Summary: clean 16px card gap, uniform top borders, bottom-aligned buttons */
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-overview-scan-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+    align-items: stretch;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-overview-scan-summary > .og-overview-summary-item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 18px 20px;
+    border: 1px solid var(--ds-border);
+    border-top: 1px solid var(--ds-border);
+    border-radius: 10px;
+    background: var(--ds-surface);
+    box-shadow: var(--ds-shadow-xs);
+    font-size: 13px;
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-overview-scan-summary > .og-overview-summary-item h3 {
+    font-size: 14.5px;
+    font-weight: 650;
+    color: var(--ds-ink);
+    margin: 0 0 4px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--ds-border-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-overview-scan-summary > .og-overview-summary-item > button:last-child {
+    margin-top: auto;
+    align-self: flex-start;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-export-card {
+    gap: 8px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-export-card a[download] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 34px;
+    padding: 6px 12px;
+    border: 1px solid var(--ds-border-strong);
+    border-radius: 8px;
+    background: var(--ds-surface-subtle);
+    color: var(--ds-accent);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-export-card a[download]:hover {
+    background: var(--ds-sage-soft);
+    border-color: var(--ds-sage-line);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-export-card a[download]::after {
+    content: "↓";
+    font-family: var(--ds-mono);
+    font-size: 12px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-export-card > button {
+    width: 100%;
+    justify-content: space-between;
+    min-height: 34px;
+    font-size: 12.5px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-sarif-controls {
+    margin-top: auto;
+    padding-top: 6px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-sarif-controls button {
+    width: 100%;
+    min-height: 32px;
+    font-size: 12px;
+    padding: 0 8px;
+  }
+
+  /* Fix AI Compliance Summary Single-Column Collapse -> 5-Column Horizontal Metric Strip */
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v34-summary {
+    margin: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v34-summary .og-overview-summary-item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    width: 100%;
+    padding: 18px 20px;
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    background: var(--ds-surface);
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v34-summary .og-overview-summary-item > h3 {
+    font-size: 14.5px;
+    font-weight: 650;
+    color: var(--ds-ink);
+    margin: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v34-summary .og-overview-summary-item > button {
+    align-self: flex-start;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-summary .og-v34-counts {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    width: 100%;
+    margin: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-workbench .og-v34-counts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+    gap: 12px;
+    width: 100%;
+    margin: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-counts > div {
+    padding: 12px 14px;
+    border: 1px solid var(--ds-border-subtle);
+    border-top: 3px solid var(--ds-border-strong);
+    border-radius: 8px;
+    background: var(--ds-surface-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-counts > [data-ai-count="total_assets"] {
+    border-top-color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-counts > [data-ai-count="license_conflicts"],
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-counts > [data-ai-count="high_risk_assets"] {
+    border-top-color: #c24152;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-counts > [data-ai-count="lineage_mismatches"],
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-counts > [data-ai-count="undeclared_licenses"] {
+    border-top-color: #c9821e;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-counts dt {
+    font-size: 12px;
+    color: var(--ds-muted);
+    white-space: nowrap;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-counts dd {
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-root-ribbon {
+    margin: 0;
+    padding: 12px 16px;
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    background: var(--ds-surface);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-root-ribbon button {
+    min-height: 30px;
+    height: auto;
+    padding: 4px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-two {
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-two > .og-v32-card,
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v33-source-summary {
+    margin: 0;
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    background: var(--ds-surface);
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-overview-grid {
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  /* ========================================================================
+   * 4. RESOURCES INVENTORY & AI COMPLIANCE WORKBENCH
+   * ======================================================================== */
+
+  /* Unified Resource Filter + Group + Pagination Bar */
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-v32-coverage {
+    margin: 0 0 18px;
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    background: var(--ds-surface);
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-filters {
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) minmax(130px, 1fr) minmax(140px, 1fr) auto;
+    align-items: end;
+    gap: 12px;
+    padding: 14px 16px;
+    margin: 0;
+    border: 1px solid var(--ds-border);
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+    background: var(--ds-surface);
+    box-shadow: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-filters .og-field {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--ds-muted);
+    white-space: nowrap;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-filters .og-search-field > span:first-child {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    overflow: visible;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-filters .og-search-control > input[type="search"] {
+    height: 36px;
+    min-height: 36px;
+    padding-left: 40px;
+    padding-right: 46px;
+    font-size: 13px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-filters select {
+    height: 36px;
+    min-height: 36px;
+    font-size: 13px;
+    padding: 0 10px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-filters .og-choice {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--ds-border);
+    border-radius: 8px;
+    background: var(--ds-surface-subtle);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-resource-group-controls {
+    margin: 0;
+    padding: 10px 16px;
+    border: 1px solid var(--ds-border);
+    border-top: 1px solid var(--ds-border-subtle);
+    border-bottom: 0;
+    background: var(--ds-surface-subtle);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 18px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-resource-group-controls .og-field {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    max-inline-size: none;
+    flex: 0 1 auto;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--ds-muted);
+    white-space: nowrap;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-resource-group-controls select {
+    min-width: 150px;
+    height: 34px;
+    min-height: 34px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-v33-inventory-toolbar {
+    margin: 0 0 18px;
+    padding: 10px 16px;
+    border: 1px solid var(--ds-border);
+    border-top: 1px solid var(--ds-border-subtle);
+    border-radius: 0 0 10px 10px;
+    background: var(--ds-surface);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-v33-inventory-toolbar .og-field {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    max-inline-size: none;
+    margin: 0;
+    font-size: 12px;
+    color: var(--ds-muted);
+    white-space: nowrap;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-v33-inventory-toolbar select {
+    height: 32px;
+    min-height: 32px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-v33-inventory-toolbar button {
+    min-height: 32px;
+    height: 32px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+
+  /* When inspector isn't mounted (e.g. 0 matching results), resource table fills 100% width */
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resource-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resource-grid:not(:has(> .og-v3-inspector)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* AI Compliance Workbench & Asset Cards */
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-workbench {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-section,
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-asset {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-filters {
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(120px, 1fr));
+    align-items: end;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-filters .og-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-filters .og-search-control > input[type="search"] {
+    padding-left: 40px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-pagination {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ds-border-subtle);
+  }
+
+  /* Compact left-aligned lineage chips instead of stretched wide gap */
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-lineage-path {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+    margin: 6px 0;
+    padding: 8px 12px;
+    border: 1px solid var(--ds-border);
+    border-radius: 8px;
+    background: var(--ds-surface);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-lineage-path svg {
+    margin: 0;
+    flex: none;
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-edges {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+    gap: 12px;
+    margin: 12px 0 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-edges > li {
+    padding: 12px 14px;
+    border: 1px solid var(--ds-border);
+    border-radius: 9px;
+    background: var(--ds-surface-subtle);
+  }
+
+  /* Structure conflict parties & evidence lists into multi-column grids */
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-conflict,
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-gap,
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-remote,
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-action {
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-conflict > ul,
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-gap > ul,
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-asset details > ul:not(.og-v34-checklist):not(.og-v34-id-list) {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 10px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-conflict > ul > li,
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-gap > ul > li,
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-asset details > ul:not(.og-v34-checklist):not(.og-v34-id-list) > li {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--ds-border);
+    border-radius: 8px;
+    background: var(--ds-surface);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--ds-border-subtle);
+    border-radius: 8px;
+    background: var(--ds-surface-subtle);
+    margin: 10px 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-asset > header {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--ds-border-subtle);
+    margin-bottom: 10px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-asset > header h3 {
+    margin: 2px 0 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  /* ========================================================================
+   * 5. RULES & SPDX WORKBENCH (/app/rules)
+   * ======================================================================== */
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v32-tools-layout,
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-license-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v32-tools-layout > .og-v32-card,
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-license-layout > .og-v34-section {
+    margin: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v32-tools-layout > :nth-child(2),
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-license-layout > :nth-child(2) {
+    position: sticky;
+    top: 72px;
+    max-height: calc(100dvh - 92px);
+    overflow-y: auto;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-catalog-filters {
+    display: grid;
+    grid-template-columns: minmax(200px, 1.6fr) minmax(150px, 1fr);
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v32-fields {
+    display: grid;
+    grid-template-columns: minmax(180px, 1.6fr) repeat(2, minmax(120px, 1fr));
+    gap: 12px;
+    align-items: end;
+    margin-block: 12px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v32-fields .og-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v32-examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0 12px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v32-examples button,
+  #root .og-app.og-ui-refined.og-workspace-light [aria-label="AI 试算示例"] button {
+    min-height: 28px;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    border-radius: 6px;
+    background: var(--ds-surface-subtle);
+    color: var(--ds-ink-2);
+  }
+
+  /* Fix Tri-State AI Usage Segmented Radios — ZERO line wrap! */
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-tristate-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0 16px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-tristate {
+    margin: 0;
+    padding: 10px 11px;
+    border: 1px solid var(--ds-border);
+    border-radius: 9px;
+    background: var(--ds-surface-subtle);
+    min-inline-size: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-tristate legend {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ds-ink-2);
+    padding: 0 2px;
+    margin-bottom: 6px;
+    white-space: nowrap;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-tristate > div {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--ds-border);
+    border-radius: 7px;
+    background: #eaf1ec;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-tristate label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 30px;
+    height: 30px;
+    padding: 0 6px;
+    border-radius: 5px;
+    font-size: 12px;
+    line-height: 1.2;
+    font-weight: 550;
+    color: var(--ds-ink-2);
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-tristate label input[type="radio"] {
+    width: 13px;
+    height: 13px;
+    margin: 0;
+    flex: none;
+    accent-color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-tristate label:has(input:checked) {
+    background: var(--ds-surface);
+    color: var(--ds-accent);
+    font-weight: 650;
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v34-tristate label:focus-within {
+    outline: 2px solid var(--ds-accent);
+    outline-offset: 1px;
+  }
+
+  /* ========================================================================
+   * 6. RISKS CENTER & POLICY GOVERNANCE (/risks)
+   * ======================================================================== */
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-filters:not(.og-v3-resources > .og-filters) {
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(130px, 1fr));
+    align-items: end;
+    gap: 12px;
+    padding: 14px 16px;
+    margin: 16px 0;
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    background: var(--ds-surface);
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-filters:not(.og-v3-resources > .og-filters) .og-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-policy-section {
+    padding: 18px 20px;
+    border-top: 1px solid var(--ds-border-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-policy-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 12px;
+    margin: 10px 0 12px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-policy-controls .og-field {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--ds-muted);
+  }
+
+  /* Refactor Policy Decisions & AI Asset Decisions from flat stack into structured 2-column card grid */
+  #root .og-app.og-ui-refined.og-workspace-light .og-policy-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+    gap: 12px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-policy-list > li {
+    padding: 14px 16px;
+    border: 1px solid var(--ds-border);
+    border-radius: 9px;
+    background: var(--ds-surface-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-policy-list > li > button {
+    margin-top: auto;
+    align-self: flex-start;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-policy-blocks {
+    border-radius: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--ds-danger-line);
+    background: var(--ds-danger-bg);
+    color: var(--ds-danger-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(.og-compat-panel, .og-policy-panel) {
+    margin-block: 0 18px;
+  }
+
+  /* Style policy audit timeline list cleanly */
+  #root .og-app.og-ui-refined.og-workspace-light .og-policy-section > ul:not(.og-policy-list) {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-policy-section > ul:not(.og-policy-list) > li {
+    padding: 10px 14px;
+    border: 1px solid var(--ds-border);
+    border-radius: 8px;
+    background: var(--ds-surface-subtle);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px 14px;
+  }
+
+  /* Compact container safety against mobile child overflow */
+  #root .og-app.og-ui-refined.og-workspace-light :is(.og-overview, .og-overview > *, .og-overview-grid, .og-overview-grid > *, .og-v32-two, .og-v32-two > *, .og-v34-workbench, .og-compat-panel, .og-policy-panel, .og-v32-card) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Fix compatibility table action column wrapping ("查看依据" -> single line) */
+  #root .og-app.og-ui-refined.og-workspace-light .og-compat-row {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto max-content;
+    gap: 12px;
+    align-items: center;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-compat-action {
+    white-space: nowrap;
+    word-break: keep-all;
+    flex-shrink: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-v33-scope-badge {
+    margin-bottom: 14px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-risk-group {
+    border: 1px solid var(--ds-border);
+    border-radius: 9px;
+    overflow: hidden;
+    margin-top: 10px;
+    background: var(--ds-surface);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-risk-group > .og-risk-preview {
+    border: 0;
+    border-radius: 0;
+    padding: 12px 16px;
+    width: 100%;
+    text-align: left;
+  }
+
+  /* ========================================================================
+   * 7. STAGE 2 VIEWS (New Scan, Progress, Assessment, Report, Archive,
+   *    Graph, Remediation, Diff, History, Benchmarks, Dependency Evidence, Chat)
+   * ======================================================================== */
+
+  /* 7A. New Scan (.og-new-scan) */
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan {
+    max-width: 920px;
+    margin: 0 auto;
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-heading {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    margin: 0 0 20px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-introduction {
+    text-align: left;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-introduction h1 {
+    font-size: 22px;
+    color: var(--ds-ink);
+    margin: 0 0 4px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-introduction p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-mode-note {
+    color: var(--ds-muted);
+    font-size: 13px;
+    margin: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-mode {
+    align-self: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-mode-switch {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--ds-border);
+    border-radius: 9px;
+    background: #eaf1ec;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-mode-switch button {
+    min-height: 30px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ds-muted);
+    font-size: 12.5px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-mode-switch button[aria-pressed="true"] {
+    background: var(--ds-surface);
+    color: var(--ds-accent);
+    border-color: var(--ds-border);
+    font-weight: 600;
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan form > .og-panel,
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-step {
+    max-width: 100%;
+    border: 1px solid var(--ds-border);
+    border-radius: 12px;
+    background: var(--ds-surface);
+    box-shadow: var(--ds-shadow-xs);
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px;
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--ds-border);
+    border-radius: 12px 12px 0 0;
+    background: var(--ds-surface-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-tabs button {
+    min-height: 40px;
+    height: auto;
+    padding: 8px 14px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ds-muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-tabs button[aria-pressed="true"] {
+    background: var(--ds-surface);
+    color: var(--ds-accent);
+    border-color: var(--ds-sage-line);
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-tabs button[aria-pressed="true"]::after {
+    display: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan :is(input:not([type="checkbox"]):not([type="radio"]), select) {
+    background: var(--ds-surface);
+    border-color: var(--ds-border-strong);
+    color: var(--ds-ink);
+    min-height: 38px;
+    height: 38px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-drop-zone {
+    background: var(--ds-surface-subtle);
+    border: 1.5px dashed var(--ds-sage-line);
+    border-radius: 10px;
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-fixed-source,
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-usage-step,
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-step-heading {
+    color: var(--ds-ink-2);
+    border-color: var(--ds-border-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-usage details {
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border);
+    border-radius: 9px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-usage legend {
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-usage details summary span {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-composer {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 16px;
+    min-height: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-v3-scan-source {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-v33-scan-scope {
+    grid-column: 1;
+    grid-row: 2;
+    margin: 0;
+    padding: 18px 20px;
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    background: var(--ds-surface);
+    box-shadow: var(--ds-shadow-xs);
+    border-top-color: var(--ds-border);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-usage-step {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-v3-usage-row {
+    padding-right: 176px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-v3-usage-row legend {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-v3-usage-row legend > span {
+    flex-shrink: 0;
+    margin-right: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-form-footer {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    box-shadow: var(--ds-shadow-sm);
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-form-footer .og-primary {
+    min-height: 40px;
+    height: 40px;
+    background: var(--ds-accent);
+    border-color: var(--ds-accent);
+    color: #ffffff;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-form-footer .og-primary:hover:not(:disabled) {
+    background: var(--ds-accent-hover);
+    border-color: var(--ds-accent-hover);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-scan-input-summary dt,
+  #root .og-app.og-ui-refined.og-workspace-light .og-scan-usage-summary dt {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-scan-usage-summary > div {
+    border-bottom-color: var(--ds-border-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-devops-guide {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-devops-guide pre {
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border-subtle);
+    border-radius: 8px;
+    padding: 12px 14px;
+    color: var(--ds-ink-2);
+  }
+
+  /* 7B. Scan Progress (.og-progress-page) */
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-page {
+    --progress-blue: var(--ds-accent);
+    --progress-green: var(--ds-accent);
+    --progress-line: var(--ds-border);
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-task {
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-source,
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-main-label p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-current p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-pipeline-header h3 small,
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-records header > span,
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-log-source,
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-footer p {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-page .og-progress-refresh,
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-page .og-progress-actions button.og-primary {
+    min-height: 36px;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: var(--ds-accent);
+    border-color: var(--ds-accent);
+    color: #ffffff;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-page .og-progress-refresh:hover:not(:disabled),
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-page .og-progress-actions button.og-primary:hover:not(:disabled) {
+    background: var(--ds-accent-hover);
+    border-color: var(--ds-accent-hover);
+    color: #ffffff;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-console {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: 12px;
+    padding: 22px 24px;
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-page .og-v3-receipt {
+    padding-right: 112px;
+    background-position: right 14px bottom 10px;
+    background-size: 96px auto;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-overview,
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-footer {
+    border-color: var(--ds-border-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-gauge-track {
+    stroke: #e2ebe6;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-gauge-value,
+  #root .og-app.og-ui-refined.og-workspace-light .status-completed .og-gauge-value {
+    stroke: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .status-partial .og-gauge-value {
+    stroke: #c9821e;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .status-failed .og-gauge-value {
+    stroke: #c24152;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-phase {
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border);
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-phase.is-running {
+    background: var(--ds-sage-soft);
+    border-color: var(--ds-sage-line);
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-pipeline-scroll {
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    padding: 18px 16px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    min-height: 204px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage:not(:last-child)::after {
+    background: var(--ds-border-strong);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.done {
+    border-color: var(--ds-sage-line);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.done::after {
+    background: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.running {
+    background: var(--ds-sage-soft);
+    border: 2px solid var(--ds-accent);
+    box-shadow: var(--ds-focus-ring);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.partial {
+    background: var(--ds-warn-bg);
+    border-color: var(--ds-warn-line);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.failed {
+    background: var(--ds-danger-bg);
+    border-color: var(--ds-danger-line);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.skipped {
+    border-color: var(--ds-border-strong);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-stage-marker {
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border);
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.done .og-stage-marker {
+    background: var(--ds-sage-soft);
+    border-color: var(--ds-accent);
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.running .og-stage-marker {
+    background: var(--ds-accent);
+    border-color: var(--ds-accent);
+    color: #ffffff;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.partial .og-stage-marker {
+    background: var(--ds-warn-bg);
+    border-color: var(--ds-warn-line);
+    color: var(--ds-warn-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.failed .og-stage-marker {
+    background: var(--ds-danger-bg);
+    border-color: var(--ds-danger-line);
+    color: var(--ds-danger-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-stage-description,
+  #root .og-app.og-ui-refined.og-workspace-light .og-stage-state {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.done .og-stage-state,
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.running .og-stage-state {
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.partial .og-stage-state {
+    color: var(--ds-warn-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.failed .og-stage-state {
+    color: var(--ds-danger-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-stage-detail {
+    background: var(--ds-surface-subtle);
+    border-color: var(--ds-border);
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.done .og-stage-detail,
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage.running .og-stage-detail {
+    background: var(--ds-surface);
+    border-color: var(--ds-sage-line);
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-console-icon {
+    color: var(--ds-accent);
+    border-color: var(--ds-sage-line);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-log {
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-log li {
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-log time {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-log-tag {
+    color: var(--ds-info-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .tone-success .og-log-tag {
+    color: var(--ds-pass-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .tone-warning .og-log-tag {
+    color: var(--ds-warn-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .tone-error .og-log-tag {
+    color: var(--ds-danger-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-warning,
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-ai-detail {
+    background: var(--ds-warn-bg);
+    border: 1px solid var(--ds-warn-line);
+    color: var(--ds-warn-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-progress-replay {
+    background: var(--ds-sage-soft);
+    border-left: 3px solid var(--ds-accent);
+    color: var(--ds-ink-2);
+  }
+
+  /* 7C. Project Assessment & P2 Workbench */
+  #root .og-app.og-ui-refined.og-workspace-light .p2-workbench {
+    --p2-ink: var(--ds-ink);
+    --p2-accent: var(--ds-accent);
+    --p2-line: var(--ds-border);
+    color: var(--ds-ink);
+    max-width: 100%;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .p2-workbench .p2-context,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-workbench .p2-muted,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-boundary,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-metrics span,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-usage-cards h3,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-usage-cards p,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-resource-list small,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-subjects small {
+    color: var(--ds-muted) !important;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .p2-context-label {
+    background: var(--ds-sage-soft);
+    color: var(--ds-accent);
+    border: 1px solid var(--ds-sage-line);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .p2-tabs {
+    background: #eaf1ec;
+    border: 1px solid var(--ds-border);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .p2-tabs button {
+    color: var(--ds-muted);
+    background: transparent;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .p2-tabs button.is-active {
+    background: var(--ds-surface);
+    color: var(--ds-accent);
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .p2-main-card,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-detail,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-prior-evidence,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-optional,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-workbench .auto-saved-story,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-workbench .official-sources,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-workbench .p2-ai-analysis,
+  #root .og-app.og-ui-refined.og-workspace-light .auto-assessment,
+  #root .og-app.og-ui-refined.og-workspace-light .auto-overview,
+  #root .og-app.og-ui-refined.og-workspace-light .auto-category-detail,
+  #root .og-app.og-ui-refined.og-workspace-light .project-usage-editor,
+  #root .og-app.og-ui-refined.og-workspace-light .assessment-tier,
+  #root .og-app.og-ui-refined.og-workspace-light .stage-result,
+  #root .og-app.og-ui-refined.og-workspace-light .compact-result .stage-advice,
+  #root .og-app.og-ui-refined.og-workspace-light .ai-review,
+  #root .og-app.og-ui-refined.og-workspace-light .ai-review-group,
+  #root .og-app.og-ui-refined.og-workspace-light .ai-loop-controls,
+  #root .og-app.og-ui-refined.og-workspace-light .og-p2-panel form {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: 12px;
+    color: var(--ds-ink);
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .p2-workbench .auto-saved-story {
+    border-top: 3px solid var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(.p2-main-card h2, .p2-main-card h3, .auto-assessment h2, .auto-overview h2, .auto-category-detail h3, .project-usage-editor h2, .assessment-tier h2, .tier-plans h3, .stage-result h2, .ai-review h2, .ai-review h3, .ai-review-group h4, .official-sources-header h2, .p2-ai-header h2) {
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(.p2-main-card p, .auto-answer, .auto-answer p, .auto-assessment li, .auto-overview-bottom p, .auto-overview-bottom li, .auto-resource-rows p, .auto-resource-rows li, .auto-saved-story .auto-use-preparations li > p, .ai-review p, .ai-review-group > p, .ai-review-existing, .official-sources p, .official-sources li, .p2-ai-analysis p, .p2-ai-analysis li) {
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(.p2-step, .auto-eyebrow, .project-usage-eyebrow, .p2-workbench .auto-saved-story .auto-eyebrow) {
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(.p2-metrics strong, .auto-category-top strong, .auto-priority-card > strong, .ai-review-metric strong) {
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(.p2-workbench .p2-primary, .p2-workbench .p2-primary-next a:first-child, .auto-overview > header button, .tier-plans .tier-upgrade, .compact-result .result-next-actions button:first-child, .ai-loop-controls button) {
+    background: var(--ds-accent);
+    border-color: var(--ds-accent);
+    color: #ffffff;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(.p2-workbench .p2-primary, .p2-workbench .p2-primary-next a:first-child, .auto-overview > header button, .tier-plans .tier-upgrade, .compact-result .result-next-actions button:first-child, .ai-loop-controls button):hover:not(:disabled) {
+    background: var(--ds-accent-hover);
+    border-color: var(--ds-accent-hover);
+    color: #ffffff;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(.p2-primary-next a, .p2-evaluation-export, .project-usage-question, .p2-usage-cards article, .p2-subjects label, .p2-answer-options label, .auto-resource-rows > section, .official-source-grid article, .official-usage-changes > article, .p2-ai-clauses, .p2-ai-materials, .ai-review-question-grid article, .tier-l2-plan, .tier-planned, .p2-version-columns > section) {
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border);
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light :is(.project-usage-choices label, .tier-stage-nav button, .ai-review-metric, .og-p2-panel :is(input:not([type="checkbox"]), textarea, select), .p2-material-form select, .p2-material-form input, .p2-search, .p2-version-comparison select, .p2-evaluation-export select, .project-usage-scene select, .ai-loop-controls textarea) {
+    background: var(--ds-surface);
+    border-color: var(--ds-border-strong);
+    color: var(--ds-ink);
+    box-shadow: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .project-usage-choices label.is-selected,
+  #root .og-app.og-ui-refined.og-workspace-light .tier-stage-nav button[aria-pressed="true"],
+  #root .og-app.og-ui-refined.og-workspace-light .p2-usage-cards article.has-basis {
+    background: var(--ds-sage-soft);
+    border-color: var(--ds-accent);
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .p2-workbench pre,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-workbench code,
+  #root .og-app.og-ui-refined.og-workspace-light .official-preview blockquote {
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border-subtle);
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .auto-reading-guide,
+  #root .og-app.og-ui-refined.og-workspace-light .official-confirm,
+  #root .og-app.og-ui-refined.og-workspace-light .official-status,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-success,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-change {
+    background: var(--ds-pass-bg);
+    border-color: var(--ds-pass-line);
+    color: var(--ds-pass-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .auto-overview .auto-priority-card {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-top: 3px solid var(--ds-accent);
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .auto-overview .auto-priority-card.attention {
+    background: var(--ds-warn-bg);
+    border-color: var(--ds-warn-line);
+    border-top-color: #c9821e;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .auto-overview .auto-priority-card.manual {
+    background: var(--ds-info-bg);
+    border-color: var(--ds-info-line);
+    border-top-color: var(--ds-info-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .auto-category-meaning,
+  #root .og-app.og-ui-refined.og-workspace-light .auto-overview-resource-name strong,
+  #root .og-app.og-ui-refined.og-workspace-light .p2-supported-name {
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .auto-category-explanation,
+  #root .og-app.og-ui-refined.og-workspace-light .auto-category-open,
+  #root .og-app.og-ui-refined.og-workspace-light .auto-provenance span,
+  #root .og-app.og-ui-refined.og-workspace-light .auto-guide-facts span,
+  #root .og-app.og-ui-refined.og-workspace-light .auto-guide-details,
+  #root .og-app.og-ui-refined.og-workspace-light .auto-saved-version {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .auto-overview-resource:nth-child(even) {
+    background: var(--ds-surface-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .p2-workbench a,
+  #root .og-app.og-ui-refined.og-workspace-light .auto-source-links a {
+    color: var(--ds-accent);
+  }
+
+  /* 7D. Compliance Report & Report V2 Archive (.og-report-page, .og-archive-page) */
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-page {
+    color: var(--ds-ink);
+    font-family: var(--ds-sans);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-page > .og-page-header h1,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-page .og-panel-title h2,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-empty h2 {
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-page > .og-page-header p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-page .og-report-version-boundary > summary,
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-page .og-report-nav > p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-page .og-panel-title p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-context p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-toolbar > p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-guide p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-list li span,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-empty p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-page .og-archive-governance dt {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-page .og-report-more-formats > summary {
+    background: var(--ds-surface);
+    border-color: var(--ds-border-strong);
+    color: var(--ds-ink-2);
+    border-radius: 8px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-page .og-report-more-formats > div {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    box-shadow: var(--ds-shadow-sm);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-page .og-report-nav a {
+    border-color: var(--ds-border);
+    color: var(--ds-ink-2);
+    border-radius: 0 6px 6px 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-page .og-report-nav a:hover {
+    border-color: var(--ds-accent);
+    background: var(--ds-sage-soft);
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-page .og-report {
+    border: 1px solid var(--ds-border);
+    border-radius: 12px;
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-page > .og-panel,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-guide,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-empty {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: 12px;
+    box-shadow: var(--ds-shadow-xs);
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-guide > div + div,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-context {
+    border-color: var(--ds-border-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-guide strong,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-context a,
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-version-boundary a {
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-version-boundary,
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-page .og-report-version-boundary > p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-governance {
+    background: var(--ds-sage-soft);
+    border: 1px solid var(--ds-sage-line);
+    border-left: 3px solid var(--ds-accent);
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-page .og-archive-governance :is(h3, p, strong, dd),
+  #root .og-app.og-ui-refined.og-workspace-light .og-report-version-boundary strong {
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-list li,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-advanced,
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-save {
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border);
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-list li.selected {
+    background: var(--ds-sage-soft);
+    border-color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-preview {
+    border: 1px solid var(--ds-border);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-archive-page > * {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  /* 7E. Resource Graph (.og-graph-page) */
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-page {
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-counts {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-counts strong,
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-detail-kind,
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-guide-eyebrow {
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-focus-title > strong,
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-reading-guide h2,
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-reading-guide h3,
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-reading-guide li strong {
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-focus-title > span,
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-reading-guide li span,
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-guide-lines p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-guide-example p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-focused-detail p,
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-provenance,
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-lanes > span {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-page .og-focused-canvas {
+    background-color: #f4f7f5;
+    background-image: radial-gradient(#d4e0d8 1px, transparent 1px);
+    background-size: 20px 20px;
+    border: 1px solid var(--ds-border);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-page .og-graph-node {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border-strong);
+    border-left: 3px solid var(--ds-accent);
+    color: var(--ds-ink);
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-page .og-graph-node.finding {
+    border-left-color: #c24152;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-page .og-graph-node.evidence {
+    border-left-color: var(--ds-info-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-page .og-graph-node small {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-page .og-graph-node.selected {
+    background: var(--ds-sage-soft);
+    border-color: var(--ds-accent);
+    outline: 2px solid rgba(21, 94, 71, 0.25);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-page .og-graph-edges path {
+    stroke: #8a9c92;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-page .og-graph-edges path.dashed {
+    stroke: #c9821e;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-page .og-graph-edges path.dotted {
+    stroke: #2c6d8a;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-reading-guide {
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-reading-guide li::before {
+    border-color: var(--ds-sage-line);
+    background: var(--ds-sage-soft);
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-guide-lines,
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-guide-example {
+    border-top-color: var(--ds-border-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-guide-source {
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-guide-example button,
+  #root .og-app.og-ui-refined.og-workspace-light .og-focused-evidence > button {
+    background: var(--ds-surface);
+    border-color: var(--ds-border-strong);
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-focused-evidence > button > span:last-child {
+    color: var(--ds-accent);
+  }
+
+  /* 7F. Remediation (.og-task-*) & Scan Diff (.og-diff-*, .og-compliance-*) */
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-card,
+  #root .og-app.og-ui-refined.og-workspace-light .og-diff-scanrefs > div,
+  #root .og-app.og-ui-refined.og-workspace-light .og-diff-row {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    box-shadow: var(--ds-shadow-xs);
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-edit {
+    background: var(--ds-surface-subtle);
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-edit textarea {
+    background: var(--ds-surface);
+    border-color: var(--ds-border-strong);
+    color: var(--ds-ink);
+    box-shadow: none;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-card p {
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-heading small,
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-card > small {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-heading > span {
+    background: var(--ds-sage-soft);
+    color: var(--ds-accent);
+    border: 1px solid var(--ds-sage-line);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-diff-warning,
+  #root .og-app.og-ui-refined.og-workspace-light .og-compliance-regression > header span {
+    color: var(--ds-warn-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-compliance-summary {
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--ds-border-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-compliance-summary > div {
+    background: var(--ds-surface);
+    padding: 12px 14px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-compliance .og-v32-gate {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-compliance .og-v32-gate .og-field {
+    min-width: 180px;
+    margin: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-compliance .og-v32-gate .og-v32-tag {
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    margin-bottom: 1px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-status-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-status-nav > button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 14px 16px;
+    min-height: 82px;
+    height: auto;
+    text-align: left;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-status-nav > button > span {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-status-nav > button > strong {
+    font: 700 24px/1.15 var(--ds-sans);
+    font-variant-numeric: tabular-nums;
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-task-status-nav > button > small {
+    font-size: 11.5px;
+    color: var(--ds-muted);
+  }
+
+  /* Universal inset for leading search icon across History, Graph & Filters */
+  #root .og-app.og-ui-refined.og-workspace-light .og-search-control > input:not([type="checkbox"]),
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-filter-grid .og-search-control > input:not([type="checkbox"]),
+  #root .og-app.og-ui-refined.og-workspace-light .og-graph-page .og-search-control > input:not([type="checkbox"]) {
+    padding-left: 38px;
+  }
+
+  /* 7G. Scan History (.og-history) & Benchmarks (.og-v32-workbench) & Dependency Evidence */
+  #root .og-app.og-ui-refined.og-workspace-light .og-history {
+    --history-tracks: minmax(185px, 1.85fr) minmax(88px, 0.75fr) minmax(134px, 1.15fr) minmax(112px, 0.95fr) minmax(138px, 1.15fr) minmax(118px, 0.95fr);
+    max-width: 100%;
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history :is(.og-history-columns, .og-history-row) {
+    min-width: 0;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-filters,
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-pagination {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-filter-grid :is(input, select) {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 10px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-filter-summary :is(small, span),
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-list-heading small,
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-source,
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-counts span {
+    color: var(--ds-muted);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-primary {
+    background: var(--ds-accent);
+    border-color: var(--ds-accent);
+    color: #ffffff;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-table {
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    box-shadow: var(--ds-shadow-xs);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-columns {
+    background: #f1f5f2;
+    border-bottom: 1px solid var(--ds-border);
+    color: var(--ds-ink-2);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-row {
+    border-bottom-color: var(--ds-border-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-row:nth-child(even) {
+    background: var(--ds-surface-subtle);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-row:hover,
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-row:focus-within {
+    background: var(--ds-sage-soft);
+    outline-color: var(--ds-sage-line);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-row-title strong,
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-counts strong {
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-project code {
+    background: var(--ds-neutral-bg);
+    color: var(--ds-ink-2);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-row-actions button {
+    min-height: 32px;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    color: var(--ds-ink);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-row-actions .og-history-assessment-link {
+    background: var(--ds-sage-soft);
+    border-color: var(--ds-sage-line);
+    color: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-dependency-evidence .og-dependency-action {
+    white-space: nowrap;
+    word-break: keep-all;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v32-workbench {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light .og-v32-workbench .og-v32-note {
+    border: 1px solid var(--ds-sage-line);
+    border-left: 3px solid var(--ds-accent);
+    border-radius: 9px;
+    background: var(--ds-sage-soft);
+    padding: 12px 16px;
+  }
+
+  /* 7H. Assistant & Project Chat (.og-chat-shell, .og-project-chat, .og-assistant) */
+  #root .og-app.og-ui-refined.og-chat-shell .og-project-chat {
+    --chat-accent: var(--ds-accent);
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell .og-chat-main {
+    background-image: none;
+    min-width: 0;
+  }
+
+  #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell .og-assistant-markdown .og-assistant-table {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  #root .og-app.og-ui-refined.og-chat-shell .og-assistant .og-assistant-modal footer button:last-child,
+  #root .og-app.og-ui-refined.og-chat-shell .og-project-chat .og-chat-send {
+    background: var(--ds-accent);
+    color: #ffffff;
+  }
+
+  /* ========================================================================
+   * 8. RESPONSIVE BREAKPOINTS (1080px / 960px / 760px / 560px / 360px)
+   * ======================================================================== */
+
+  @media (max-width: 1080px) {
+    #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-overview-scan-summary {
+      grid-template-columns: 1fr;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light :is(.og-v34-summary, .og-v34-workbench) .og-v34-counts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-v32-tools-layout,
+    #root .og-app.og-ui-refined.og-workspace-light .og-v34-license-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-v32-tools-layout > :nth-child(2),
+    #root .og-app.og-ui-refined.og-workspace-light .og-v34-license-layout > :nth-child(2) {
+      position: static;
+      max-height: none;
+      overflow-y: visible;
+    }
+  }
+
+  @media (max-width: 960px) {
+    #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-filters,
+    #root .og-app.og-ui-refined.og-workspace-light .og-v34-filters,
+    #root .og-app.og-ui-refined.og-workspace-light .og-filters:not(.og-v3-resources > .og-filters),
+    #root .og-app.og-ui-refined.og-workspace-light .og-v32-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-composer {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-new-scan :is(.og-v3-scan-source, .og-v33-scan-scope, .og-scan-usage-step) {
+      grid-column: auto;
+      grid-row: auto;
+    }
+  }
+
+  @media (max-width: 760px) {
+    /* Match full specificity of desktop .og-workspace rule (:not(.og-projecting)) */
+    #root .og-app.og-ui-refined.og-workspace-light:not(.og-projecting) .og-sidebar,
+    #root .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact:not(.og-projecting) .og-sidebar {
+      display: none;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light:not(.og-projecting):not(.og-chat-shell) .og-workspace,
+    #root .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact:not(.og-projecting):not(.og-chat-shell) .og-workspace,
+    #root .og-app.og-ui-refined.og-workspace-light.og-workspace-rail-compact.og-chat-shell:not(.og-projecting) .og-workspace,
+    #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell:not(.og-projecting) .og-workspace {
+      margin-left: 0;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: hidden;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell:not(.og-projecting) .og-workspace {
+      height: 100dvh;
+      max-height: 100dvh;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell .og-topbar {
+      position: relative;
+      left: 0;
+      right: auto;
+      width: 100%;
+      flex: 0 0 auto;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell .og-content {
+      flex: 1 1 auto;
+      height: auto;
+      min-height: 0;
+      width: 100%;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell .og-project-chat {
+      flex: 1 1 auto;
+      height: auto;
+      padding-top: 0;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell .og-chat-main {
+      padding-top: 0;
+      height: 100%;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell :is(.og-chat-heading, .og-chat-context-line, .og-chat-dialog, .og-chat-composer-dock) {
+      padding-left: 12px;
+      padding-right: 12px;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell :is(.og-chat-reading-column, .og-chat-turn, .og-chat-user, .og-chat-answer, .og-assistant-markdown) {
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-task-status-nav {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-topbar {
+      height: auto;
+      min-height: 52px;
+      padding: 8px 12px;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-topbar .og-breadcrumb {
+      flex: 1 1 160px;
+      min-width: 0;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-topbar .og-actions {
+      flex-wrap: wrap;
+      max-width: 100%;
+      gap: 6px;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) .og-content {
+      padding: 16px 12px 28px;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v3-kpi {
+      grid-template-columns: 1fr;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-overview-inventory {
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--ds-border-subtle);
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light :is(.og-v34-summary, .og-v34-workbench) .og-v34-counts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-v3-resource-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-compat-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-progress-overview,
+    #root .og-app.og-ui-refined.og-workspace-light .og-graph-focus-controls,
+    #root .og-app.og-ui-refined.og-workspace-light .og-focused-detail,
+    #root .og-app.og-ui-refined.og-workspace-light .og-diff-selectors,
+    #root .og-app.og-ui-refined.og-workspace-light .og-diff-scanrefs,
+    #root .og-app.og-ui-refined.og-workspace-light .og-compliance-sides,
+    #root .og-app.og-ui-refined.og-workspace-light .og-archive-guide,
+    #root .og-app.og-ui-refined.og-workspace-light .og-archive-list,
+    #root .og-app.og-ui-refined.og-workspace-light .p2-usage-cards,
+    #root .og-app.og-ui-refined.og-workspace-light .project-usage-question-list,
+    #root .og-app.og-ui-refined.og-workspace-light .official-source-grid,
+    #root .og-app.og-ui-refined.og-workspace-light .official-empty-sources,
+    #root .og-app.og-ui-refined.og-workspace-light .official-stages,
+    #root .og-app.og-ui-refined.og-workspace-light .official-usage-changes,
+    #root .og-app.og-ui-refined.og-workspace-light .auto-priority-grid,
+    #root .og-app.og-ui-refined.og-workspace-light .auto-overview-bottom,
+    #root .og-app.og-ui-refined.og-workspace-light .auto-overview-resource,
+    #root .og-app.og-ui-refined.og-workspace-light .auto-use-preparations > ul,
+    #root .og-app.og-ui-refined.og-workspace-light .auto-reading-guide dl,
+    #root .og-app.og-ui-refined.og-workspace-light .ai-review-metrics,
+    #root .og-app.og-ui-refined.og-workspace-light .ai-review-question-grid,
+    #root .og-app.og-ui-refined.og-workspace-light .ai-review-groups,
+    #root .og-app.og-ui-refined.og-workspace-light .tier-steps,
+    #root .og-app.og-ui-refined.og-workspace-light .tier-categories {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-archive-guide > div + div {
+      border-left: 0;
+      border-top: 1px solid var(--ds-border-subtle);
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-progress-current {
+      grid-column: 1 / -1;
+      text-align: left;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-progress-footer {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-row {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 16px;
+    }
+
+    #root .og-app.og-ui-refined.og-chat-shell .og-project-chat {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    #root .og-app.og-ui-refined.og-chat-shell .og-project-chat .og-chat-history {
+      display: none;
+    }
+  }
+
+  @media (max-width: 560px) {
+    #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-filters,
+    #root .og-app.og-ui-refined.og-workspace-light .og-v34-filters,
+    #root .og-app.og-ui-refined.og-workspace-light .og-v34-catalog-filters,
+    #root .og-app.og-ui-refined.og-workspace-light .og-filters:not(.og-v3-resources > .og-filters),
+    #root .og-app.og-ui-refined.og-workspace-light .og-v32-fields,
+    #root .og-app.og-ui-refined.og-workspace-light .og-v34-tristate-grid,
+    #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-v32-sarif-controls,
+    #root .og-app.og-ui-refined.og-workspace-light .og-history .og-history-filter-grid,
+    #root .og-app.og-ui-refined.og-workspace-light .og-v33-dependency-filters,
+    #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-usage-grid,
+    #root .og-app.og-ui-refined.og-workspace-light .og-scan-input-summary,
+    #root .og-app.og-ui-refined.og-workspace-light .og-scan-usage-summary,
+    #root .og-app.og-ui-refined.og-workspace-light .p2-metrics,
+    #root .og-app.og-ui-refined.og-workspace-light .og-graph-reading-guide ol {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-form-section,
+    #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-confirmation,
+    #root .og-app.og-ui-refined.og-workspace-light .og-progress-console,
+    #root .og-app.og-ui-refined.og-workspace-light .og-archive-page > .og-panel {
+      padding: 16px 14px;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-scan-usage-step,
+    #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-v33-scan-scope {
+      margin: 0;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-new-scan .og-v3-usage-row {
+      padding-right: 14px;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-progress-pipeline {
+      min-width: 0;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage {
+      min-height: 0;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-progress-stage::after {
+      display: none;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-progress-log time {
+      white-space: nowrap;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell .og-chat-composer-tools {
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light.og-chat-shell .og-assistant-table :is(th, td) {
+      min-width: 68px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-dependency-evidence .og-dependency-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light :is(input, select, textarea, pre, code) {
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-filters .og-choice {
+      width: 100%;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-resource-group-controls {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-v3-resources > .og-resource-group-controls .og-field {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) nav.og-tabs {
+      display: flex;
+      width: 100%;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) nav.og-tabs > button {
+      flex: 1 1 auto;
+      height: auto;
+      min-height: 34px;
+      padding: 6px 10px;
+      white-space: normal;
+      text-align: center;
+    }
+
+    #root .landing-shell .landing-nav {
+      width: calc(100% - 24px);
+      height: auto;
+      min-height: 56px;
+      padding: 8px 0;
+      flex-wrap: nowrap;
+      gap: 8px;
+    }
+
+    #root .landing-shell .landing-nav > nav {
+      gap: 6px;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+
+    #root .landing-shell .landing-nav .landing-about-link {
+      display: none;
+    }
+
+    #root .landing-shell .landing-nav .landing-account-nav {
+      display: inline-flex;
+      align-items: center;
+      max-width: 92px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--ds-border);
+      background: var(--ds-surface);
+      font-size: 11.5px;
+      overflow: hidden;
+    }
+
+    #root .landing-shell .landing-nav .landing-account-nav strong {
+      display: block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #root .landing-shell .landing-nav .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+      white-space: nowrap;
+      flex: none;
+    }
+
+    #root .landing-home .hero-actions {
+      width: 100%;
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    #root .landing-home .hero-actions .learn-more {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+
+  @media (max-width: 360px) {
+    #root .og-app.og-ui-refined.og-workspace-light:not(.og-chat-shell) .og-content {
+      padding: 12px 10px 24px;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light .og-overview .og-overview-inventory {
+      grid-template-columns: 1fr;
+    }
+
+    #root .og-app.og-ui-refined.og-workspace-light :is(.og-v34-summary, .og-v34-workbench) .og-v34-counts {
+      grid-template-columns: 1fr;
+    }
+  }
+}

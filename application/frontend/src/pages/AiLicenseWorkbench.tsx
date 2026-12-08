@@ -127,13 +127,15 @@ function AiLicenseCalculator() {
       <div className="og-actions" aria-label="AI 试算示例">
         {examples.map(value => <button key={value} type="button" onClick={() => { changed(); setLicense(value); }}>{value}</button>)}
       </div>
-      {aiUsageFields.map(field => <fieldset className="og-v34-tristate" key={field}>
-        <legend>{aiUsageNames[field]}</legend>
-        <div>{usageChoices.map(([value, label]) => <label key={label}>
-          <input type="radio" name={"ai-usage-" + field} value={String(value)} checked={usage[field] === value}
-            onChange={() => { changed(); setUsage(previous => ({ ...previous, [field]: value })); }} />{label}
-        </label>)}</div>
-      </fieldset>)}
+      <div className="og-v34-tristate-grid">
+        {aiUsageFields.map(field => <fieldset className="og-v34-tristate" key={field}>
+          <legend>{aiUsageNames[field]}</legend>
+          <div>{usageChoices.map(([value, label]) => <label key={label}>
+            <input type="radio" name={"ai-usage-" + field} value={String(value)} checked={usage[field] === value}
+              onChange={() => { changed(); setUsage(previous => ({ ...previous, [field]: value })); }} />{label}
+          </label>)}</div>
+        </fieldset>)}
+      </div>
       <button type="submit" disabled={busy || refreshRequired || !license.trim()}>提交 AI 试算</button>
     </form>
     {busy && <LoadingDots label="正在读取试算结果…" />}

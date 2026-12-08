@@ -20,3 +20,4 @@ createRoot(document.getElementById('root')!).render(
 
 import './styles/landing-sage.css';
 import './styles/recording-glass.css';
+import './styles/design-system.css';
