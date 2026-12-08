@@ -278,3 +278,75 @@ def test_scope_and_unresolved_base_require_explicit_identity(tmp_path):
     assert edge["target_asset_id"] is None and edge["target_ref"] == "org/missing"
     assert not report["lineage_mismatches"]
     assert all(claim["locator"] != "LICENSE" for row in report["assets"] for claim in row["license_claims"])
+
+
+from test_task86_workbench_backend import ORIGIN, _register, _upload, gateway
+
+CATALOG = "/api/v1/rules/ai-licenses"
+RESOLVE = CATALOG + "/resolve"
+
+
+def test_api_account_boundary_validates_sizes_filters_and_csrf(gateway):
+    from fastapi.testclient import TestClient
+    client, gateway_app = gateway
+    assert client.get(CATALOG).status_code == 401
+    _register(client, "task92-review-fixture")
+    path = _upload(client, asset_repository(), usage={"commercial":True,"training":True})
+    response = client.get(path + "/ai-compliance", params={"risk_level":"high","limit":2})
+    assert response.status_code == 200 and response.headers["cache-control"] == "private, no-store"
+    value = response.json()
+    assert value["schema_version"] == "openguard-ai-compliance/1"
+    assert value["filtered_total"] == 3 and len(value["assets"]) == 2
+    assert value["summary"]["total_assets"] == 5
+    assert client.get(path + "/ai-compliance?limit=101").status_code == 400
+    assert client.get(path + "/ai-compliance?asset_type=api").status_code == 400
+    assert client.get(path + "/ai-compliance?limit=1&limit=2").status_code == 400
+    assert client.get(CATALOG).json()["total_rules"] == 20
+    payload = {"license":"cc-by-nc-4.0","usage":{"commercial":True}}
+    assert client.post(RESOLVE, json=payload, headers={"x-csrf-token":"bad"}).status_code == 403
+    assert client.post(RESOLVE, json=payload, headers={"origin":"https://external.invalid"}).status_code == 403
+    assert client.post(RESOLVE, json={"license":"mit","usage":{"training":"true"}}).status_code == 422
+    assert client.post(RESOLVE, content=b'{"license":"mit","license":"cc-by-4.0"}',
+                       headers={"content-type":"application/json"}).status_code == 422
+    assert client.post(RESOLVE, json={"license":"x" * 9000}).status_code == 413
+    assert client.post(RESOLVE,json=payload).json()["risk_level"] == "high"
+    with TestClient(gateway_app, base_url=ORIGIN) as peer:
+        _register(peer, "task92-peer-fixture")
+        assert peer.get(path + "/ai-compliance").status_code == 404
+
+
+def test_resolver_limits_per_account_without_persisting_results(gateway,monkeypatch):
+    from app.api import ai_compliance as api
+    from fastapi.testclient import TestClient
+    monkeypatch.setattr(api, "AI_RESOLVE_LIMIT", 2)
+    client, gateway_app = gateway
+    _register(client, "task92-limit-fixture")
+    responses = [client.post(RESOLVE, json={"license":"MIT"}) for _ in range(3)]
+    assert [r.status_code for r in responses] == [200,200,429]
+    assert responses[-1].json()["error"]["code"] == "ai_compliance_rate_limited"
+    with TestClient(gateway_app, base_url=ORIGIN) as other:
+        _register(other, "task92-other-fixture")
+        assert other.post(RESOLVE, json={"license":"MIT"}).status_code == 200
+
+
+def test_remote_profile_observations_are_labeled_and_offline_result_stays_unknown(gateway,monkeypatch):
+    from app.p1.profile import ProfileService
+    client, _ = gateway
+    _register(client, "task92-observation-fixture")
+    path = _upload(client, asset_repository())
+    baseline = client.get(path+"/ai-compliance",params={"q":"Llama-3.1-8B"}).json()
+    original = ProfileService.get
+    def stored_profile(service, scan, asset):
+        result = original(service, scan, asset)
+        result["metadata_observations"] = [{"observation_id":"obs_example", "declared_license":"MIT"}]
+        return result
+    monkeypatch.setattr(ProfileService, "get", stored_profile)
+    actual = client.get(path+"/ai-compliance",params={"q":"Llama-3.1-8B"}).json()
+    before, = baseline["assets"]
+    after, = actual["assets"]
+    assert actual["summary"] == baseline["summary"]
+    assert (after["risk_level"],after["resolved_license"]) == (before["risk_level"],"UNKNOWN")
+    assert after["license_claims"] == before["license_claims"] == []
+    observation, = after["remote_unverified_observations"]
+    assert observation["label"] == "远端观测声明（待核验）"
+    assert observation["observation"]["declared_license"] == "MIT"
