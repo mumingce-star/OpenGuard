@@ -441,3 +441,93 @@ def test_task92_policy_and_cli_baseline_keep_software_contract(tmp_path):
     loc=found["AI_LICENSE_CONFLICT"]["locations"]
     assert all(not row["physicalLocation"]["artifactLocation"]["uri"].startswith("/") for row in loc)
     assert any(row["physicalLocation"].get("region",{}).get("startLine")==3 for row in loc)
+
+
+def test_frozen_software_bom_bytes_without_ai_assets(tmp_path):
+    from zipfile import ZipInfo
+    from app.headless_scan import scan_target
+    from app.sbom_export import export_sbom
+    path=tmp_path/"pure-software.zip"
+    with ZipFile(path,"w") as z:
+        z.writestr(ZipInfo("package.json",(2026,12,8,0,0,0)),
+                   '{"name":"software-only","version":"1.0.0","license":"MIT","dependencies":{"example-dependency":"1.0.0"}}')
+    run=scan_target(path,usage={},package_root=PROJECT).run
+    run=run.model_copy(update={"created_at":NOW,"started_at":NOW,"finished_at":NOW})
+    assert not run.ai_assets
+    frozen={
+        "cyclonedx":"618e49268bd451070dc072e16c6239e46062089f674da493482748adced4ddca",
+        "spdx":"a2a9724c558c4c119078f1464a97a20c595569ad60be9ba35fa4089f2c2ee204",
+    }
+    for kind,anchor in frozen.items():
+        observed=export_sbom(run,kind,tool_version="3.3.0",scan_mode="monorepo")
+        assert sha256(observed).hexdigest()==anchor
+
+
+def test_cli_ai_summary_and_incremental_output_formats(tmp_path):
+    import subprocess
+    import sys
+    path=tmp_path/"task92-cli-fixture.zip"
+    path.write_bytes(archive(asset_repository()).getvalue())
+    def cli(*args):
+        return subprocess.run([sys.executable,"-B",str(PROJECT/"openguard.py"),"scan",str(path),*args],
+                              cwd=tmp_path,capture_output=True,timeout=60)
+    first=cli("--format","json","--usage","commercial,training,redistributed_assets","--fail-on","conflict")
+    assert first.returncode==1 and not first.stderr
+    report=json.loads(first.stdout)
+    assert report["ai_compliance"]["usage"]=={"commercial":True,"training":True,"redistributed_assets":True,"distributed":None}
+    assert report["schema_version"]=="openguard-cli-scan/3" and report["policy"]["triggered"]==["conflict"]
+    previous=tmp_path/"previous.json"
+    previous.write_bytes(first.stdout)
+    delta=cli("--format","sarif","--usage","commercial,training,redistributed_assets","--fail-on","conflict","--baseline",str(previous))
+    assert delta.returncode==0 and not delta.stderr
+    findings=json.loads(delta.stdout)["runs"][0]["results"]
+    assert any(row["ruleId"]=="AI_LICENSE_CONFLICT" and row["baselineState"]=="unchanged" for row in findings)
+    default=cli("--format","json")
+    assert default.returncode==0 and json.loads(default.stdout)["ai_compliance"]["usage"]["commercial"] is None
+
+
+def test_task92_live_asgi_capture(gateway):
+    client,_=gateway
+    _register(client,"task92-capture-fixture")
+    policy=client.post("/api/v1/policies",json={"policy":policy_sample(),"created_by":"Fixture Operator","activate":True})
+    assert policy.status_code==201
+    path=_upload(client,asset_repository(),usage={"commercial":True,"training":True,"distributed":True})
+    software=_upload(client,{"package.json":b'{"name":"software-only","version":"1.0.0","license":"MIT"}'},name="software-only.zip")
+    responses={}
+    def record(label,method,url,*,query=None,payload=None,code=200):
+        kwargs={"params":query} if query else {}
+        if payload is not None:
+            kwargs["json"]=payload
+        res=client.request(method,url,**kwargs)
+        assert res.status_code==code, (label,res.status_code,res.text)
+        data=res.json()
+        responses[label]={"method":method,"path":url,"query":query or {},"status":res.status_code,
+            "headers":{k:v for k,v in res.headers.items() if k in {"cache-control","content-type","content-digest","etag"}},
+            "body":data}
+        return data
+    overview=record("local_ai_overview","GET",path+"/ai-compliance")
+    assert overview["summary"]=={"total_assets":5,"assets_with_license":3,"license_conflicts":1,
+            "undeclared_licenses":1,"lineage_mismatches":2,"high_risk_assets":3,"assets_with_coverage_gaps":0}
+    record("dataset_page","GET",path+"/ai-compliance",query={"asset_type":"dataset","limit":1})
+    record("high_risk_page","GET",path+"/ai-compliance",query={"risk_level":"high","offset":1,"limit":2})
+    catalog=record("license_catalog","GET",CATALOG)
+    assert catalog["total_rules"]==20
+    record("resolve_llama2_use","POST",RESOLVE,payload={"license":"llama2","usage":{"training":True}})
+    record("resolve_llama32_use","POST",RESOLVE,payload={"license":"llama3.2","usage":{"training":True,"distributed":True}})
+    record("resolve_unsupported","POST",RESOLVE,payload={"license":"CC-BY-ND-4.0"})
+    evaluation=record("organization_policy_evaluation","GET",path+"/policy-evaluation")
+    assert evaluation["overall_decision"]=="BLOCKED"
+    assert any("AI_LICENSE_CONFLICT" in row["block_codes"] for row in evaluation["ai_asset_decisions"])
+    for format in ("cyclonedx","spdx"):
+        record("ai_bom_"+format,"GET",path+"/sbom",query={"format":format})
+        record("software_bom_"+format,"GET",software+"/sbom",query={"format":format})
+    record("ai_sarif","GET",path+"/sarif")
+    assert record("software_only_overview","GET",software+"/ai-compliance")["summary"]["total_assets"]==0
+    assert "ai_asset_decisions" not in record("software_only_policy","GET",software+"/policy-evaluation")
+    if destination := os.environ.get("OPENGUARD_TASK92_CAPTURE"):
+        path=Path(destination)
+        payload={"schema_version":"openguard-task92-asgi-capture/1","data_scope":"TEST_ONLY",
+                 "transport":"LocalAccountGateway ASGI","responses":responses}
+        with path.open("x",encoding="utf-8",newline="\n") as stream:
+            json.dump(payload,stream,ensure_ascii=False,sort_keys=True,indent=2)
+            stream.write("\n")
