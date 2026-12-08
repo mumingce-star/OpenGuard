@@ -219,3 +219,62 @@ def test_usage_risk_distinguishes_unknown_commercial_training_and_distribution()
     assert "欧盟" in l32["rules_matched"]["use_restrictions_rail_aup"]["note"]
     for i in ("CC-BY-SA-4.0","CDLA-Sharing-1.0","ODbL-1.0"):
         assert lookup(i,redistributed_assets=True)["rules_matched"]["redistribution_share_alike"]["condition"] == "share_alike"
+
+
+def asset_repository():
+    return {
+        "base/MODEL_CARD.md": b"---\nmodel_id: org/base\nlicense: llama3.1\n---\n",
+        "base/config.json": b'{"model_type":"test_transformer","license":"llama-3.1"}',
+        "adapt/MODEL_CARD.md": b"---\nmodel_id: org/adapter\nlicense: MIT\nbase_model: org/base\ndatasets: [org/corpus]\n---\n",
+        "adapt/adapter_config.json": b'{"base_model_name_or_path":"org/base","peft_type":"LORA"}',
+        "adapt/lora.safetensors": safetensors({"license": "mit", "base_model": "org/base"}),
+        "data/DATASET_CARD.md": b"---\ndataset_id: org/corpus\nlicense: cc-by-nc-4.0\n---\n",
+        "data/croissant.json": b'{"@type":"Dataset","name":"org/corpus","license":"https://creativecommons.org/licenses/by-nc/4.0/"}',
+        "mixed/MODEL_CARD.md": b"---\nmodel_id: org/mixed\nlicense: apache-2.0\n---\n",
+        "mixed/LICENSE": b"SPDX-License-Identifier: CC-BY-NC-4.0\n",
+        "mixed/weights.gguf": gguf({"general.name":"org/mixed","general.license":"llama3.1"}),
+        "consumer.py": b"from transformers import AutoModel\nAutoModel.from_pretrained('meta-llama/Llama-3.1-8B')\n",
+    }
+
+
+def scanned(tmp_path, files, usage=None):
+    from app.headless_scan import scan_target
+    root = tmp_path / "offline-scan.zip"
+    root.write_bytes(archive(files).getvalue())
+    return scan_target(root, usage=usage or {}, package_root=PROJECT).run
+
+
+def test_local_conflict_and_only_explicit_lineage_survive_scan_persistence(tmp_path):
+    from app.ai_compliance import build_ai_compliance
+    run = scanned(tmp_path, asset_repository(), {"commercial": True, "training": True})
+    report = build_ai_compliance(run)
+    by_name = {a["name"]:a for a in report["assets"]}
+    assert report["summary"]["license_conflicts"] == 1
+    assert report["summary"]["lineage_mismatches"] == 2
+    assert report["summary"]["high_risk_assets"] == 3
+    assert by_name["org/base"]["resolved_license"] == "Llama-3.1-Community"
+    assert len(by_name["org/base"]["license_claims"]) == 2
+    mismatch = by_name["org/mixed"]["conflicts"][0]
+    assert mismatch["code"] == "AI_LICENSE_CONFLICT" and mismatch["non_waivable"]
+    assert {x["license_id"] for x in mismatch["parties"]} == {"Apache-2.0","CC-BY-NC-4.0","Llama-3.1-Community"}
+    assert {x["locator"] for x in mismatch["parties"]} == {"mixed/MODEL_CARD.md","mixed/LICENSE","mixed/weights.gguf"}
+    assert {(e["kind"],e["target_ref"]) for e in report["lineage_edges"]} == {
+        ("derived_from","org/base"),("trained_on","org/corpus")}
+    assert all(e["target_asset_id"] and e["evidence_ids"] for e in report["lineage_edges"])
+    assert by_name["meta-llama/Llama-3.1-8B"]["resolved_license"] == "UNKNOWN"
+    assert by_name["meta-llama/Llama-3.1-8B"]["lineage_status"] == "undeclared"
+    assert {"AI_LICENSE_CONFLICT","AI_LINEAGE_LICENSE_MISMATCH"} <= {f.rule_id for f in run.findings}
+
+
+def test_scope_and_unresolved_base_require_explicit_identity(tmp_path):
+    from app.ai_compliance import build_ai_compliance
+    run = scanned(tmp_path, {
+        "left/MODEL_CARD.md": b"---\nmodel_id: example/known\nlicense: MIT\nbase_model: org/missing\n---\n",
+        "right/MODEL_CARD.md": b"---\nmodel_id: org/missing-other\nlicense: llama2\n---\n",
+        "LICENSE": b"Apache-2.0\n",
+    })
+    report = build_ai_compliance(run)
+    edge, = report["lineage_edges"]
+    assert edge["target_asset_id"] is None and edge["target_ref"] == "org/missing"
+    assert not report["lineage_mismatches"]
+    assert all(claim["locator"] != "LICENSE" for row in report["assets"] for claim in row["license_claims"])

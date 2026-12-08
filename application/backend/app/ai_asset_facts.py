@@ -50,4 +50,11 @@ def read_fact(evidence: Evidence) -> dict | None:
             or type(data.get("source_format")) is not str or type(data.get("field")) is not str
             or type(data.get("value")) not in (str, int, bool)):
         return None
+    pointer = data.get("pointer")
+    span = data.get("byte_range")
+    if (isinstance(data["value"], str) and (len(data["value"]) > 350 or public_workbench_text(data["value"]) is None)
+            or (pointer is not None and (type(pointer) is not str or len(pointer) > 180 or public_workbench_text(pointer) is None))
+            or (span is not None and (type(span) is not list or len(span) != 2
+                                      or any(type(n) is not int for n in span) or not 0 <= span[0] < span[1] <= 262_144))):
+        return None
     return data
