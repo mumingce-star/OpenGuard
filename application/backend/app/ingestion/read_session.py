@@ -25,6 +25,7 @@ from app.security.secure_dir import SecureWorkspace
 
 T = TypeVar("T")
 _CHUNK_SIZE = 64 * 1024
+PREFIX_READ_MAX_BYTES = 256 * 1024
 _OPEN_DIRECTORY = (
     os.O_RDONLY
     | getattr(os, "O_DIRECTORY", 0)
@@ -87,6 +88,8 @@ def _file_matches(status: os.stat_result, seal: _FileSeal) -> bool:
         and status.st_dev == seal.dev
         and status.st_ino == seal.ino
         and status.st_size == seal.size
+        and status.st_mtime_ns == seal.mtime_ns
+        and status.st_ctime_ns == seal.ctime_ns
     )
 
 
@@ -152,8 +155,10 @@ def read_snapshot_file(
     snapshot: _InventorySnapshot,
     relative_path: str,
     limits: ZipSafetyLimits,
+    *,
+    prefix_bytes: int | None = None,
 ) -> bytes:
-    """Read one sealed file without resolving an attacker-controlled host path."""
+    """Read from a sealed file under its descriptor-relative ancestry."""
 
     file_seal = _resolve_file_seal(snapshot, relative_path, limits)
     directory_index = {seal.parts: seal for seal in snapshot.directory_seals}
@@ -205,23 +210,28 @@ def read_snapshot_file(
         except OSError as error:
             raise IngestionSecurityError("scanner_failed", "scan_file_read_failed") from error
 
-        digest = hashlib.sha256()
+        length = file_seal.size if prefix_bytes is None else min(file_seal.size, prefix_bytes)
+        limit = length + 1 if prefix_bytes is None else length
+        digest = hashlib.sha256() if prefix_bytes is None else None
         data = bytearray()
         try:
-            while len(data) <= file_seal.size:
-                chunk = os.read(file_fd, min(_CHUNK_SIZE, file_seal.size + 1 - len(data)))
+            while len(data) < limit:
+                chunk = os.read(file_fd, min(_CHUNK_SIZE, limit - len(data)))
                 if not chunk:
                     break
                 data.extend(chunk)
-                digest.update(chunk)
+                if digest is not None:
+                    digest.update(chunk)
             after_file = os.fstat(file_fd)
+            named_file = os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
         except OSError as error:
             raise IngestionSecurityError("scanner_failed", "scan_file_read_failed") from error
 
         if (
             not _file_matches(after_file, file_seal)
-            or len(data) != file_seal.size
-            or digest.hexdigest() != file_seal.sha256
+            or not _file_matches(named_file, file_seal)
+            or len(data) != length
+            or (digest is not None and digest.hexdigest() != file_seal.sha256)
         ):
             raise _integrity_error()
         return bytes(data)
@@ -345,6 +355,40 @@ class ReadOnlyScanSession:
 
     def read_bytes(self, relative_path: str, *, max_bytes: int | None = None) -> bytes:
         return self.read_many_bytes((relative_path,), max_bytes=max_bytes)[relative_path]
+
+    def read_prefix_bytes(self, relative_path: str, *, max_bytes: int = PREFIX_READ_MAX_BYTES) -> bytes:
+        """Read only a sealed prefix. The consumer boundary still validates the entire tree."""
+        if not self._active:
+            raise IngestionSecurityError("scanner_failed", "scan_session_expired")
+        if threading.get_ident() != self._owner:
+            self._fail("scan_session_thread_violation")
+        if self._reading:
+            self._fail("scan_session_reentrant")
+        if self._failure is not None:
+            raise self._failure
+        if type(max_bytes) is not int or not 0 < max_bytes <= min(PREFIX_READ_MAX_BYTES, self._single):
+            self._fail("scan_read_limit_invalid")
+        try:
+            seal = _resolve_file_seal(self._snapshot, relative_path, self._limits)
+        except IngestionSecurityError as error:
+            self._fail(error.reason)
+        reserved = min(max_bytes, seal.size)
+        if self._used + reserved > self._total:
+            self._fail("scan_read_limit_exceeded")
+        self._used += reserved
+        self._reading = True
+        try:
+            # The open path, inode, size, mtime and ctime are compared before
+            # and after the bounded read. No full-tree reread is hidden here.
+            return read_snapshot_file(self._workspace, self._snapshot, relative_path, self._limits,
+                                      prefix_bytes=max_bytes)
+        except _DeferredCloseError as error:
+            self._deferred_closes.extend(error.descriptors)
+            self._fail(error.reason)
+        except IngestionSecurityError as error:
+            self._fail(error.reason)
+        finally:
+            self._reading = False
 
     def read_many_bytes(self, relative_paths: tuple[str, ...], *, max_bytes: int | None = None) -> dict[str, bytes]:
         """Return a bounded batch only after every file and the tree validate."""
