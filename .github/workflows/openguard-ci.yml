@@ -74,7 +74,8 @@ jobs:
             tests/unit/test_task80_action_and_zero_candidate.py \
             tests/unit/test_task86_workbench_backend.py \
             tests/unit/test_task89_lockfiles_and_dogfooding.py \
-            tests/unit/test_task89b_copy_clarity.py
+            tests/unit/test_task89b_copy_clarity.py \
+            tests/unit/test_task92_ai_asset_compliance.py
       - name: Smoke-test the offline headless scan
         run: |
           scan=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json)
@@ -150,6 +151,15 @@ jobs:
         run: |
           python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task89_lockfiles_and_dogfooding.py
           python -B -c 'import hashlib, os, pathlib; raw = pathlib.Path(os.environ["OPENGUARD_TASK89_CAPTURE"]).read_bytes(); print("sha256=" + hashlib.sha256(raw).hexdigest())' >> "$GITHUB_OUTPUT"
+      - name: Generate TASK92 AI compliance workbench evidence
+        id: task92_capture
+        env:
+          OPENGUARD_TASK92_CAPTURE: ${{ runner.temp }}/task92-ai-compliance-capture.json
+          PYTHONPATH: application/backend:application
+          GIT_ALLOW_PROTOCOL: file
+        run: |
+          python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task92_ai_asset_compliance.py
+          python -B -c 'import hashlib, os, pathlib; raw = pathlib.Path(os.environ["OPENGUARD_TASK92_CAPTURE"]).read_bytes(); print("sha256=" + hashlib.sha256(raw).hexdigest())' >> "$GITHUB_OUTPUT"
       - name: Set up pnpm and install the frozen frontend dependencies
         working-directory: application/frontend
         run: |
@@ -166,6 +176,9 @@ jobs:
           OPENGUARD_V33_CAPTURE: ${{ runner.temp }}/task89-lockfile-capture.json
           OPENGUARD_V33_CAPTURE_MODE: live
           OPENGUARD_V33_CAPTURE_SHA256: ${{ steps.task89_capture.outputs.sha256 }}
+          OPENGUARD_V34_CAPTURE: ${{ runner.temp }}/task92-ai-compliance-capture.json
+          OPENGUARD_V34_CAPTURE_MODE: live
+          OPENGUARD_V34_CAPTURE_SHA256: ${{ steps.task92_capture.outputs.sha256 }}
         run: |
           pnpm exec tsc --noEmit --pretty false
           pnpm test
@@ -186,6 +199,7 @@ jobs:
           node --test tests/v32-workbench.test.mjs
           node --test tests/v33-lockfiles-workbench.test.mjs
           node --test tests/v33b-copy-clarity.test.mjs
+          node --test tests/v34-ai-compliance-workbench.test.mjs
           navigation_tools=$(mktemp -d "${RUNNER_TEMP:?}/openguard-navigation.XXXXXX")
           trap 'rm -rf -- "$navigation_tools"' EXIT
           npm install --prefix "$navigation_tools" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
