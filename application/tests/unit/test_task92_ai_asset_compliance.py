@@ -178,3 +178,44 @@ ollama.chat(model='/private/temporary/model')
         ("model","owner/adapter"),("dataset","owner/data"),("dataset","owner/hub-data"),
     }
     assert not list(structured_asset_references("other.py", "import vllm\nvllm=object()\nvllm.LLM('owner/no')\n"))
+
+
+def test_ai_catalog_exact_twenty_and_source_digests():
+    from app.ai_asset_rules import RULE_PATH, CLAUSE_KEYS, rule_directory
+    catalog = rule_directory()
+    assert len(catalog["rules"]) == len({r["id"] for r in catalog["rules"]}) == 20
+    canonical = json.dumps(catalog["rules"], ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    assert catalog["rules_sha256"] == sha256(canonical).hexdigest()
+    assert catalog["file_sha256"] == sha256(RULE_PATH.read_bytes()).hexdigest()
+    assert all(set(row["clauses"]) == set(CLAUSE_KEYS) for row in catalog["rules"])
+
+
+@pytest.mark.parametrize("identifier", ["CC-BY-ND-4.0", "ODC-By-1.0", "llama3", "Meta-Llama-3",
+                                         "Llama-3.1-Community-extra", "none", None])
+def test_unknown_licences_hold_for_review(identifier):
+    from app.ai_asset_rules import evaluate_ai_license
+    from app.domain.usage import UsageDeclaration
+    result = evaluate_ai_license(identifier, UsageDeclaration(commercial=True))
+    assert (result["resolved_license"], result["risk_level"],result["rules_matched"]) == ("UNKNOWN","review_required",None)
+
+
+def test_usage_risk_distinguishes_unknown_commercial_training_and_distribution():
+    from app.ai_asset_rules import evaluate_ai_license
+    from app.domain.usage import UsageDeclaration
+    lookup = lambda i, **usage: evaluate_ai_license(i, UsageDeclaration(**usage))
+    assert lookup("cc-by-nc-4.0",commercial=True)["risk_level"] == "high"
+    assert lookup("cc-by-nc-4.0")["risk_level"] == "review_required"
+    assert lookup("qwen-research",commercial=True)["risk_level"] == "high"
+    assert lookup("cc-by-nc-4.0",commercial=False)["risk_level"] == "low"
+    l2 = lookup("llama2",training=True,distributed=True)
+    assert l2["risk_level"] == "high" and "Built with Llama" not in str(l2)
+    for version in ("3.1","3.2","3.3"):
+        result = lookup("llama"+version,training=True,redistributed_assets=True)
+        assert result["risk_level"] == "review_required"
+        assert result["rules_matched"]["derivative_and_retraining"]["condition"] == "distribution_naming_condition"
+        assert "Built with Llama" in str(result) and "命名前缀" in str(result)
+    l32 = lookup("llama3.2",training=True)
+    assert "欧盟" in l32["rules_matched"]["scale_or_gating_conditions"]["note"]
+    assert "欧盟" in l32["rules_matched"]["use_restrictions_rail_aup"]["note"]
+    for i in ("CC-BY-SA-4.0","CDLA-Sharing-1.0","ODbL-1.0"):
+        assert lookup(i,redistributed_assets=True)["rules_matched"]["redistribution_share_alike"]["condition"] == "share_alike"
