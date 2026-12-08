@@ -16,6 +16,8 @@ from urllib.parse import quote, unquote, urlsplit
 
 from packaging.version import InvalidVersion, Version
 
+from app.ai_bom import cdx_properties, spdx_properties, validate_lineage
+
 from .ecosystem_coordinates import MULTI_ECOSYSTEMS, coordinate_key, exact_purl, sbom_name
 
 MAX_BYTES = 2 * 1024 * 1024
@@ -310,7 +312,8 @@ def _cyclonedx(data, path, digest, format):
             gaps.append(Gap("nested_components_unsupported", loc + "/components"))
         if item.get("evidence") or item.get("properties"):
             gaps.append(Gap("component_locations_not_verified", loc))
-        nodes.append(Node(ref, name, version, purl, loc, "sbom"))
+        nodes.append(Node(ref, name, version, purl, loc, "sbom",
+                          metadata=cdx_properties(item) if format == "cyclonedx-json/1.5" else ()))
     seen = set()
     for i, item in enumerate(dependencies):
         loc = f"{path}:/dependencies/{i}"
@@ -337,6 +340,8 @@ def _cyclonedx(data, path, digest, format):
                 raise ValueError("graph_limit_exceeded")
     if not dependencies:
         gaps.append(Gap("dependency_graph_not_provided", path + ":/dependencies"))
+    if format == "cyclonedx-json/1.5":
+        validate_lineage(nodes, edges)
     return _result(format, path, digest, nodes, edges, gaps)
 
 
@@ -529,6 +534,7 @@ def _spdx(data, path, digest, fmt, positions=None):
         raise ValueError("graph_limit_exceeded")
     projected, dependencies, gaps = [], [], []
     node_locs, edge_locs = {}, []
+    metadata = {}
     for idx, item in enumerate(packages):
         loc = positions[0][idx] if positions else f"{path}:/packages/{idx}"
         ident = item.get("SPDXID") if type(item) is dict else None
@@ -537,6 +543,8 @@ def _spdx(data, path, digest, fmt, positions=None):
         if ident in node_locs:
             raise ValueError("duplicate_spdx_id")
         node_locs[ident] = loc
+        if fmt == "spdx-json/2.3":
+            metadata[ident] = spdx_properties(item)
         external = item.get("externalRefs", [])
         if type(external) is not list:
             raise ValueError("spdx_external_refs_invalid")
@@ -575,9 +583,11 @@ def _spdx(data, path, digest, fmt, positions=None):
             return entries[int(field[3])] if len(field) > 3 else entries[0]
         return path
 
-    return _result(fmt, path, digest, [replace(n, locator=node_locs[n.instance_id]) for n in result.nodes],
-                   [replace(e, locator=original(e.locator)) for e in result.edges],
-                   gaps + [Gap(g.code, original(g.locator)) for g in result.gaps])
+    nodes = [replace(n, locator=node_locs[n.instance_id], metadata=metadata.get(n.instance_id, ())) for n in result.nodes]
+    edges = [replace(e, locator=original(e.locator)) for e in result.edges]
+    if fmt == "spdx-json/2.3":
+        validate_lineage(nodes, edges)
+    return _result(fmt, path, digest, nodes, edges, gaps + [Gap(g.code, original(g.locator)) for g in result.gaps])
 
 
 def parse_spdx_json(raw: bytes, *, path: str = "sbom.spdx.json") -> DependencyObservations:

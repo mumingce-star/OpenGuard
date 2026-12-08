@@ -14,7 +14,7 @@ from app.domain.models import Ecosystem, _contains_absolute_path_fragment
 from app.headless_scan_report import SCHEMA_VERSION, _safe_locator, _safe_path
 from app.licenses.compatibility_models import CompatibilityUsageSummary, LicenseCompatibilityResponse
 from app.p1.models import Hash, P1Model
-from app.policy.models import PolicyEvaluationSummary
+from app.policy.models import PolicyLiveEvaluationSummary
 from app.scan_report_safety import contains_credentials
 
 MAX_BASELINE_FILE_BYTES = 16 * 1024 * 1024
@@ -127,6 +127,31 @@ class _Gate(P1Model):
     exit_code: Literal[0, 1]
 
 
+class _AiFindingLocation(P1Model):
+    file_path: str
+    evidence_id: str
+    sha256: Hash | None
+    start_line: int | None
+    end_line: int | None
+
+
+class _AiFinding(P1Model):
+    code: Literal["AI_LICENSE_CONFLICT","AI_LINEAGE_LICENSE_MISMATCH","AI_LICENSE_HIGH_RISK","AI_LICENSE_UNDECLARED"]
+    asset_id: str
+    asset_type: Literal["model","dataset"]
+    name: str
+    license_id: str
+    message: str
+    locations: list[_AiFindingLocation] = Field(max_length=4096)
+
+
+class _AiReport(P1Model):
+    schema_version: Literal["openguard-ai-compliance/1"]
+    summary: dict[str,int]
+    findings: list[_AiFinding] = Field(max_length=16384)
+    usage: dict[Literal["commercial","training","redistributed_assets","distributed"],bool | None]
+
+
 class _Baseline(P1Model):
     schema_version: Literal[SCHEMA_VERSION]
     input: _Input
@@ -137,11 +162,12 @@ class _Baseline(P1Model):
     root_license_checks: list[_RootCheck]
     copyleft_findings: list[_Copyleft]
     license_compatibility: _Compatibility
-    policy_evaluation: PolicyEvaluationSummary
+    policy_evaluation: PolicyLiveEvaluationSummary
     diagnostics: list[_Diagnostic]
     policy: _Gate
     baseline_diff: dict | None = None
     context_warnings: list[dict] | None = None
+    ai_compliance: _AiReport | None = None
 
 
 def _unique(pairs):

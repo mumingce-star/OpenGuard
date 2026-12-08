@@ -40,6 +40,7 @@ MAX_WAIVER_TTL_DAYS = 365
 
 NON_WAIVABLE_RULES = frozenset({
     "SPDX_TEXT_CONFLICT",
+    "AI_LICENSE_CONFLICT",
     "UNSAFE_ARCHIVE_OR_PARTIAL_ERROR",
     "root_spdx_text_conflict",
 })
@@ -129,6 +130,7 @@ def is_non_waivable_rule(rule_id: str) -> bool:
     upper = rule_id.strip().upper()
     return (
         rule_id in NON_WAIVABLE_RULES
+        or upper == "AI_LICENSE_CONFLICT"
         or "SPDX_TEXT_CONFLICT" in upper
         or "UNSAFE_ARCHIVE" in upper
         or upper.startswith("ARCHIVE_")
@@ -200,6 +202,36 @@ class PolicyPackageOverride(P1Model):
         return validate_safe_text(value, max_length=500, field_name="rationale")
 
 
+AiAssetRiskTag = Literal["non_commercial", "research_only", "use_restriction", "undeclared_license",
+                         "ai_license_conflict", "ai_lineage_license_mismatch"]
+_AI_ASSET_RISK_TAGS = ("non_commercial", "research_only", "use_restriction", "undeclared_license",
+                       "ai_license_conflict", "ai_lineage_license_mismatch")
+
+
+class AiAssetPolicyRule(P1Model):
+    rule_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9._-]{1,80}$")]
+    action: PolicyAction
+    license_ids: list[str] = Field(default_factory=list, max_length=20)
+    risk_tags: list[AiAssetRiskTag] = Field(default_factory=list, max_length=6)
+    rationale: Annotated[str, Field(min_length=1, max_length=500)]
+
+    @field_validator("rationale")
+    @classmethod
+    def _validate_rationale(cls, value):
+        return validate_safe_text(value, max_length=500, field_name="rationale")
+
+    @model_validator(mode="after")
+    def _validate_selectors(self):
+        from app.ai_asset_rules import normalize_ai_license
+
+        if (not self.license_ids and not self.risk_tags
+                or len(set(self.license_ids)) != len(self.license_ids)
+                or len(set(self.risk_tags)) != len(self.risk_tags)
+                or any(normalize_ai_license(v) != v for v in self.license_ids)):
+            raise ValueError("invalid_ai_asset_policy_selectors")
+        return self
+
+
 class OrganizationPolicyDocument(P1Model):
     schema_version: Literal["openguard-policy/1"] = POLICY_SCHEMA_VERSION
     policy_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9._-]{1,80}$")]
@@ -209,6 +241,7 @@ class OrganizationPolicyDocument(P1Model):
     default_target_license: str | None = Field(default=None, max_length=100)
     rules: list[PolicyLicenseRule] = Field(default_factory=list, max_length=200)
     package_overrides: list[PolicyPackageOverride] = Field(default_factory=list, max_length=200)
+    ai_asset_rules: list[AiAssetPolicyRule] | None = Field(default=None, max_length=100, exclude_if=lambda rules: rules is None)
 
     @field_validator("name")
     @classmethod
@@ -239,8 +272,11 @@ class OrganizationPolicyDocument(P1Model):
         rule_ids = [item.rule_id for item in self.rules]
         if len(rule_ids) != len(set(rule_ids)):
             raise ValueError("duplicate_rule_id")
+        ai_ids = [item.rule_id for item in self.ai_asset_rules or ()]
+        if len(ai_ids) != len(set(ai_ids)) or set(rule_ids).intersection(ai_ids):
+            raise ValueError("duplicate_ai_asset_rule_id")
         override_ids = [item.override_id for item in self.package_overrides]
-        if len(override_ids) != len(set(override_ids)) or set(rule_ids).intersection(override_ids):
+        if len(override_ids) != len(set(override_ids)) or set(rule_ids + ai_ids).intersection(override_ids):
             raise ValueError("duplicate_override_id")
         return self
 
@@ -561,7 +597,26 @@ class PolicyEvaluationSummary(P1Model):
     limitations: list[str]
 
 
-class PolicyEvaluationResponse(PolicyEvaluationSummary):
+class AiAssetPolicyDecision(P1Model):
+    resource_id: str
+    asset_type: Literal["model", "dataset"]
+    name: str
+    declared_license: str
+    baseline_risk: Literal["low", "review_required", "high"]
+    decision: Literal["PASS", "REVIEW_REQUIRED", "BLOCKED"]
+    matched_rule_ids: list[str] = Field(max_length=100)
+    block_codes: list[str] = Field(max_length=5)
+    rationale: str
+    waivable: Literal[False] = False
+
+
+class PolicyLiveEvaluationSummary(PolicyEvaluationSummary):
+    ai_asset_decisions: list[AiAssetPolicyDecision] | None = Field(
+        default=None, max_length=4096, exclude_if=lambda rows: rows is None,
+    )
+
+
+class PolicyEvaluationResponse(PolicyLiveEvaluationSummary):
     scan_ref: P1ScanRef
 
 
@@ -606,6 +661,24 @@ POLICY_DOCUMENT_JSON_SCHEMA: dict[str, Any] = {
                     },
                     "when_usage": _USAGE_COND_SCHEMA,
                     "rationale": {"type": "string", "minLength": 1, "maxLength": 500},
+                },
+            },
+        },
+        "ai_asset_rules": {
+            "type": ["array", "null"],
+            "maxItems": 100,
+            "items": {
+                "type": "object",
+                "required": ["rule_id", "action", "rationale"],
+                "additionalProperties": False,
+                "properties": {
+                    "rule_id": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,80}$"},
+                    "action": {"enum": ["allow", "review_required", "deny"]},
+                    "rationale": {"type": "string", "minLength": 1, "maxLength": 500},
+                    "license_ids": {"type": "array", "maxItems": 20, "uniqueItems": True,
+                                    "items": {"type": "string", "minLength": 1, "maxLength": 100}},
+                    "risk_tags": {"type": "array", "maxItems": 6, "uniqueItems": True,
+                                  "items": {"enum": list(_AI_ASSET_RISK_TAGS)}},
                 },
             },
         },

@@ -350,3 +350,94 @@ def test_remote_profile_observations_are_labeled_and_offline_result_stays_unknow
     observation, = after["remote_unverified_observations"]
     assert observation["label"] == "远端观测声明（待核验）"
     assert observation["observation"]["declared_license"] == "MIT"
+
+
+@pytest.mark.parametrize("format",["cyclonedx","spdx"])
+def test_ai_bom_schema_and_native_lossless_edges(tmp_path,format):
+    from app.ai_bom import LICENSE, LINEAGE, TYPE
+    from app.ai_compliance import build_ai_compliance
+    from app.sbom_export import export_sbom
+    from app.scanners.dependency_observations import parse_cyclonedx_json,parse_spdx_json
+    run = scanned(tmp_path, asset_repository())
+    raw = export_sbom(run,format,tool_version="3.3.0")
+    assert raw == export_sbom(run,format,tool_version="3.3.0")
+    data = json.loads(raw)
+    parser = parse_cyclonedx_json if format=="cyclonedx" else parse_spdx_json
+    result=parser(raw)
+    ai={node.name:dict(node.metadata) for node in result.nodes if TYPE in dict(node.metadata)}
+    assert ai["org/corpus"][TYPE]=="dataset" and ai["org/adapter"][TYPE]=="model"
+    assert ai["org/base"][LICENSE]=="Llama-3.1-Community"
+    assert LICENSE not in ai["org/mixed"]
+    links=json.loads(ai["org/adapter"][LINEAGE])
+    assert {row["kind"] for row in links}=={"derived_from","trained_on"}
+    assert all(row["target_id"] for row in links)
+    assert not {g.code for g in result.gaps} - {"component_locations_not_verified","version_missing","dependency_graph_not_provided"}
+    if format=="spdx":
+        assert all(row["primaryPackagePurpose"]=="OTHER" for row in data["packages"])
+        custom=next(row for row in data["packages"] if row["name"]=="org/base")
+        assert custom["licenseDeclared"]=="NOASSERTION"
+        for wrong in ("MODEL","DATA"):
+            custom["primaryPackagePurpose"]=wrong
+            with pytest.raises(ValueError,match="invalid_spdx_package_purpose"):
+                parser(json.dumps(data).encode())
+    else:
+        assert {"machine-learning-model","data"} <= {row["type"] for row in data["components"]}
+    source = "demo.cdx.json" if format=="cyclonedx" else "demo.spdx.json"
+    round_dir=tmp_path/"report"
+    round_dir.mkdir()
+    imported=scanned(round_dir,{source:raw})
+    report=build_ai_compliance(imported)
+    recovered={asset["name"]:asset for asset in report["assets"]}
+    assert set(recovered)==set(ai)
+    assert recovered["org/base"]["resolved_license"]=="UNKNOWN"
+    assert any(e.get("observed_value")=="Llama-3.1-Community" for e in recovered["org/base"]["evidence"])
+    assert not any(component.name=="org/base" for component in imported.components)
+
+
+def policy_sample():
+    return {
+        "schema_version":"openguard-policy/1","policy_id":"workbench","name":"Workbench","version":"1",
+        "rules":[],
+        "ai_asset_rules":[
+            {"rule_id":"non-commercial","risk_tags":["non_commercial"],"action":"deny","rationale":"核对商用与原文。"},
+            {"rule_id":"broad-conflict-allow","risk_tags":["ai_license_conflict"],"action":"allow","rationale":"合成规则。"},
+            {"rule_id":"permissive-weight","license_ids":["MIT"],"action":"allow","rationale":"登记审批范围。"},
+        ],
+    }
+
+
+def test_task92_policy_and_cli_baseline_keep_software_contract(tmp_path):
+    from app.baseline_diff import attach_baseline_diff, incremental_gate
+    from app.baseline_input import load_baseline_report
+    from app.headless_scan_report import build_report
+    from app.headless_scan_sarif import render_sarif
+    from app.policy.models import OrganizationPolicyDocument, load_policy_document, is_non_waivable_rule
+    before=policy_sample()
+    before.pop("ai_asset_rules")
+    prior=OrganizationPolicyDocument.model_validate(before)
+    assert "ai_asset_rules" not in prior.model_dump(mode="json")
+    supplied=load_policy_document(json.dumps(policy_sample()).encode())
+    assert is_non_waivable_rule("AI_LICENSE_CONFLICT")
+    assert is_non_waivable_rule("ai_license_conflict")
+    run=scanned(tmp_path,asset_repository(),{"commercial":True})
+    options = {"input_kind":"zip","input_name":"fixture.zip","input_sha256":run.provenance.input_digest.value,
+               "excluded_dirs":[],"usage":{"commercial":True},"license_files":{},"fail_on":("policy","conflict")}
+    doc=build_report(run,organization_policy=supplied,**options)
+    old=build_report(run,organization_policy=prior,**options)
+    assert "ai_asset_decisions" not in old["policy_evaluation"]
+    assert doc["policy_evaluation"]["overall_decision"]=="BLOCKED"
+    by_name={row["name"]:row for row in doc["policy_evaluation"]["ai_asset_decisions"]}
+    assert by_name["org/corpus"]["decision"]=="BLOCKED"
+    assert by_name["org/mixed"]["block_codes"]==["AI_LICENSE_CONFLICT"]
+    assert by_name["org/mixed"]["waivable"] is False
+    assert doc["policy"]["triggered"]==["conflict","policy"]
+    validated=load_baseline_report(json.dumps(doc,ensure_ascii=False).encode())
+    assert validated==doc
+    delta=attach_baseline_diff(doc,validated)["baseline_diff"]
+    assert incremental_gate(validated,doc,delta)["triggered"]==[]
+    sarif=json.loads(render_sarif(doc))
+    found={row["ruleId"]:row for row in sarif["runs"][0]["results"]}
+    assert {"AI_LICENSE_CONFLICT","AI_LICENSE_HIGH_RISK","AI_LINEAGE_LICENSE_MISMATCH","AI_LICENSE_UNDECLARED"} <= found.keys()
+    loc=found["AI_LICENSE_CONFLICT"]["locations"]
+    assert all(not row["physicalLocation"]["artifactLocation"]["uri"].startswith("/") for row in loc)
+    assert any(row["physicalLocation"].get("region",{}).get("startLine")==3 for row in loc)

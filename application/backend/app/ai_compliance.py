@@ -1,11 +1,12 @@
 """Project verified local AI scan facts and explicit lineage into review conditions."""
 
 from collections import defaultdict
+import json
 import posixpath
 from urllib.parse import urlsplit
 from uuid import NAMESPACE_URL, uuid5
 
-from app.ai_asset_facts import PRODUCER, read_fact
+from app.ai_asset_facts import BOM_PRODUCER, PRODUCER, read_fact
 from app.ai_asset_rules import evaluate_ai_license, normalize_ai_license, rule_directory
 from app.domain.models import RiskFinding, ScanRun
 from app.domain.usage import UsageDeclaration
@@ -64,7 +65,17 @@ def _entry(asset, ledger, usage):
         fact = read_fact(evidence)
         spot = _location(evidence)
         if fact is None:
-            references.append(spot | {"source_format": "reference", "method": evidence.detected_by.value})
+            reference = spot | {"source_format":"reference","method":evidence.detected_by.value}
+            if evidence.producer == BOM_PRODUCER and evidence.excerpt:
+                try:
+                    observed = json.loads(evidence.excerpt)
+                except ValueError:
+                    observed = {}
+                if (isinstance(observed,dict) and observed.get("field") in {"type","reported_license","derived_from","trained_on"}
+                        and isinstance(observed.get("value"),str) and public_workbench_text(observed["value"])):
+                    reference.update(source_format="ai_bom_observation",observed_field=observed["field"],
+                                     observed_value=observed["value"],verification_status="pending")
+            references.append(reference)
         else:
             facts.append(spot | fact)
     facts.sort(key=lambda e:(e["locator"], e["start_line"] or 0, e.get("pointer", ""), e["evidence_id"]))

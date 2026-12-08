@@ -9,6 +9,7 @@ from app.scan_report_safety import public_workbench_text
 
 
 PRODUCER = ProducerRef(type="parser", name="openguard.ai-asset-local", version="1")
+BOM_PRODUCER = ProducerRef(type="parser", name="openguard.ai-asset-bom-observation", version="1")
 FACT_VERSION = "openguard-ai-asset-fact/1"
 
 

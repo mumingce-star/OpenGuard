@@ -11,7 +11,7 @@ from app.licenses.compatibility import (
 )
 from app.licenses.spdx import ExpressionBudgetExceeded, canonical_node, obligation_bundles, parse_license_expression
 from app.policy.models import (
-    OrganizationPolicyDocument, PolicyEvaluationSummary, WaiverExportBundle,
+    OrganizationPolicyDocument, PolicyLiveEvaluationSummary, WaiverExportBundle,
     canonical_digest, format_utc_iso, parse_utc_iso,
 )
 
@@ -164,10 +164,46 @@ def _active_waivers(waivers, instant):
     return index, ignored
 
 
+def _asset_decisions(policy, assets):
+    from app.ai_compliance import AI_LICENSE_CONFLICT
+
+    rules = policy.ai_asset_rules if policy is not None else None
+    if not rules or not assets:
+        return None
+    ranks = {"allow": 0, "review_required": 1, "deny": 2}
+    presentation = {"allow": "PASS", "review_required": "REVIEW_REQUIRED", "deny": "BLOCKED"}
+    result = []
+    for asset in assets:
+        tags = set(asset["risk_tags"])
+        license_id = asset["resolved_license"]
+        matched = [rule for rule in rules
+                   if (not rule.license_ids or license_id in rule.license_ids)
+                   and (not rule.risk_tags or tags.intersection(rule.risk_tags))]
+        choice = max(matched, key=lambda rule: (ranks[rule.action], rule.rule_id), default=None)
+        codes = []
+        if AI_LICENSE_CONFLICT in asset["alerts"]:
+            decision = "BLOCKED"
+            codes = [AI_LICENSE_CONFLICT]
+            reason = "本地许可声明发生冲突。请核对同一资产的各份许可原件。"
+        elif choice is None or (choice.action == "allow" and license_id == "UNKNOWN"):
+            decision = "REVIEW_REQUIRED"
+            reason = "本次组织策略需继续核对 AI 资产许可和适用条件。"
+        else:
+            decision = presentation[choice.action]
+            reason = choice.rationale
+            if decision == "BLOCKED":
+                codes = ["AI_ASSET_POLICY_DENY"]
+        result.append({"resource_id":asset["asset_id"],"asset_type":asset["asset_type"],"name":asset["name"],
+                       "declared_license":license_id,"baseline_risk":asset["risk_level"],"decision":decision,
+                       "matched_rule_ids":sorted(rule.rule_id for rule in matched),
+                       "rationale":reason,"block_codes":codes,"waivable":False})
+    return result
+
+
 def evaluate_policy(compatibility: dict, *, policy: OrganizationPolicyDocument | None = None,
                     waivers: WaiverExportBundle | None = None, root_license_checks=(),
                     diagnostics=(), skipped_entries: int = 0, policy_version_id: str | None = None,
-                    now: datetime | None = None) -> dict:
+                    now: datetime | None = None, ai_assets=()) -> dict:
     """Keep all original verdicts intact, then apply exact, unexpired approvals."""
     usage = compatibility["usage"]
     active_time = (now or datetime.now(timezone.utc)) if waivers is not None else None
@@ -212,14 +248,19 @@ def evaluate_policy(compatibility: dict, *, policy: OrganizationPolicyDocument |
             if entry.waiver_id not in used:
                 ignored.append({"waiver_id": entry.waiver_id, "reason_code": "scope_mismatch",
                                 "detail": "当前待处理发现与该豁免的绑定条件不一致。"})
+    ai_decisions = _asset_decisions(policy, ai_assets)
+    if ai_decisions:
+        for row in ai_decisions:
+            counts[row["decision"]] += 1
     overall = max((d for d in counts if counts[d]), key=_RANK.get,
                   default=_BASE[compatibility["summary"]["overall_status"]])
     modes = {(False, False): "none", (True, False): "policy_only",
              (False, True): "waivers_only", (True, True): "policy_and_waivers"}
-    return PolicyEvaluationSummary(
+    return PolicyLiveEvaluationSummary(
         mode=modes[(policy is not None, waivers is not None)],
         evaluated_at=format_utc_iso(active_time) if active_time is not None else None,
         usage=usage, overall_decision=overall, counts=counts, component_decisions=components,
+        ai_asset_decisions=ai_decisions,
         pairwise_decisions=pairs, non_waivable_blocks=blocks,
         ignored_waivers=sorted(ignored, key=lambda row: row["waiver_id"]),
         policy_ref={"version_id": policy_version_id, "policy_id": policy.policy_id, "name": policy.name,
