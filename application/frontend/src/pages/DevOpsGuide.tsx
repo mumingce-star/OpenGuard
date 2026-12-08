@@ -50,6 +50,9 @@ export function DevOpsGuide() {
     <h2>现代锁文件与扫描范围</h2>
     <p>工作台可按 pnpm-lock.yaml v6/v9、Yarn Classic/Berry 的 yarn.lock、requirements.lock、constraints.txt 和 build.gradle(.kts) 定位已记录证据。锁文件和约束声明仍需结合原文核验适用性。</p>
     <p>默认发现多根。只检查输入顶层时，在新建扫描中选「仅顶层单根」，或在 CLI 的 scan 命令附加 <code>--single-root</code>。仅有嵌套清单的仓库应选择多根。</p>
+    <h2>AI 资产用途与导出</h2>
+    <p>在 CLI 的 <code>scan</code> 命令中用 <code>--usage training,redistributed_assets</code> 记录训练和再分发用途。用 <code>--fail-on conflict</code> 在自动化流程中检查不可豁免的许可冲突。</p>
+    <p>从扫描概览下载 AI-BOM。CycloneDX 1.5 用 <code>machine-learning-model</code> 和 <code>data</code> 记录模型及数据集。SPDX 2.3 用 <code>OTHER</code> 和 <code>openguard:ai:*</code> 注释保留 AI 资产线索。请结合任务的证据与覆盖缺口复核导出。</p>
     <h2>在本地或 CI 扫描</h2>
     <p>在 OpenGuard 发布包目录中使用安装了锁定依赖的 CPython 3.12，扫描项目目录或 ZIP。输出文件必须是新文件。</p>
     <div className="og-actions"><button type="button" onClick={() => void copyText(cliSarif, notify)}>复制 SARIF 命令</button></div>
