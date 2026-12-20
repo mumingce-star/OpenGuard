@@ -1,4 +1,34 @@
-# OpenGuard v3.3.0 验证记录
+# OpenGuard v3.4.0 验证记录
+
+工程提交 `10fb2d51dbccf9c78510bdd10e73acd777d43759`（基于 `63f7e0f654d3257f16157e6be8492d2eb149ad34` 完成全站设计系统统一与离线 Web 重建），分支 `feat/v3.4-ai-asset-compliance`。官方 OpenGuard CI Run `48056524196` 与该提交的 push 绑定，首轮 4/4，重跑 0 次（前置 UI 改造前基线为 Run `48016324504` 首轮 4/4）。 [官方运行](https://github.com/mumingce-star/OpenGuard/actions/runs/48056524196)
+
+- Ubuntu 与 macOS 各通过核心 Python 959/959、41 例 Bench 清单与 SARIF 冒烟及 37/37 自检。959 项包含原 915 项与 TASK92 44 项。
+- 前端生成 TASK37 5、TASK78 1、TASK79 1、TASK86 13、TASK89 31、TASK92 44 项工作台取证。v34 live 26/26 与该轮 TASK92 producer SHA-256 绑定，配置 35/35，导航 9/9，TypeScript 与 Vite 通过。
+- Docker 以 UID 10001 测试，`--network none` 下自检 37/37，映射接口核对 200、200、403 和正常退出 0。
+
+## 已签收前后端证据
+
+- TASK92 `63efa363991ef5586422495b43953d6314341087`，证据 64/64，原选择器 915/915 加新专项 44/44，真实 ASGI 15/15。双 AI-BOM 原生回读与原软件双格式字节一致性通过。
+- FRONTEND_V3.4 `179a9f41c8ebea36a3494e9dea6d3b3038418ed5`，证据 57/57。v34 sealed/live 各 26/26，Chrome 158 全链路 11/11、独立导航 9/9、21 张截图、320px，外部 TCP 端点为 0。
+
+- UI_POLISH `10fb2d51dbccf9c78510bdd10e73acd777d43759`：TASK93D 在 `Google Chrome 159.0.8154.110` 隔离真实后端上复验导航 9/9。桌面 1440×900 与窄屏 320×900 共留档 20 张新截图。页面溢出、禁用文案、报错、外部 TCP 与 UDP 载荷均为 0，搜索框内边距实测 40px。
+- TASK93C Stage 1 审计 `output/releases/v3.4-task93c-ci-audit/` 已独立终验。证据 13/13，Run `48056524196` 首轮 4/4，四份原始日志错误标记均为 0。本轮直接离线复用该审计包。
+
+## v3.4.0 冻结包洁净冷验
+
+本节列出双构 ZIP 解压后的五项冷验口径。终版实测结果与日志见包外回执。
+
+| 门禁 | 核验口径 |
+| --- | --- |
+| 包完整性与冻结文档 | 1,087 个成员，清单 1,086/1,086，Web 8/8 合计 1,590,686 B，独立 AI 规则摘要一致 |
+| Python 全门禁与自检 | 核心 Python 959、ZIP 派发 44、Notice 163 与隔离自检 37。分母独立记录。 |
+| 冻结基准与替身（`TASK93` 同树基线留档） | 主病例 39/40、断言 184/185、校准 1/1、严重错误 0。有证明 200，移除证明 503，五生态 A2 22/22 适格；ZIP 44/44、Notice 163/163 |
+| 前端与 Web 重建 | tsc、206/206、v31 15/15、v32 17/17、v33 12/12、v33b 6/6、v34 live 26/26、workflow 195/195、配置 35/35、Chrome 159.0.8154.110 导航 9/9。生产 Vite 重建 Web 8/8。 |
+| 离线 CLI | `openguard.py check`、JSON、SARIF 3.4.0、CycloneDX 1.5、SPDX 2.3、AI 冲突退出码及双 AI-BOM 原生回读。 |
+
+冻结 Bench 原金标 `gov_unstaged_archive` 留存预期 503（可信零候选对照有证明 200、移除证明 503）。各套件分母独立。隔离复验外网与实时模型生成均为 0。终版记录位于 `output/releases/v3.4.0/TASK93D_RECEIPT.md`，UI 重构前基线留档于 `output/releases/v3.4.0-pre-ui-polish/`，旧候补 b1f8797 留档于 `output/releases/v3.4.0-b1f8797-superseded/`。
+
+## v3.3.0 历史验证记录
 
 工程提交为 `20a7c85c9162ea02d0b6434e81fdd7138c960e3c`，分支 `feat/v3.3-lockfiles-and-dogfooding`。OpenGuard CI Run `47815968240` 与该 push 绑定，首轮 4/4，重跑 0 次，原作业日志错误标记 0。 [官方运行](https://github.com/mumingce-star/OpenGuard/actions/runs/47815968240)
 
