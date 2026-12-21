@@ -11,6 +11,8 @@ from html import escape
 import json
 from urllib.parse import quote, unquote
 
+from app.ai_compliance import ASSET_TYPES, AI_LICENSE_CONFLICT, RULE_MESSAGES, build_ai_compliance
+from app.domain.usage import UsageDeclaration
 from app.domain.models import (
     ComponentType, EvidenceKind, ScanRun, ScanStatus, _contains_absolute_path_fragment,
 )
@@ -112,6 +114,28 @@ def _copyleft(identifier: str | None) -> str | None:
     return _SEVERITIES.get(_FAMILIES.get(identifier, identifier))
 
 
+def _ai_report(overview, usage):
+    findings = []
+    ledger = {row["evidence_id"]: row for asset in overview["assets"] for row in asset["evidence"]}
+    for asset in overview["assets"]:
+        for code in asset["alerts"]:
+            entries = asset["evidence"]
+            if code == AI_LICENSE_CONFLICT:
+                entries = asset["license_claims"]
+            elif code == "AI_LINEAGE_LICENSE_MISMATCH":
+                ids = {eid for row in overview["lineage_mismatches"] if row["source_asset_id"] == asset["asset_id"]
+                       for eid in row["evidence_ids"]}
+                entries = [ledger[key] for key in sorted(ids) if key in ledger]
+            locations = [{"file_path":e["locator"],"evidence_id":e["evidence_id"],"sha256":e["sha256"],
+                          "start_line":e["start_line"],"end_line":e["end_line"]} for e in entries
+                         if _safe_path(e["locator"]) is not None]
+            findings.append({"code":code,"asset_id":asset["asset_id"],"asset_type":asset["asset_type"],
+                             "name":asset["name"],"license_id":asset["resolved_license"],
+                             "message":RULE_MESSAGES[code][1],"locations":locations})
+    return {"schema_version":overview["schema_version"],"summary":overview["summary"],"findings":findings,
+            "usage":{k:getattr(usage,k) for k in ("commercial","training","redistributed_assets","distributed")}}
+
+
 def build_report(
     run: ScanRun,
     *,
@@ -129,6 +153,7 @@ def build_report(
     single_root: bool = False,
     policy_version_id: str | None = None,
     policy_now: datetime | None = None,
+    ai_usage: UsageDeclaration | None = None,
 ) -> dict:
     """Project the saved dependency facts and apply the caller's exit policy."""
     if run.status not in {ScanStatus.COMPLETED, ScanStatus.PARTIAL} or run.project.root_digest is None:
@@ -216,15 +241,19 @@ def build_report(
     incompatible_count = compatibility["summary"]["incompatible_count"]
     review_required_count = compatibility["summary"]["review_required_count"]
     partial = run.status == ScanStatus.PARTIAL or bool(skipped_entries)
+    ai_overview = None
+    if any(a.asset_type in ASSET_TYPES for a in run.ai_assets):
+        ai_usage = ai_usage or run.project.usage or UsageDeclaration()
+        ai_overview = build_ai_compliance(run, usage=ai_usage)
     evaluation = evaluate_policy(
         policy_compatibility, policy=organization_policy, waivers=waivers,
         root_license_checks=root_checks, diagnostics=diagnostics, skipped_entries=skipped_entries,
-        policy_version_id=policy_version_id, now=policy_now,
+        policy_version_id=policy_version_id, now=policy_now, ai_assets=ai_overview["assets"] if ai_overview else (),
     )
     policy_counts = evaluation["counts"]
     matches = {
         "policy": evaluation["overall_decision"] == "BLOCKED",
-        "conflict": conflict_count > 0,
+        "conflict": conflict_count > 0 or bool(ai_overview and ai_overview["summary"]["license_conflicts"]),
         "copyleft": bool(findings),
         "partial": partial,
         "incompatible": incompatible_count > 0,
@@ -257,6 +286,8 @@ def build_report(
         "diagnostics": sorted(diagnostics, key=_json_key),
         "policy": {"fail_on": sorted(set(fail_on)), "triggered": triggered, "exit_code": int(bool(triggered))},
     }
+    if ai_overview is not None:
+        document["ai_compliance"] = _ai_report(ai_overview, ai_usage)
     return redact_report_credentials(document)
 
 
@@ -283,7 +314,9 @@ def _summary(document: dict) -> list[tuple[str, object]]:
         ("Fail-on policies", ", ".join(policy["fail_on"]) or "none"),
         ("Triggered policies", ", ".join(policy["triggered"]) or "none"),
         ("Exit code", policy["exit_code"]),
-    ]
+    ] + ([("AI assets", document["ai_compliance"]["summary"]["total_assets"]),
+          ("AI license conflicts", document["ai_compliance"]["summary"]["license_conflicts"])]
+         if "ai_compliance" in document else [])
 
 
 def _sections(document: dict) -> list[tuple[str, tuple[str, ...], list[tuple]]]:

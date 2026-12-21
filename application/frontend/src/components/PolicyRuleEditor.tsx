@@ -1,7 +1,9 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { aiComplianceError, aiPolicyTags, readAiLicenseCatalog, type AiLicenseCatalog } from "../services/aiCompliance";
+import { aiTagNames } from "./AiComplianceDetails";
 import { defaultTargets, ecosystems } from "../services/licenseCompatibility";
 import { buildPolicyJson, policyActions, policySpdx, policyUsageNames,
-  type LicenseRuleInput, type PackageRuleInput, type PolicyDraft } from "../services/policyBuilder";
+  type AiPolicyRuleInput, type LicenseRuleInput, type PackageRuleInput, type PolicyDraft } from "../services/policyBuilder";
 
 const initialDraft: PolicyDraft = { id: "", name: "", version: "1", description: "", targetLicense: "", rules: [], overrides: [] };
 type EditorRule = LicenseRuleInput | PackageRuleInput;
@@ -35,11 +37,56 @@ function RuleRow<T extends EditorRule>({ rule, change, remove, title, children }
   </fieldset>;
 }
 
+function AiPolicyRow({ rule, index, licenses, change, remove }: {
+  rule: AiPolicyRuleInput; index: number; licenses: string[]; change: (value: AiPolicyRuleInput) => void; remove: () => void;
+}) {
+  return <fieldset className="og-v32-rule-row og-v34-policy-data">
+    <legend>AI 资产规则 {index + 1}</legend>
+    <div className="og-v32-fields">
+      <label className="og-field">AI 规则标识<input value={rule.id} maxLength={80}
+        onChange={event => change({ ...rule, id: event.target.value })} /></label>
+      <label className="og-field">AI 规则动作<select value={rule.action}
+        onChange={event => change({ ...rule, action: event.target.value as AiPolicyRuleInput["action"] })}>
+        {Object.entries(policyActions).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+      </select></label>
+      <label className="og-field">规范 AI 许可<select multiple size={5} value={rule.licenseIds} disabled={!licenses.length}
+        onChange={event => change({ ...rule, licenseIds: Array.from(event.target.selectedOptions, option => option.value) })}>
+        {licenses.map(id => <option key={id}>{id}</option>)}
+      </select></label>
+    </div>
+    <fieldset className="og-v32-usage"><legend>匹配 AI 风险标签</legend>
+      <div className="og-v34-policy-options">{aiPolicyTags.map(tag => <label key={tag}>
+        <input type="checkbox" checked={rule.riskTags.includes(tag)} onChange={event => change({
+          ...rule, riskTags: event.target.checked ? [...rule.riskTags, tag] : rule.riskTags.filter(item => item !== tag),
+        })} />{aiTagNames[tag]}
+      </label>)}</div>
+    </fieldset>
+    <label className="og-field">AI 规则依据<textarea rows={2} value={rule.rationale} maxLength={500}
+      onChange={event => change({ ...rule, rationale: event.target.value })} /></label>
+    <button type="button" onClick={remove}>删除 AI 资产规则 {index + 1}</button>
+  </fieldset>;
+}
+
 export function PolicyRuleEditor({ busy, canSave, save }: { busy: boolean; canSave: boolean; save: (source: string) => void }) {
   const [draft, setDraft] = useState(initialDraft);
   const [advanced, setAdvanced] = useState(false);
   const [raw, setRaw] = useState("");
   const nextKey = useRef(1);
+  const [catalog, setCatalog] = useState<AiLicenseCatalog>();
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const [catalogError, setCatalogError] = useState("");
+  const aiRows = draft.aiRules ?? [];
+  const needsCatalog = !advanced && aiRows.length > 0 && !catalog;
+  useEffect(() => {
+    if (!needsCatalog) return;
+    const controller = new AbortController();
+    void readAiLicenseCatalog(controller.signal).then(value => {
+      if (!controller.signal.aborted) setCatalog(value);
+    }, failure => {
+      if (!controller.signal.aborted) setCatalogError(aiComplianceError(failure));
+    });
+    return () => controller.abort();
+  }, [needsCatalog, catalogAttempt]);
   let preview = "", error = "";
   try { preview = buildPolicyJson(draft); }
   catch (failure) { error = failure instanceof Error ? failure.message : "请核对策略表单。"; }
@@ -52,6 +99,11 @@ export function PolicyRuleEditor({ busy, canSave, save }: { busy: boolean; canSa
     const shared = { key, id: (kind === "rules" ? "rule-" : "override-") + key, action: "review_required" as const, usage: {}, rationale: "" };
     if (kind === "rules") changeField("rules", [...draft.rules, { ...shared, licenses: [] }]);
     else changeField("overrides", [...draft.overrides, { ...shared, ecosystem: "npm", name: "", version: "" }]);
+  }
+  function addAiRule() {
+    const key = nextKey.current++;
+    changeField("aiRules", [...aiRows, { key, id: "ai-rule-" + key, action: "review_required",
+      rationale: "", licenseIds: [], riskTags: [] }]);
   }
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -102,6 +154,19 @@ export function PolicyRuleEditor({ busy, canSave, save }: { busy: boolean; canSa
         <button type="button" disabled={draft.rules.length >= 200} onClick={() => addRow("rules")}>添加许可证规则</button>
         <button type="button" disabled={draft.overrides.length >= 200} onClick={() => addRow("overrides")}>添加包覆盖</button>
       </div>
+      <section className="og-v34-policy-data" aria-label="可选 AI 资产规则">
+        <button type="button" disabled={aiRows.length >= 100} onClick={addAiRule}>添加 AI 资产规则</button>
+        {aiRows.length > 0 && <>
+          <p>每条至少选择一种规范许可或风险标签。两组均填写时，资产须同时匹配两组。</p>
+          {catalogError ? <div role="alert"><p>{catalogError}</p><button type="button" onClick={() => {
+            setCatalogError(""); setCatalogAttempt(value => value + 1);
+          }}>重读 AI 许可目录</button></div> : !catalog && <p role="status">正在读取 AI 许可目录…</p>}
+          {aiRows.map((rule, index) => <AiPolicyRow key={rule.key} rule={rule} index={index}
+            licenses={catalog?.rules.map(item => item.id) ?? []}
+            change={item => changeField("aiRules", aiRows.map(previous => previous.key === item.key ? item : previous))}
+            remove={() => changeField("aiRules", aiRows.filter(item => item.key !== rule.key))} />)}
+        </>}
+      </section>
       {preview ? <details><summary>查看生成的策略 JSON</summary><pre>{preview}</pre></details> : <small>{error}</small>}
     </>}
     <button type="submit" disabled={busy || !canSave || !document.trim()}>保存策略版本</button>

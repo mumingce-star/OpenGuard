@@ -24,6 +24,8 @@ from app.scanners.dependency_observations import (
 )
 from app.scanners.ecosystem_coordinates import MULTI_ECOSYSTEMS, coordinate_key, exact_purl, sbom_name
 from app.scanners.javascript_manifest import _name as valid_npm_name
+from app.ai_bom import CDX_TYPES, CLAIMS, EVIDENCE, LICENSE, LINEAGE, TYPE, validate_properties
+from app.ai_compliance import ASSET_TYPES, build_ai_compliance
 from app.scanners.monorepo_discovery import application_manifest_paths, scoped_root_paths
 from app.scanners.lock_graph import saved_lock_graph
 from app.scanners.modern_dependency_sources import modern_format
@@ -307,7 +309,71 @@ def _spdx(parts, edges, tool_version, name, timestamp, facts, identity):
     }
 
 
-def _verify_roundtrip(document, raw, format, edges):
+def _ai_packages(run, format):
+    if not any(asset.asset_type in ASSET_TYPES for asset in run.ai_assets):
+        return {}, [], {}
+    compliance = build_ai_compliance(run)
+    refs = {asset["asset_id"]:"ai-" + sha256(asset["asset_id"].encode()).hexdigest()
+            for asset in compliance["assets"]}
+    if format == "spdx":
+        wire_refs = {key:"SPDXRef-" + ref for key,ref in refs.items()}
+    else:
+        wire_refs = refs
+    packages, edges, expected = {}, set(), {}
+    for asset in compliance["assets"]:
+        identifier, kind = asset["asset_id"],asset["asset_type"]
+        ref = wire_refs[identifier]
+        props = {TYPE:kind}
+        evidence = [{"id":e["evidence_id"],"locator":e["locator"],"sha256":e["sha256"]}
+                    for e in asset["evidence"] if _safe_path(e["locator"]) is not None]
+        if evidence:
+            props[EVIDENCE] = _json(evidence)
+        claims = [{"id":row["evidence_id"],"label":row["raw_value"],"locator":row["locator"],"license":row["license_id"]}
+                  for row in asset["license_claims"] if _safe_path(row["locator"]) is not None]
+        if claims:
+            props[CLAIMS] = _json(claims)
+        declaration = None if asset["resolved_license"] == "UNKNOWN" else asset["resolved_license"]
+        if declaration:
+            props[LICENSE] = declaration
+        related = []
+        for edge in compliance["lineage_edges"]:
+            if edge["source_asset_id"] != identifier:
+                continue
+            target = edge["target_asset_id"]
+            if target in refs:
+                edges.add((refs[identifier],refs[target]))
+            related.append({"kind":edge["kind"],"target_id":wire_refs.get(target),
+                            "target_ref":edge["target_ref"],"evidence_ids":edge["evidence_ids"]})
+        if related:
+            props[LINEAGE] = _json(related)
+        if any(len(value.encode("utf-8")) > 131072 for value in props.values()):
+            raise SbomExportError(LIMIT_ERROR)
+        try:
+            expected[ref] = validate_properties(props, kind=kind)
+        except ValueError:
+            raise SbomExportError("sbom_export_invalid") from None
+        label, expression = _license(declaration)
+        version = _safe_label(asset["version"])
+        name = _safe_label(asset["name"], "AI asset")
+        if format == "cyclonedx":
+            values = {"bom-ref":ref,"type":CDX_TYPES[kind],"name":name,"properties":_cdx_properties(props)}
+            if version is not None:
+                values["version"] = version
+            if expression:
+                values["licenses"] = [{"expression":expression}]
+            elif label:
+                values["licenses"] = [{"license":{"name":label}}]
+        else:
+            values = {"SPDXID":ref,"name":name,"downloadLocation":_UNAVAILABLE,"filesAnalyzed":False,
+                      "licenseDeclared":expression or _UNAVAILABLE,"licenseConcluded":_UNAVAILABLE,
+                      "copyrightText":_UNAVAILABLE,"primaryPackagePurpose":"OTHER","comment":_json(props)}
+            if version is not None:
+                values["versionInfo"] = version
+        packages[ref] = values
+    return packages,sorted(edges),expected
+
+
+def _verify_roundtrip(document, raw, format, edges, expected_ai=None):
     if len(raw) > MAX_BYTES:
         raise SbomExportError(LIMIT_ERROR)
     if format == "cyclonedx":
@@ -334,6 +400,9 @@ def _verify_roundtrip(document, raw, format, edges):
         or {n.instance_id: (n.name, n.version, n.purl) for n in observed.nodes} != expected
         or [(e.parent, e.child) for e in observed.edges] != edges
         or any(g.code not in _INFORMATIONAL_GAPS for g in observed.gaps)
+        or {n.instance_id:n.metadata for n in observed.nodes if n.metadata} != (expected_ai or {})
+        or (format == "spdx" and any(p.get("primaryPackagePurpose") != "OTHER"
+                                    for p in packages if p["SPDXID"] in (expected_ai or {})))
     ):
         raise SbomExportError("sbom_export_invalid")
 
@@ -360,7 +429,10 @@ def export_sbom(run: ScanRun, format: SbomFormat, *, tool_version: str, scan_mod
     else:
         facts["openguard:root_digest"] = run.project.root_digest.value
     stamp = timestamp.isoformat().replace("+00:00", "Z")
+    ai_packages, ai_edges, expected_ai = _ai_packages(run, format)
     signature = [facts, name, stamp, version, [_cdx_part(part) for part in parts], edges]
+    if ai_packages:
+        signature.append([list(ai_packages.values()), ai_edges])
     identity = sha256(_json(signature).encode()).hexdigest()
     if format == "cyclonedx":
         document = _cyclonedx(parts, edges, version, name, stamp, facts, identity)
@@ -369,6 +441,27 @@ def export_sbom(run: ScanRun, format: SbomFormat, *, tool_version: str, scan_mod
             raise SbomExportError(LIMIT_ERROR)
         spdx_time = timestamp.isoformat(timespec="seconds").replace("+00:00", "Z")
         document = _spdx(parts, edges, version, name, spdx_time, facts, identity)
+    if ai_packages:
+        if len(parts) + len(ai_packages) > MAX_NODES:
+            raise SbomExportError(LIMIT_ERROR)
+        if format == "cyclonedx":
+            document["components"].extend(ai_packages.values())
+            dependencies = {row["ref"]:row["dependsOn"] for row in document["dependencies"]}
+            dependencies.update({ref:[] for ref in ai_packages})
+            for parent,child in ai_edges:
+                dependencies[parent].append(child)
+            document["dependencies"] = [{"ref":ref,"dependsOn":sorted(children)}
+                                        for ref,children in sorted(dependencies.items())]
+        else:
+            document["packages"].extend(ai_packages.values())
+            document["documentDescribes"].extend(ai_packages)
+            document["relationships"].extend({"spdxElementId":_DOCUMENT,"relationshipType":"DESCRIBES",
+                                               "relatedSpdxElement":ref} for ref in ai_packages)
+            document["relationships"].extend({"spdxElementId":"SPDXRef-"+parent,"relationshipType":"DEPENDS_ON",
+                                               "relatedSpdxElement":"SPDXRef-"+child} for parent,child in ai_edges)
+            if len(document["relationships"]) > MAX_EDGES:
+                raise SbomExportError(LIMIT_ERROR)
+        edges = sorted(set(edges) | set(ai_edges))
     raw = (_json(document) + "\n").encode()
-    _verify_roundtrip(document, raw, format, edges)
+    _verify_roundtrip(document, raw, format, edges, expected_ai)
     return raw

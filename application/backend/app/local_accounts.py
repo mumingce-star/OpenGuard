@@ -40,6 +40,7 @@ SESSION_SECONDS = 12 * 60 * 60
 ANONYMOUS_SECONDS = 30 * 60
 AUTH_BODY_MAX_BYTES = 4096
 EXPRESSION_EVALUATION_PATH = "/api/v1/licenses/evaluate-expression"
+AI_LICENSE_RESOLVE_PATH = "/api/v1/rules/ai-licenses/resolve"
 
 
 def is_policy_write_path(path: str) -> bool:
@@ -379,7 +380,7 @@ class LocalAccountGateway:
         downstream_send = send
         if scope["path"] == "/api" or scope["path"].startswith("/api/"):
             private_read = scope["method"] == "GET" and re.fullmatch(
-                r"/api/v1/scans/[^/]+/(?:compliance-diff|sbom|sarif)", scope["path"],
+                r"/api/v1/scans/[^/]+/(?:compliance-diff|sbom|sarif|ai-compliance)", scope["path"],
             )
             cache = b"private, no-store" if private_read else b"no-store"
 
@@ -417,7 +418,7 @@ class LocalAccountGateway:
                     raise AuthError(401, "auth_login_required", "请先登录，再进入个人工作台。")
                 if method == "POST":
                     self._csrf(headers, session)
-                    permitted = (is_policy_write_path(path) or path in {EXPRESSION_EVALUATION_PATH, "/api/v1/assistant/conversations"}
+                    permitted = (is_policy_write_path(path) or path in {EXPRESSION_EVALUATION_PATH, AI_LICENSE_RESOLVE_PATH, "/api/v1/assistant/conversations"}
                                  or re.fullmatch(r"/api/v1/assistant/conversations/chat_[0-9a-f]{32}/messages", path)
                                  or re.fullmatch(r"/api/v1/assistant/conversations/chat_[0-9a-f]{32}/messages/[A-Za-z0-9_-]{8,100}/stop", path)
                                  or path == "/api/v1/scans" or re.fullmatch(r"/api/v1/scans/scn_[^/]+/assessments", path)

@@ -1,3 +1,4 @@
+import { AiComplianceWorkbench } from "../components/AiComplianceWorkbench";
 import { ScanModeBadge } from "../components/ScanModeNotice";
 import { ResourceFormatBadges } from "../components/ResourceFormatBadges";
 import { useDebouncedText } from "../hooks/useDebouncedText";
@@ -59,7 +60,8 @@ export function Resources({
     changeFilter("root", path);
   }
   const inventoryLink = ["q", "type", "risk", "unknown", "resource_id", "group", "root", "ecosystem", "detected_by", "resource_limit", "resource_offset"].some(key => !!query.get(key));
-  const dependencyView = canReadDependencies && (view === "dependencies" || (view !== "all" && !inventoryLink));
+  const aiView = canReadDependencies && view === "ai-compliance";
+  const dependencyView = canReadDependencies && !aiView && (view === "dependencies" || (view !== "all" && !inventoryLink));
   const inputQ = Array.from(query.get("q") ?? "").slice(0, 200).join("");
   const keyword = useDebouncedText(inputQ);
   const pageSize = query.get("resource_limit") === "50" ? 50 : 25;
@@ -75,7 +77,7 @@ export function Resources({
   const [attempt, setAttempt] = useState(0);
   const [localOverride, setLocalOverride] = useState(false);
   const [loaded, setLoaded] = useState<{ key: string; rows?: Resource[]; total?: number; error?: string; unavailable?: string }>();
-  const useServer = canReadDependencies && !dependencyView && !hasLocalFilters && !localOverride;
+  const useServer = canReadDependencies && !aiView && !dependencyView && !hasLocalFilters && !localOverride;
   const kind = wantedType === "Package" ? "component" : undefined;
   const options = useMemo<ResourceQuery>(() => ({
     limit: pageSize, offset: wantedOffset, rootPath: selectedRoot || undefined, kind, ecosystem, q: keyword,
@@ -97,7 +99,7 @@ export function Resources({
 
   const current = loaded?.key === requestKey && inputQ === keyword ? loaded : undefined;
   const local = !useServer || Boolean(current?.unavailable);
-  const localRows = local && !dependencyView ? snapshotResourceFilters(scan, new URLSearchParams({
+  const localRows = local && !aiView && !dependencyView ? snapshotResourceFilters(scan, new URLSearchParams({
     ...Object.fromEntries(query), q: keyword,
   }), selectedRoot) : [];
   const offset = local ? Math.min(wantedOffset, Math.floor(Math.max(0, localRows.length - 1) / pageSize) * pageSize) : wantedOffset;
@@ -149,7 +151,7 @@ export function Resources({
         }
       />
       <ScanModeBadge mode={scan.scanMode} />
-      {canReadDependencies && <RootCoverageMap scan={scan} selected={selectedRoot} onSelect={chooseRoot} />}
+      {canReadDependencies && !aiView && <RootCoverageMap scan={scan} selected={selectedRoot} onSelect={chooseRoot} />}
       {limits.length > 0 && <section className="og-resource-coverage" aria-label="多根扫描覆盖">
         <strong>{scan.status === "partial" ? "扫描部分完成" : "扫描覆盖限制"}</strong>
         <ul>{limits.map((diagnostic, index) => {
@@ -161,9 +163,13 @@ export function Resources({
       </section>}
       {canReadDependencies && <nav className="og-tabs" aria-label="资源视图">
         <button type="button" aria-pressed={dependencyView} onClick={() => filter("resource_view", "dependencies")}>依赖证据</button>
-        <button type="button" aria-pressed={!dependencyView} onClick={() => filter("resource_view", "all")}>全部资源</button>
+        <button type="button" aria-pressed={!dependencyView && !aiView} onClick={() => filter("resource_view", "all")}>全部资源</button>
+        <button type="button" aria-pressed={aiView} onClick={() => filter("resource_view", "ai-compliance")}>AI 资产合规</button>
       </nav>}
-      {dependencyView ? <DependencyEvidencePanel key={scan.id} scan={scan} /> : <>
+      {aiView ? <AiComplianceWorkbench key={scan.id} scan={scan} openResource={id => {
+        filter("resource_view", "all");
+        selectResource(id);
+      }} /> : dependencyView ? <DependencyEvidencePanel key={scan.id} scan={scan} /> : <>
       <div className="og-filters">
         <label className="og-field og-search-field">
           <span>搜索资源</span>

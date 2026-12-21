@@ -1,6 +1,6 @@
-# OpenGuard v3.3.0 资源与第三方归属
+# OpenGuard v3.4.0 资源与第三方归属
 
-工程基线为 `20a7c85c9162ea02d0b6434e81fdd7138c960e3c`。本轮修复清理时序测试并完成 CI 与冻结验证。两份依赖锁原字节保持，新增第三方运行时依赖为 0。 [Git 树摘要](VERSION.json) · [文件摘要](FILE_HASHES.json)
+工程基线为 `10fb2d51dbccf9c78510bdd10e73acd777d43759`。在 `63f7e0f` 基础上完成全站 Forest-Sage 设计系统统一重构并同步预构建 Web 产物，重跑官方工作流与本地冻结验证。两份依赖锁原字节保持，新增第三方运行时依赖为 0。 [Git 树摘要](VERSION.json) · [文件摘要](FILE_HASHES.json)
 
 ## 自有代码及第三方组件
 
@@ -16,17 +16,17 @@
 
 ## Web 产物清单
 
-八份 Web 文件共 1,453,958 B，Git tree 为 `c0bcff55dc9dbf618d13f3c49ff26299085a4f25`。同锁离线重建与前端专班产物逐件一致。Playwright Core 1.62.1 与 Chrome 158 用于隔离测试。
+八份 Web 文件共 1,590,686 B，Git tree 为 `7cc45070416430f2353762fab5d241dda14b548e`。离线复验使用仓库发布入口的 Vite 生产配置，八件产物与工作树同步产物逐字节一致。终版以 Playwright Core 1.62.1 和 Google Chrome 159.0.8154.110 完成隔离导航和多视口实测。FRONTEND_V3.4 的历史验收记录使用 Chrome 158。
 
 | 包内路径 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| `web/about.html` | 898 | `5e2fceab3bf8bb3c626a64f0a151fde6fff1cbcbb63886380641234c0d09cfb7` |
-| `web/assets/main-BGXdddAs.js` | 425,079 | `c66d9f3ff75b674b325b4ea7d7559c257813834dc85167e952a0aea5661d7c62` |
-| `web/assets/main-Ca4W1nGP.css` | 455,559 | `80ce7403a232e20521ae5f50f12515d6e2a74081e217d69808eb492a2d21bc00` |
+| `web/about.html` | 898 | `d248b422120f840a0c45986f5ad967a5cb7401ff5dc8f4477a54997cacf21558` |
+| `web/assets/main-B0295qWL.js` | 453,433 | `350b61711e8e654e410e06e35a6edec912cf99697f42b29d2988370475e61bc8` |
+| `web/assets/main-B9As0XAY.css` | 550,188 | `8a2dec1116f5f7dc5703a408093c0dc252d05de0ef352350eb1a71b868684d2e` |
+| `web/assets/p2-workbench-2jC_IaEq.js` | 339,586 | `70b1055de9ae75c6331b808f3774497b60cccdd575a095c1e5540261c79dba93` |
 | `web/assets/p2-workbench-BpK-WfaC.css` | 50,269 | `52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2` |
-| `web/assets/p2-workbench-CFo17set.js` | 325,841 | `db79f12abf87294709b45c10e15b6bc5c917b26bd87c87a2801fa5e4d223621e` |
 | `web/assets/react-runtime-YahHAMAi.js` | 189,620 | `c5f08825cdca736a015fe6303f97a64ec1e4511a38b5f2f6f589ecb35e815c65` |
-| `web/index.html` | 898 | `5e2fceab3bf8bb3c626a64f0a151fde6fff1cbcbb63886380641234c0d09cfb7` |
+| `web/index.html` | 898 | `d248b422120f840a0c45986f5ad967a5cb7401ff5dc8f4477a54997cacf21558` |
 | `web/third-party-licenses.txt` | 5,794 | `6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53` |
 
 ## 归档契约
@@ -55,7 +55,7 @@
 
 ### 工作台实证快照
 
-[封存实证快照](application/benchmarks/verified_evidence_summary.json) 为 5,158 B，SHA-256 `263bcc784b237c50f739589e7ed5fe86a0e6dd9c96badea116ab11bbd5ec7750`。该文件只读提供既往基准、模型消融和浏览器实测，TASK90B 只用确定性替身。本轮保留原考卷、分割标签、义务规则及清单摘要。
+[封存实证快照](application/benchmarks/verified_evidence_summary.json) 为 5,158 B，SHA-256 `263bcc784b237c50f739589e7ed5fe86a0e6dd9c96badea116ab11bbd5ec7750`。该文件只读提供既往基准、模型消融和浏览器实测，当前冻结门禁只用确定性替身。本轮保留原考卷、分割标签、义务规则及清单摘要。
 
 ## Copyleft 全文测试夹具
 
@@ -92,6 +92,9 @@ Owner 仅批准下表六项继续作为上述固定上游 bundle 的嵌套内容
 
 [义务规则文件](application/rules/license-obligations.yaml)的规则集为 `2026.12.1`，共 40 条规则，SHA-256 为 `e859ed1ad35b08f7c84eda5937ff5759cd1e9165d5447241067153e6d13c1b4a`。
 
+
+独立 AI 许可规则文件 [ai-asset-licenses.yaml](application/rules/ai-asset-licenses.yaml) 为 30,717 B。规则版本 `2026.12.08-ai.1`，20 项许可与七维条款。文件 SHA-256 `7255c63463043613a5ff782e34d01ea0b5aa717f38bbe78d92ab52cd9118c765`，规范规则数组 SHA-256 `447626c7a49341f3a16c4d8562f967287eed233f9abafdfbf06bd29df801d317`。规则解析沿用现有锁定依赖与标准库。
+
 ## DevOps 接入与本地状态
 
 `action.yml` 是可复用 Composite GitHub Action，`deployment/action_runner.py` 提供单次离线扫描，`deployment/examples/openguard-pr-gate.yml` 提供下游示例。运行所需第三方依赖仍由既有锁文件约束。
@@ -100,6 +103,6 @@ Owner 仅批准下表六项继续作为上述固定上游 bundle 的嵌套内容
 
 ## 固定可选模型与数据边界
 
-固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。本轮离线启动、扫描、评估及 TASK90B v3.3.0 冻结冷验调用模型 0 次。TASK74B 包外真机复消融在固定本机身份下完成 44 次真实生成，22 个开发例的 A2 全部首次采纳。原件位于 `output/releases/v2.10-task74b/ablation_live/ablation.json`，未随包分发。TASK69B 已在隔离环境使用该固定身份完成 22 个开发病例的真机消融，41 次真实生成均记录在包外 `output/releases/v2.9-task69b/`。TASK50 的结构化输出门禁使用确定性替身。
+固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。本轮离线启动、扫描、评估及 v3.4.0 冻结冷验调用模型 0 次。TASK74B 包外真机复消融在固定本机身份下完成 44 次真实生成，22 个开发例的 A2 全部首次采纳。原件位于 `output/releases/v2.10-task74b/ablation_live/ablation.json`，未随包分发。TASK69B 已在隔离环境使用该固定身份完成 22 个开发病例的真机消融，41 次真实生成均记录在包外 `output/releases/v2.9-task69b/`。TASK50 的结构化输出门禁使用确定性替身。
 
 ZIP 仅包含清单绑定的跟踪文件与清单本身。Git 管理目录、依赖缓存、个人运行数据、账号数据库、私有日志、模型权重及旧界面媒体均排除。测试源码里的合成路径和密钥格式只用于验证拒收。Chrome 截图、评测原始交换、测试记录和临时数据均位于包外。

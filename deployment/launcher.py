@@ -613,9 +613,10 @@ def _run_headless_scan(args, raw_scan_args):
         return 2
     try:
         uses = ("commercial", "distributed", "modified", "network_service")
-        selected = _scan_selection(args.usage, set(uses))
-        usage = dict.fromkeys(uses, False)
-        usage.update(dict.fromkeys(selected, True))
+        ai_uses = ("commercial", "training", "redistributed_assets", "distributed")
+        selected = _scan_selection(args.usage, set(uses) | set(ai_uses))
+        usage = {name:name in selected for name in uses}
+        scan_usage = usage | {name:True for name in ("training","redistributed_assets") if name in selected}
         fail_on = _scan_selection(args.fail_on, {"conflict", "copyleft", "partial", "incompatible", "policy"})
         require_platform()
     except (ValueError, RuntimeError):
@@ -637,6 +638,7 @@ def _run_headless_scan(args, raw_scan_args):
     try:
         use_package_backend()
         from app.headless_scan import HeadlessScanError, scan_target
+        from app.domain.usage import UsageDeclaration
         from app.baseline_diff import attach_baseline_diff, incremental_gate
         from app.baseline_input import MAX_BASELINE_FILE_BYTES, load_baseline_report
         from app.headless_scan_report import build_report, render_report
@@ -653,12 +655,13 @@ def _run_headless_scan(args, raw_scan_args):
         policy_document = _read_scan_document(args.policy, MAX_POLICY_FILE_BYTES, load_policy_document, "invalid_policy")
         waiver_bundle = _read_scan_document(args.waivers, MAX_WAIVER_FILE_BYTES, load_waiver_bundle, "invalid_waivers")
         baseline = _read_scan_document(args.baseline, MAX_BASELINE_FILE_BYTES, load_baseline_report, "invalid_baseline")
-        case = scan_target(Path(args.target), usage=usage, package_root=ROOT, single_root=args.single_root)
+        case = scan_target(Path(args.target), usage=scan_usage, package_root=ROOT, single_root=args.single_root)
         document = build_report(
             case.run, input_kind=case.kind, input_name=case.name, input_sha256=case.sha256,
             excluded_dirs=case.excluded_dirs, usage=usage, license_files=case.license_files,
             fail_on=fail_on, skipped_entries=case.skipped_entries, target_license=normalized_target,
             organization_policy=policy_document, waivers=waiver_bundle, single_root=args.single_root,
+            ai_usage=UsageDeclaration(**{name:True for name in ai_uses if name in selected}),
         )
         if baseline is not None:
             document = attach_baseline_diff(document, baseline)

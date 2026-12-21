@@ -12,8 +12,11 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
+from app.ai_asset_facts import BOM_PRODUCER
+from app.ai_bom import LICENSE, LINEAGE, TYPE
+from app.scan_report_safety import public_workbench_text
 from app.domain.models import (
-    Component, DetectionMethod, Evidence, EvidenceKind, HashValue,
+    AIAsset, Component, DetectionMethod, Evidence, EvidenceKind, HashValue,
     ProducerRef, ProducerType, VerificationStatus,
 )
 from app.ingestion import ReadOnlyScanSession
@@ -59,6 +62,7 @@ class ObservationMapping:
     source_path: str = ""
     source_sha256: str = ""
     root: RootObservation | None = None
+    ai_assets: tuple[AIAsset, ...] = ()
 
 
 _GO_SUBJECT_SOURCES = {
@@ -222,6 +226,8 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
         material = json.dumps([root, path, result.source_sha256, result.format, key], separators=(",", ":"))
         return f"{prefix}_{uuid.uuid5(_NAMESPACE, material)}"
     components, evidence, gaps, identities = [], [], list(result.gaps), {}
+    ai_assets = []
+    ai_nodes = {node.instance_id for node in result.nodes if TYPE in dict(node.metadata)}
     kind = result.format.split("/", 1)[0]
     source_kind = ("sbom" if result.format.startswith(("cyclonedx-", "spdx-"))
                    else "manifest" if kind in MANIFEST_FORMATS else "lock")
@@ -234,6 +240,31 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
     for node in result.nodes:
         if len(node.name) > 200 or node.version is not None and len(node.version) > 200 or len(node.locator) > 2048:
             gaps.append(Gap("component_contract_limit", node.locator)); continue
+        if node.instance_id in ai_nodes:
+            metadata = dict(node.metadata)
+            name = public_workbench_text(node.name, "BOM AI 资产")
+            observed = [("type", metadata[TYPE])]
+            if LICENSE in metadata:
+                observed.append(("reported_license", metadata[LICENSE]))
+            for edge in json.loads(metadata.get(LINEAGE,"[]")):
+                target = public_workbench_text(edge["target_ref"])
+                if target:
+                    observed.append((edge["kind"], target))
+            ids = []
+            for i, (field,value) in enumerate(observed):
+                evidence_id = identifier("evd", [node.locator, "ai-bom", i])
+                evidence.append(Evidence(
+                    id=evidence_id,kind="manifest_field",locator=path,
+                    excerpt=json.dumps({"field":field,"value":value},ensure_ascii=False,separators=(",",":")),
+                    content_hash={"algorithm":"sha256","value":result.source_sha256},
+                    detected_by="manifest_parser",producer=BOM_PRODUCER,
+                    observed_at=observed_at,verification_status="pending",
+                ))
+                ids.append(evidence_id)
+            ai_assets.append(AIAsset(id=identifier("ast",node.instance_id),asset_type=metadata[TYPE],name=name,
+                                     version=public_workbench_text(node.version),provider="sbom",
+                                     evidence_ids=ids,detected_by=["manifest_parser"],confidence=0.8))
+            continue
         component_id, evidence_id = identifier("cmp", node.instance_id), identifier("evd", node.locator)
         identities[node.instance_id] = component_id
         line = int(node.locator.rsplit("#L", 1)[1]) if result.format.startswith("spdx-tag-value/") else None
@@ -261,6 +292,8 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
         ))
     edges = []
     for edge in result.edges:
+        if edge.parent in ai_nodes or edge.child in ai_nodes:
+            continue
         if edge.child not in identities or edge.parent not in identities and edge.parent not in importers:
             gaps.append(Gap("mapped_edge_endpoint_missing", edge.locator))
         else:
@@ -279,4 +312,4 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
                     gaps.append(Gap("lock_edge_location_unverified", path))
     return ObservationMapping(tuple(components), tuple(evidence), tuple(edges),
                               tuple(sorted(set(gaps))), "partial" if gaps else "complete",
-                              format, result.source_path, result.source_sha256, result.root)
+                              format, result.source_path, result.source_sha256, result.root, tuple(ai_assets))

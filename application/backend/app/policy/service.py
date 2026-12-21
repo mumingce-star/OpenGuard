@@ -59,8 +59,17 @@ class PolicyService:
         _, compat = scan_compatibility_baselines(
             run, usage=usage, normalized_target=target, root_license_checks=checks, policy=document,
         )
+        ai_assets = ()
+        if document is not None and document.ai_asset_rules:
+            from app.ai_compliance import build_ai_compliance
+            from app.ai_asset_rules import AiRulesUnavailable
+            try:
+                ai_assets = build_ai_compliance(run)["assets"]
+            except AiRulesUnavailable:
+                raise ApiError(status_code=503, code="ai_rules_unavailable",
+                               message="AI 许可目录暂时无法读取。", reason="ai_rules_unavailable") from None
         overlay = evaluate_policy(
             compat, policy=document, waivers=waivers, root_license_checks=checks,
-            diagnostics=run.errors, policy_version_id=policy.version_id if policy else None, now=now,
+            diagnostics=run.errors, policy_version_id=policy.version_id if policy else None, now=now, ai_assets=ai_assets,
         )
         return PolicyEvaluationResponse(scan_ref=scans._scan_ref(stored), **overlay)

@@ -5,20 +5,16 @@ import type { ResourceProfileState } from "../types/p1ResourceProfile";
 import { getResourceProfile, refreshResourceProfile } from "../services/p1ResourceProfiles";
 import { evidenceSources, resourceCardFacts } from "../services/resourceCardPresentation";
 import { HelpTip, LoadingDots } from "./ui";
+import type { AiAsset } from "../services/aiCompliance";
+import { AiChecklist, AiClauseRows, AiEvidenceLocation, AiEvidenceRow, AiReference, AiRiskBadge, AiTags, aiTypeNames } from "./AiComplianceDetails";
 
 function FactBadge({ value }: { value: keyof typeof factVerificationLabels }) {
   return <span className={`og-fact-status ${value}`}>{factVerificationLabels[value]}</span>;
 }
 
-export function AIResourceCard({
-  scan,
-  resource,
-  onEvidence,
-}: {
-  scan: Scan;
-  resource: Resource;
-  onEvidence: () => void;
-}) {
+type ProfileCard = { scan: Scan; resource: Resource; onEvidence?: () => void; complianceView?: boolean; onProfileUpdated?: () => void };
+
+function ProfileResourceCard({ scan, resource, onEvidence, complianceView, onProfileUpdated }: ProfileCard) {
   const [attempt, setAttempt] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState("");
@@ -65,6 +61,7 @@ export function AIResourceCard({
         setRefreshMessage(`真实元数据观测已保存 · ${item.observation_id}`);
         refreshKey.current = crypto.randomUUID();
         setAttempt(value => value + 1);
+        onProfileUpdated?.();
       } else {
         setRefreshMessage(`刷新未生成可信观测${item?.error_code ? `：${item.error_code}` : ""}；原状态保持不变。`);
       }
@@ -108,11 +105,11 @@ export function AIResourceCard({
         </section>
       </div>
 
-      <div className="og-ai-resource-relation">
+      {!complianceView && <div className="og-ai-resource-relation">
         <span>模型与数据集关联</span>
         <strong>未获取</strong>
         <small>当前公共 API 未提供模型—数据集事实关系；不会按名称、provider 或 URL 推断。</small>
-      </div>
+      </div>}
 
       <div className={`og-profile-state ${profileState.status}`}>
         <span>Resource Profile</span>
@@ -167,4 +164,77 @@ export function AIResourceCard({
       </footer>
     </article>
   );
+}
+
+type ComplianceCard = {
+  scan: Scan; asset: AiAsset; resource?: Resource; onEvidence?: () => void; onProfileUpdated?: () => void;
+};
+
+function ComplianceAssetCard({ scan, asset, resource, onEvidence, onProfileUpdated }: ComplianceCard) {
+  const [showProfile, setShowProfile] = useState(false);
+  return <article className="og-v34-asset" data-ai-asset={asset.asset_id}>
+    <header>
+      <div><small>{aiTypeNames[asset.asset_type]}</small><h3>{asset.name}</h3></div>
+      <AiRiskBadge risk={asset.risk_level} />
+    </header>
+    <dl className="og-v34-facts">
+      <div><dt>规范许可</dt><dd><code data-ai-license="">{asset.resolved_license}</code></dd></div>
+      <div><dt>已观测目录</dt><dd>{asset.root_path === "" ? "仓顶" : asset.root_path ?? "未记录唯一根目录"}</dd></div>
+      <div><dt>来源</dt><dd>{asset.provider ?? "未记录"}</dd></div>
+      <div><dt>版本</dt><dd>{asset.version ?? "未记录"}</dd></div>
+      <div><dt>血缘</dt><dd>{asset.lineage_status === "declared" ? "有显式声明，见本页血缘记录" : "未声明关联"}</dd></div>
+    </dl>
+    <AiTags values={asset.risk_tags} />
+    <p className="og-v34-action"><strong>优先核对</strong> {asset.next_action}</p>
+    {asset.conflicts.map(conflict => <section className="og-v34-conflict" key={conflict.code} data-ai-conflict>
+      <h4><code>{conflict.code}</code>（不可豁免）</h4>
+      <ul>{conflict.parties.map(party => <li key={party.evidence_id}>
+        <p><strong>{party.license_id}</strong> · 原始值 <code>{party.raw_value}</code> · {party.source_format}</p>
+        <AiEvidenceLocation row={party} />
+      </li>)}</ul>
+    </section>)}
+    <details className="og-v34-disclosure">
+      <summary>查看核验清单、条款与证据</summary>
+      <p>资产 ID <code>{asset.asset_id}</code></p>
+      <AiChecklist items={asset.checklist} />
+      {asset.rules_matched && <>
+        <h4>七维许可条款</h4>
+        <p>规则版本 <code>{asset.rules_matched.ruleset_version}</code></p>
+        <AiReference source={asset.rules_matched.reference} />
+        <AiClauseRows clauses={asset.rules_matched} />
+      </>}
+      {!asset.conflicts.length && asset.license_claims.length > 0 && <details>
+        <summary>本地许可声明（{asset.license_claims.length}）</summary>
+        <ul>{asset.license_claims.map(claim => <li key={claim.evidence_id}>
+          <p><code>{claim.license_id}</code> · 原始值 <code>{claim.raw_value}</code> · {claim.source_format}</p>
+          <AiEvidenceLocation row={claim} />
+        </li>)}</ul>
+      </details>}
+      {asset.coverage_gaps.length > 0 && <section className="og-v34-gap" data-ai-coverage-gaps>
+        <h4>覆盖缺口（{asset.coverage_gaps.length}）</h4>
+        <ul>{asset.coverage_gaps.map(row => <AiEvidenceRow key={row.evidence_id} row={row} />)}</ul>
+      </section>}
+      <details>
+        <summary>本地证据（{asset.evidence.length}）</summary>
+        {asset.evidence.length ? <ul>{asset.evidence.map(row => <AiEvidenceRow key={row.evidence_id} row={row} />)}</ul> : <p>本次扫描未记录本地证据。</p>}
+      </details>
+    </details>
+    {asset.remote_unverified_observations.length > 0 && <aside className="og-v34-remote" data-ai-remote-observations aria-label="远端观测声明（待核验）">
+      <h4>{asset.remote_unverified_observations[0].label}</h4>
+      <p>本地规范许可 <code>{asset.resolved_license}</code>。请核对公开观测与本次扫描原件的对应关系。</p>
+      <details>
+        <summary>查看观测明细（{asset.remote_unverified_observations.length}）</summary>
+        {asset.remote_unverified_observations.map((row, index) => <pre key={index}>{JSON.stringify(row.observation, null, 2)}</pre>)}
+      </details>
+    </aside>}
+    {resource && <details className="og-v34-disclosure" onToggle={event => setShowProfile(event.currentTarget.open)}>
+      <summary>查看 Resource Profile</summary>
+      {showProfile && <ProfileResourceCard scan={scan} resource={resource} onEvidence={onEvidence}
+        complianceView onProfileUpdated={onProfileUpdated} />}
+    </details>}
+  </article>;
+}
+
+export function AIResourceCard(props: ProfileCard | ComplianceCard) {
+  return "asset" in props ? <ComplianceAssetCard {...props} /> : <ProfileResourceCard {...props} />;
 }

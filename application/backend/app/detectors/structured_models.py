@@ -6,8 +6,23 @@ import json
 import re
 import tomllib
 
+from app.scan_report_safety import public_workbench_text
+
 # These are SDK call contracts, not model, file or benchmark allowlists.
 _CALLS = {
+    'vllm.LLM': ('model', 'model', 'huggingface'),
+    'vllm.entrypoints.llm.LLM': ('model', 'model', 'huggingface'),
+    'vllm.AsyncEngineArgs': ('model', 'model', 'huggingface'),
+    'ollama.chat': ('model', 'model', 'ollama'),
+    'ollama.generate': ('model', 'model', 'ollama'),
+    'ollama.embed': ('model', 'model', 'ollama'),
+    'ollama.show': ('model', 'model', 'ollama'),
+    'huggingface_hub.snapshot_download': ('model', 'repo_id', 'huggingface'),
+    'huggingface_hub.hf_hub_download': ('model', 'repo_id', 'huggingface'),
+    'modelscope.snapshot_download': ('model', 'model_id', 'modelscope'),
+    'modelscope.hub.snapshot_download.snapshot_download': ('model', 'model_id', 'modelscope'),
+    'modelscope.MsDataset.load': ('dataset', 'dataset_name', 'modelscope'),
+    'modelscope.msdatasets.MsDataset.load': ('dataset', 'dataset_name', 'modelscope'),
     'smolagents.InferenceClientModel': ('model', 'model_id', 'huggingface'),
     'smolagents.TransformersModel': ('model', 'model_id', 'huggingface'),
     'litellm.anthropic.messages.acreate': ('model', 'model', 'anthropic'),
@@ -130,8 +145,12 @@ def _call_contract(imported, attrs):
     qualified = '.'.join([imported, *attrs])
     if qualified in _CALLS:
         return _CALLS[qualified]
-    if attrs and attrs[-1] == 'from_pretrained' and (imported == 'transformers' or imported.startswith('transformers.')):
-        return 'model', 'pretrained_model_name_or_path', 'huggingface'
+    if attrs and attrs[-1] == 'from_pretrained':
+        package = imported.split('.', 1)[0]
+        if package == 'modelscope':
+            return 'model', 'model_name_or_path', 'modelscope'
+        if package in {'transformers', 'diffusers', 'peft'}:
+            return 'model', 'pretrained_model_name_or_path', 'huggingface'
     if qualified == 'datasets.load_dataset':
         return 'dataset', 'path', 'huggingface'
     return None
@@ -171,6 +190,14 @@ def _python_asset_references(locator, text):
             if rule is None:
                 continue
             asset_type, parameter, provider = rule
+            qualified = '.'.join([imported, *path[1]])
+            if qualified in {'huggingface_hub.snapshot_download', 'huggingface_hub.hf_hub_download'}:
+                kinds = [kw.value for kw in node.keywords if kw.arg == 'repo_type']
+                if kinds:
+                    if (len(kinds) != 1 or not isinstance(kinds[0], ast.Constant)
+                            or kinds[0].value not in ('model', 'dataset', None)):
+                        continue
+                    asset_type = kinds[0].value or 'model'
             if asset_type == 'api':
                 # An SDK constructor has no resource-name argument.  Keep the
                 # provider as its stable identity and never expose constructor
@@ -205,7 +232,7 @@ def _python_asset_references(locator, text):
             if not isinstance(literal, ast.Constant) or not isinstance(literal.value, str):
                 continue
             name = literal.value
-            if not _valid_name(provider, name):
+            if not _valid_name(provider, name) or public_workbench_text(name) is None:
                 continue
             yield asset_type, provider, name, literal.lineno + offset, (literal.end_lineno or literal.lineno) + offset, ('example_reference' if locator.endswith('.md') else 'actual_call')
 

@@ -1,3 +1,4 @@
+import { AiLicenseWorkbench } from "./AiLicenseWorkbench";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { SpdxSyntaxTree } from "../components/SpdxSyntaxTree";
 import { Header, LoadingDots, ReadFailure } from "../components/ui";
@@ -134,7 +135,7 @@ function ExpressionWorkbench({ targets }: { targets: string[] }) {
   </section>;
 }
 
-export function RulesWorkbench() {
+function SoftwareRulesWorkbench() {
   const [q, setQuery] = useState("");
   const [severity, setSeverity] = useState<RuleFilters["severity"]>();
   const [action, setAction] = useState("");
@@ -158,8 +159,7 @@ export function RulesWorkbench() {
     return () => controller.abort();
   }, [settled, severity, action, attempt]);
 
-  return <div className="og-v32-workbench">
-    <Header title="规则与 SPDX" description="查阅冻结义务规则，使用当前账号提交无状态 SPDX 试算。" />
+  return <>
     <p className="og-v32-legal">{legalDisclaimer}</p>
     <div className="og-v32-tools-layout">
       <section className="og-v32-card" aria-labelledby="rules-catalog-title">
@@ -188,5 +188,17 @@ export function RulesWorkbench() {
       </section>
       <ExpressionWorkbench targets={catalog?.supported_targets ?? []} />
     </div>
+  </>;
+}
+
+export function RulesWorkbench() {
+  const [ai, setAi] = useState(false);
+  return <div className="og-v32-workbench">
+    <Header title="规则与 SPDX" description="查阅软件义务规则、AI 许可条款并试算当前用途。" />
+    <nav className="og-tabs" aria-label="许可规则目录">
+      <button type="button" aria-pressed={!ai} onClick={() => setAi(false)}>软件规则与 SPDX</button>
+      <button type="button" aria-pressed={ai} onClick={() => setAi(true)}>AI 模型与数据集许可</button>
+    </nav>
+    {ai ? <AiLicenseWorkbench /> : <SoftwareRulesWorkbench />}
   </div>;
 }

@@ -300,7 +300,7 @@ def build_dependency_plan(
         mappings = [*(lane.mapping for lane in lanes if lane.mapping is not None), *observations]
         discovery = state.consumer_result.discovery
         omitted = discovery.omitted if discovery is not None else ()
-        if not mappings and not omitted:
+        if not mappings and not omitted and not (state.consumer_result.ai_scan and state.consumer_result.ai_scan.assets):
             fail("dependency_scan_failed", "Dependency scanning failed.")
         components = _deduplicate([item for mapping in mappings for item in mapping.components])
         evidence = _deduplicate([item for mapping in mappings for item in mapping.evidence])

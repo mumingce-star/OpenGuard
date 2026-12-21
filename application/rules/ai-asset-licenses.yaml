@@ -1,0 +1,870 @@
+{
+  "ruleset_version": "2026.12.08-ai.1",
+  "rules_sha256": "447626c7a49341f3a16c4d8562f967287eed233f9abafdfbf06bd29df801d317",
+  "rules": [
+    {
+      "id": "Apache-2.0",
+      "aliases": [
+        "Apache License",
+        "Apache License 2.0",
+        "Apache License, Version 2.0",
+        "apache2"
+      ],
+      "reference": {
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "risk_tags": [],
+      "clauses": {
+        "commercial_use": {
+          "condition": "standard",
+          "note": "请核对适用版本的许可原文。"
+        },
+        "derivative_and_retraining": {
+          "condition": "with_terms",
+          "note": "请保留适用声明并记录修改。"
+        },
+        "redistribution_share_alike": {
+          "condition": "preserve_notice",
+          "note": "对外提供时请保留协议副本、署名和适用通知。"
+        },
+        "attribution_prefix_required": {
+          "condition": "notice",
+          "note": "请在交付包核对署名、版权声明和通知。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "verification_checklist": [
+          "请核对协议副本、现有 NOTICE 与修改声明的交付位置。"
+        ]
+      }
+    },
+    {
+      "id": "MIT",
+      "aliases": [
+        "MIT License",
+        "The MIT License"
+      ],
+      "reference": {
+        "url": "https://spdx.org/licenses/MIT.html"
+      },
+      "risk_tags": [],
+      "clauses": {
+        "commercial_use": {
+          "condition": "standard",
+          "note": "请核对适用版本的许可原文。"
+        },
+        "derivative_and_retraining": {
+          "condition": "with_terms",
+          "note": "请在修改副本保留版权和许可声明。"
+        },
+        "redistribution_share_alike": {
+          "condition": "preserve_notice",
+          "note": "对外提供时请保留协议副本、署名和适用通知。"
+        },
+        "attribution_prefix_required": {
+          "condition": "notice",
+          "note": "请在交付包核对署名、版权声明和通知。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "verification_checklist": [
+          "请在交付副本核对版权与许可声明。"
+        ]
+      }
+    },
+    {
+      "id": "CC0-1.0",
+      "aliases": [
+        "CC0",
+        "CC0 1.0 Universal",
+        "https://creativecommons.org/publicdomain/zero/1.0/"
+      ],
+      "reference": {
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode"
+      },
+      "risk_tags": [],
+      "clauses": {
+        "commercial_use": {
+          "condition": "standard",
+          "note": "此条目标记 CC0 文书。请核对资产适用范围。"
+        },
+        "derivative_and_retraining": {
+          "condition": "with_terms",
+          "note": "请核对数据权利、适用范围和交付材料。"
+        },
+        "redistribution_share_alike": {
+          "condition": "source_identity",
+          "note": "请保留所使用资产的来源标识。"
+        },
+        "attribution_prefix_required": {
+          "condition": "none_stated",
+          "note": "可保留来源和 CC0 文书以便复核。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "verification_checklist": [
+          "请核对资产随附的许可版本和本次用途。"
+        ]
+      }
+    },
+    {
+      "id": "Llama-2-Community",
+      "aliases": [
+        "llama2",
+        "llama-2",
+        "Llama 2 Community License",
+        "Llama 2 Community License Agreement"
+      ],
+      "reference": {
+        "url": "https://github.com/meta-llama/llama/blob/main/LICENSE",
+        "git_blob_sha1": "28c98e84dac7bd636ece3be71bdb680533d1494b"
+      },
+      "risk_tags": [
+        "use_restriction"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "conditional",
+          "note": "请核对商业条件及 7 亿月活门槛。"
+        },
+        "derivative_and_retraining": {
+          "condition": "llama2_output_restriction",
+          "note": "请按 1.b.v 核对材料或输出用于改进其他大模型的限制及 Llama 2 衍生例外。"
+        },
+        "redistribution_share_alike": {
+          "condition": "preserve_notice",
+          "note": "对外提供时请保留协议副本、署名和适用通知。"
+        },
+        "attribution_prefix_required": {
+          "condition": "notice",
+          "note": "请在交付包核对署名、版权声明和通知。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "aup",
+          "note": "请核对该版本可接受用途政策与实际用途。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "scale_threshold",
+          "note": "请核对商业许可门槛及版本原文。协议记录 7 亿月活条件。"
+        },
+        "verification_checklist": [
+          "请核对适用协议、Llama 2 Notice 和 1.b.v 再训练范围。"
+        ]
+      }
+    },
+    {
+      "id": "Llama-3.1-Community",
+      "aliases": [
+        "llama3.1",
+        "llama-3.1",
+        "Llama 3.1 Community License",
+        "Llama 3.1 Community License Agreement"
+      ],
+      "reference": {
+        "url": "https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/LICENSE",
+        "git_blob_sha1": "32a414bbefb034d695881ec36996406fef6bb941"
+      },
+      "risk_tags": [
+        "use_restriction"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "conditional",
+          "note": "请核对商业条件及 7 亿月活门槛。"
+        },
+        "derivative_and_retraining": {
+          "condition": "distribution_naming_condition",
+          "note": "使用材料或输出训练或改进模型时，请核对对外提供该模型所附的版本条件。"
+        },
+        "redistribution_share_alike": {
+          "condition": "preserve_notice",
+          "note": "对外提供时请核对适用协议副本与 Llama 3.1 Notice。"
+        },
+        "attribution_prefix_required": {
+          "condition": "prominent_mark_and_prefix",
+          "note": "请核对 Built with Llama 展示，以及对外提供所训练或改进模型时的 Llama 命名前缀。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "aup",
+          "note": "请核对该版本可接受用途政策与实际用途。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "scale_threshold",
+          "note": "请核对商业许可门槛及版本原文。协议记录 7 亿月活条件。"
+        },
+        "verification_checklist": [
+          "请在交付清单核对 Llama 3.1 Notice、协议及 Built with Llama 的展示位置。"
+        ]
+      }
+    },
+    {
+      "id": "Llama-3.2-Community",
+      "aliases": [
+        "llama3.2",
+        "llama-3.2",
+        "Llama 3.2 Community License",
+        "Llama 3.2 Community License Agreement"
+      ],
+      "reference": {
+        "url": "https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/LICENSE",
+        "git_blob_sha1": "83f13c3a5da0106959dd8cbee0eecfd4e6cef3d2"
+      },
+      "risk_tags": [
+        "use_restriction"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "conditional",
+          "note": "请核对商业条件及 7 亿月活门槛。"
+        },
+        "derivative_and_retraining": {
+          "condition": "distribution_naming_condition",
+          "note": "使用材料或输出训练或改进模型时，请核对对外提供该模型所附的版本条件。"
+        },
+        "redistribution_share_alike": {
+          "condition": "preserve_notice",
+          "note": "对外提供时请核对适用协议副本与 Llama 3.2 Notice。"
+        },
+        "attribution_prefix_required": {
+          "condition": "prominent_mark_and_prefix",
+          "note": "请核对 Built with Llama 展示，以及对外提供所训练或改进模型时的 Llama 命名前缀。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "aup",
+          "note": "请核对多模态模型在欧盟的地区范围和下游产品终端用户例外。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "scale_and_territory",
+          "note": "请核对 7 亿月活门槛及多模态模型的欧盟授权范围。"
+        },
+        "verification_checklist": [
+          "请在交付清单核对 Llama 3.2 Notice、协议及 Built with Llama 的展示位置。",
+          "请按 Llama 3.2 AUP 核对多模态模型的欧盟地域条款和终端用户例外。"
+        ]
+      }
+    },
+    {
+      "id": "Llama-3.3-Community",
+      "aliases": [
+        "llama3.3",
+        "llama-3.3",
+        "Llama 3.3 Community License",
+        "Llama 3.3 Community License Agreement"
+      ],
+      "reference": {
+        "url": "https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/LICENSE",
+        "git_blob_sha1": "2c97b69e3c309cbaa55bf7e4a4c48b8c18ff8276"
+      },
+      "risk_tags": [
+        "use_restriction"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "conditional",
+          "note": "请核对商业条件及 7 亿月活门槛。"
+        },
+        "derivative_and_retraining": {
+          "condition": "distribution_naming_condition",
+          "note": "使用材料或输出训练或改进模型时，请核对对外提供该模型所附的版本条件。"
+        },
+        "redistribution_share_alike": {
+          "condition": "preserve_notice",
+          "note": "对外提供时请核对适用协议副本与 Llama 3.3 Notice。"
+        },
+        "attribution_prefix_required": {
+          "condition": "prominent_mark_and_prefix",
+          "note": "请核对 Built with Llama 展示，以及对外提供所训练或改进模型时的 Llama 命名前缀。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "aup",
+          "note": "请核对该版本可接受用途政策与实际用途。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "scale_threshold",
+          "note": "请核对商业许可门槛及版本原文。协议记录 7 亿月活条件。"
+        },
+        "verification_checklist": [
+          "请在交付清单核对 Llama 3.3 Notice、协议及 Built with Llama 的展示位置。"
+        ]
+      }
+    },
+    {
+      "id": "Qwen-License",
+      "aliases": [
+        "qwen",
+        "tongyi-qianwen-license",
+        "Qwen License Agreement"
+      ],
+      "reference": {
+        "url": "https://github.com/QwenLM/Qwen"
+      },
+      "risk_tags": [
+        "use_restriction"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "conditional",
+          "note": "请核对该版本的商业许可条款和适用规模。"
+        },
+        "derivative_and_retraining": {
+          "condition": "check_terms",
+          "note": "请核对修改、训练和输出的适用条款。"
+        },
+        "redistribution_share_alike": {
+          "condition": "check_terms",
+          "note": "请核对实际交付的文件以及附带条款。"
+        },
+        "attribution_prefix_required": {
+          "condition": "check_terms",
+          "note": "请核对署名、通知及声明位置。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "review",
+          "note": "请核对对应版本的用途条款。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "review",
+          "note": "请核对适用版本及获取条件。"
+        },
+        "verification_checklist": [
+          "请保存匹配模型版本的许可原件并核对用途、再训练与再分发条款。"
+        ]
+      }
+    },
+    {
+      "id": "Qwen-Research",
+      "aliases": [
+        "qwen-research-license",
+        "tongyi-qianwen-research",
+        "Tongyi Qianwen Research License Agreement"
+      ],
+      "reference": {
+        "url": "https://github.com/QwenLM/Qwen"
+      },
+      "risk_tags": [
+        "research_only",
+        "non_commercial"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "restricted",
+          "note": "本条目标记研究许可。商业使用前请核对另行授权和原文。"
+        },
+        "derivative_and_retraining": {
+          "condition": "check_terms",
+          "note": "请核对修改、训练和输出的适用条款。"
+        },
+        "redistribution_share_alike": {
+          "condition": "check_terms",
+          "note": "请核对实际交付的文件以及附带条款。"
+        },
+        "attribution_prefix_required": {
+          "condition": "check_terms",
+          "note": "请核对署名、通知及声明位置。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "research",
+          "note": "请核对模型版本、研究用途范围及对应商业授权。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "review",
+          "note": "请核对适用版本及获取条件。"
+        },
+        "verification_checklist": [
+          "请核对匹配版本的原文与商业授权记录。"
+        ]
+      }
+    },
+    {
+      "id": "Gemma-Terms-of-Use",
+      "aliases": [
+        "gemma",
+        "gemma-terms",
+        "Gemma Terms of Use"
+      ],
+      "reference": {
+        "url": "https://ai.google.dev/gemma/terms"
+      },
+      "risk_tags": [
+        "use_restriction"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "conditional",
+          "note": "请核对约定用途与禁止用途政策。"
+        },
+        "derivative_and_retraining": {
+          "condition": "check_terms",
+          "note": "请核对修改、训练和输出的适用条款。"
+        },
+        "redistribution_share_alike": {
+          "condition": "preserve_notice",
+          "note": "对外提供时请核对条款、Notice 和限制的传达。"
+        },
+        "attribution_prefix_required": {
+          "condition": "notice",
+          "note": "请检查分发包内 Gemma 通知和适用声明。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "aup",
+          "note": "请核对对应的禁止用途政策。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "review",
+          "note": "请核对适用版本及获取条件。"
+        },
+        "verification_checklist": [
+          "请核对实际用途对应的 Gemma 政策及交付通知。"
+        ]
+      }
+    },
+    {
+      "id": "DeepSeek-Model-License",
+      "aliases": [
+        "deepseek-model",
+        "DeepSeek Model License",
+        "DeepSeek Model License Agreement"
+      ],
+      "reference": {
+        "url": "https://github.com/deepseek-ai/DeepSeek-V2/blob/main/LICENSE-MODEL"
+      },
+      "risk_tags": [
+        "use_restriction"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "conditional",
+          "note": "请核对随附模型许可、用途限制及具体发行版本。"
+        },
+        "derivative_and_retraining": {
+          "condition": "check_terms",
+          "note": "请核对修改、训练和输出的适用条款。"
+        },
+        "redistribution_share_alike": {
+          "condition": "check_terms",
+          "note": "请核对实际交付的文件以及附带条款。"
+        },
+        "attribution_prefix_required": {
+          "condition": "check_terms",
+          "note": "请核对署名、通知及声明位置。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "aup",
+          "note": "请核对该版本模型许可的使用限制。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "review",
+          "note": "请核对适用版本及获取条件。"
+        },
+        "verification_checklist": [
+          "请核对发行方提供的模型许可原件，并记录版本与用途。"
+        ]
+      }
+    },
+    {
+      "id": "CreativeML-OpenRAIL-M",
+      "aliases": [
+        "creativeml-openrail-m-license",
+        "CreativeML Open RAIL-M",
+        "openrail-m"
+      ],
+      "reference": {
+        "url": "https://github.com/CompVis/stable-diffusion/blob/main/LICENSE"
+      },
+      "risk_tags": [
+        "use_restriction"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "conditional",
+          "note": "商业使用前请核对所附版本的用途限制。"
+        },
+        "derivative_and_retraining": {
+          "condition": "check_terms",
+          "note": "请核对衍生方案和向下游传达限制的条件。"
+        },
+        "redistribution_share_alike": {
+          "condition": "with_restrictions",
+          "note": "请在分发件记录适用协议和需传达的用途限制。"
+        },
+        "attribution_prefix_required": {
+          "condition": "check_terms",
+          "note": "请核对署名、通知及声明位置。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "rail",
+          "note": "请核对用途限制的附件及实际用法。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "review",
+          "note": "请核对适用版本及获取条件。"
+        },
+        "verification_checklist": [
+          "请核对许可版本及用途限制，并在分发件记录适用边界。"
+        ]
+      }
+    },
+    {
+      "id": "OpenRAIL++",
+      "aliases": [
+        "openrail++-m",
+        "CreativeML Open RAIL++-M",
+        "creativeml-openrail++-m"
+      ],
+      "reference": {
+        "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md"
+      },
+      "risk_tags": [
+        "use_restriction"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "conditional",
+          "note": "商业使用前请核对所附版本的用途限制。"
+        },
+        "derivative_and_retraining": {
+          "condition": "check_terms",
+          "note": "请核对衍生方案和向下游传达限制的条件。"
+        },
+        "redistribution_share_alike": {
+          "condition": "with_restrictions",
+          "note": "请在分发件记录适用协议和需传达的用途限制。"
+        },
+        "attribution_prefix_required": {
+          "condition": "check_terms",
+          "note": "请核对署名、通知及声明位置。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "rail",
+          "note": "请核对用途限制的附件及实际用法。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "review",
+          "note": "请核对适用版本及获取条件。"
+        },
+        "verification_checklist": [
+          "请核对许可版本及用途限制，并在分发件记录适用边界。"
+        ]
+      }
+    },
+    {
+      "id": "CC-BY-4.0",
+      "aliases": [
+        "Creative Commons Attribution 4.0 International",
+        "CC BY 4.0",
+        "https://creativecommons.org/licenses/by/4.0/",
+        "https://creativecommons.org/licenses/by/4.0",
+        "https://creativecommons.org/licenses/by/4.0/legalcode"
+      ],
+      "reference": {
+        "url": "https://creativecommons.org/licenses/by/4.0/legalcode"
+      },
+      "risk_tags": [],
+      "clauses": {
+        "commercial_use": {
+          "condition": "standard",
+          "note": "请核对资产范围及署名条件。"
+        },
+        "derivative_and_retraining": {
+          "condition": "with_terms",
+          "note": "请核对改编条件、用途及交付范围。"
+        },
+        "redistribution_share_alike": {
+          "condition": "preserve_notice",
+          "note": "对外提供时请保留协议副本、署名和适用通知。"
+        },
+        "attribution_prefix_required": {
+          "condition": "attribution",
+          "note": "请核对署名、许可链接和修改标记。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "verification_checklist": [
+          "请核对署名、许可链接及修改标记。"
+        ]
+      }
+    },
+    {
+      "id": "CC-BY-SA-4.0",
+      "aliases": [
+        "Creative Commons Attribution-ShareAlike 4.0 International",
+        "CC BY-SA 4.0",
+        "https://creativecommons.org/licenses/by-sa/4.0/",
+        "https://creativecommons.org/licenses/by-sa/4.0",
+        "https://creativecommons.org/licenses/by-sa/4.0/legalcode"
+      ],
+      "reference": {
+        "url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode"
+      },
+      "risk_tags": [],
+      "clauses": {
+        "commercial_use": {
+          "condition": "standard",
+          "note": "请核对资产范围及署名条件。"
+        },
+        "derivative_and_retraining": {
+          "condition": "with_terms",
+          "note": "请核对改编条件、用途及交付范围。"
+        },
+        "redistribution_share_alike": {
+          "condition": "share_alike",
+          "note": "如分发改编材料，请核对相同许可与相同方式共享条件。"
+        },
+        "attribution_prefix_required": {
+          "condition": "attribution",
+          "note": "请核对署名、许可链接和修改标记。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "verification_checklist": [
+          "请核对署名、许可链接及修改标记。",
+          "请核对改编材料分发的相同许可条件。"
+        ]
+      }
+    },
+    {
+      "id": "CC-BY-NC-4.0",
+      "aliases": [
+        "Creative Commons Attribution-NonCommercial 4.0 International",
+        "CC BY-NC 4.0",
+        "https://creativecommons.org/licenses/by-nc/4.0/",
+        "https://creativecommons.org/licenses/by-nc/4.0",
+        "https://creativecommons.org/licenses/by-nc/4.0/legalcode"
+      ],
+      "reference": {
+        "url": "https://creativecommons.org/licenses/by-nc/4.0/legalcode"
+      },
+      "risk_tags": [
+        "non_commercial"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "restricted",
+          "note": "请核对非商业用途范围及任何另行授权。"
+        },
+        "derivative_and_retraining": {
+          "condition": "with_terms",
+          "note": "请核对改编条件、用途及交付范围。"
+        },
+        "redistribution_share_alike": {
+          "condition": "preserve_notice",
+          "note": "对外提供时请保留协议副本、署名和适用通知。"
+        },
+        "attribution_prefix_required": {
+          "condition": "attribution",
+          "note": "请核对署名、许可链接和修改标记。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "verification_checklist": [
+          "请核对署名、许可链接及修改标记。"
+        ]
+      }
+    },
+    {
+      "id": "CC-BY-NC-SA-4.0",
+      "aliases": [
+        "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International",
+        "CC BY-NC-SA 4.0",
+        "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        "https://creativecommons.org/licenses/by-nc-sa/4.0",
+        "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode"
+      ],
+      "reference": {
+        "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode"
+      },
+      "risk_tags": [
+        "non_commercial"
+      ],
+      "clauses": {
+        "commercial_use": {
+          "condition": "restricted",
+          "note": "请核对非商业用途范围及任何另行授权。"
+        },
+        "derivative_and_retraining": {
+          "condition": "with_terms",
+          "note": "请核对改编条件、用途及交付范围。"
+        },
+        "redistribution_share_alike": {
+          "condition": "share_alike",
+          "note": "如分发改编材料，请核对相同许可与相同方式共享条件。"
+        },
+        "attribution_prefix_required": {
+          "condition": "attribution",
+          "note": "请核对署名、许可链接和修改标记。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "verification_checklist": [
+          "请核对署名、许可链接及修改标记。",
+          "请核对改编材料分发的相同许可条件。"
+        ]
+      }
+    },
+    {
+      "id": "CDLA-Permissive-2.0",
+      "aliases": [
+        "cdla-permissive",
+        "CDLA Permissive 2.0",
+        "Community Data License Agreement - Permissive, Version 2.0"
+      ],
+      "reference": {
+        "url": "https://cdla.dev/permissive-2-0/"
+      },
+      "risk_tags": [],
+      "clauses": {
+        "commercial_use": {
+          "condition": "standard",
+          "note": "请核对适用版本的许可原文。"
+        },
+        "derivative_and_retraining": {
+          "condition": "with_terms",
+          "note": "请核对数据本身、变更数据及处理结果的适用范围。"
+        },
+        "redistribution_share_alike": {
+          "condition": "preserve_notice",
+          "note": "对外提供时请保留协议副本、署名和适用通知。"
+        },
+        "attribution_prefix_required": {
+          "condition": "notice",
+          "note": "请在交付包核对署名、版权声明和通知。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "verification_checklist": [
+          "请核对分发数据所附原许可和版权声明。"
+        ]
+      }
+    },
+    {
+      "id": "CDLA-Sharing-1.0",
+      "aliases": [
+        "cdla-sharing",
+        "CDLA Sharing 1.0",
+        "Community Data License Agreement - Sharing, Version 1.0"
+      ],
+      "reference": {
+        "url": "https://cdla.dev/sharing-1-0/"
+      },
+      "risk_tags": [],
+      "clauses": {
+        "commercial_use": {
+          "condition": "standard",
+          "note": "请核对适用版本的许可原文。"
+        },
+        "derivative_and_retraining": {
+          "condition": "with_terms",
+          "note": "请核对增强数据和数据处理结果的边界。"
+        },
+        "redistribution_share_alike": {
+          "condition": "share_alike",
+          "note": "如分发覆盖的数据或增强数据，请核对相同方式共享条件。"
+        },
+        "attribution_prefix_required": {
+          "condition": "notice",
+          "note": "请在交付包核对署名、版权声明和通知。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "verification_checklist": [
+          "请记录需共享的数据范围及分发清单。"
+        ]
+      }
+    },
+    {
+      "id": "ODbL-1.0",
+      "aliases": [
+        "odbl",
+        "Open Database License",
+        "Open Database License (ODbL) v1.0"
+      ],
+      "reference": {
+        "url": "https://opendatacommons.org/licenses/odbl/1-0/"
+      },
+      "risk_tags": [],
+      "clauses": {
+        "commercial_use": {
+          "condition": "standard",
+          "note": "请核对适用版本的许可原文。"
+        },
+        "derivative_and_retraining": {
+          "condition": "with_terms",
+          "note": "请核对衍生数据库及产生作品的适用范围。"
+        },
+        "redistribution_share_alike": {
+          "condition": "share_alike",
+          "note": "请核对公开使用的衍生数据库及相同方式共享条件。"
+        },
+        "attribution_prefix_required": {
+          "condition": "notice",
+          "note": "请在交付包核对署名、版权声明和通知。"
+        },
+        "use_restrictions_rail_aup": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "scale_or_gating_conditions": {
+          "condition": "none_stated",
+          "note": "本规则表未记录额外使用条件。请对照随附版本。"
+        },
+        "verification_checklist": [
+          "请核对数据库声明、数据范围和共享条件。"
+        ]
+      }
+    }
+  ]
+}

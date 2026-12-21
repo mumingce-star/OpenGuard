@@ -44,6 +44,8 @@ class _FileSeal:
     ino: int
     size: int
     sha256: str
+    mtime_ns: int
+    ctime_ns: int
 
 
 @dataclass(frozen=True)
@@ -162,6 +164,8 @@ def _walk_sealed(
                         ino=after.st_ino,
                         size=size_bytes,
                         sha256=sha256,
+                        mtime_ns=after.st_mtime_ns,
+                        ctime_ns=after.st_ctime_ns,
                     )
                 )
             finally:
@@ -224,6 +228,8 @@ def _same_file(left: os.stat_result, right: os.stat_result) -> bool:
         and left.st_dev == right.st_dev
         and left.st_ino == right.st_ino
         and left.st_size == right.st_size
+        and left.st_mtime_ns == right.st_mtime_ns
+        and left.st_ctime_ns == right.st_ctime_ns
     )
 
 

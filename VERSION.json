@@ -1,12 +1,12 @@
 {
-  "version": "3.3.0",
+  "version": "3.4.0",
   "release_channel": "local-verified-milestone",
   "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
   "release_tag": null,
   "release_url": null,
   "runtime_scope": "TEST_ONLY",
-  "source_branch": "feat/v3.3-lockfiles-and-dogfooding",
-  "source_parent_commit": "20a7c85c9162ea02d0b6434e81fdd7138c960e3c",
+  "source_branch": "feat/v3.4-ai-asset-compliance",
+  "source_parent_commit": "10fb2d51dbccf9c78510bdd10e73acd777d43759",
   "source_commit_chain": [
     {
       "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
@@ -387,14 +387,62 @@
     {
       "commit": "20a7c85c9162ea02d0b6434e81fdd7138c960e3c",
       "scope": "TASK90B Stage 0B Wait for retired dispatch cleanup before asserting the terminal test state"
+    },
+    {
+      "commit": "53f93deda4aba33626e74a3eec744e07e9179cd2",
+      "scope": "Read bounded local model and dataset metadata"
+    },
+    {
+      "commit": "17c334d0542dd0f8a8870242e8f92ce2e77ca7f5",
+      "scope": "Add versioned AI asset license rules and usage review"
+    },
+    {
+      "commit": "410f027ca80b814d285e584ef3e13ee771c01416",
+      "scope": "Expose local licence conflicts and explicit AI asset lineage"
+    },
+    {
+      "commit": "003106d5bf510797a366bf7c5f082d85982cd7b5",
+      "scope": "Serve account-scoped AI compliance and licence lookups"
+    },
+    {
+      "commit": "197afac522cd4a09b2d28e2b1f244323c10cbc03",
+      "scope": "Integrate AI findings with local exports and governance"
+    },
+    {
+      "commit": "63efa363991ef5586422495b43953d6314341087",
+      "scope": "Gate TASK92 with live ASGI and frozen output checks"
+    },
+    {
+      "commit": "c19ecf8d3ecd56b02bcf7f4cf6ae47343080649d",
+      "scope": "Add typed AI asset evidence and lineage workbench"
+    },
+    {
+      "commit": "5b0a80eb9ccf6b68e694e8093b586dda7f964fa6",
+      "scope": "Browse AI license rules and submit tri-state use scenarios"
+    },
+    {
+      "commit": "02de628823f86e47f1d07379ba9cb59d22923a58",
+      "scope": "Integrate AI policy rules, scan summaries and native export shapes"
+    },
+    {
+      "commit": "179a9f41c8ebea36a3494e9dea6d3b3038418ed5",
+      "scope": "Replay TASK92 contracts and sync reproducible offline web assets"
+    },
+    {
+      "commit": "63f7e0f654d3257f16157e6be8492d2eb149ad34",
+      "scope": "Gate v3.4 AI compliance in OpenGuard CI"
+    },
+    {
+      "commit": "10fb2d51dbccf9c78510bdd10e73acd777d43759",
+      "scope": "Unify workbench design system across all pages and sync offline web bundle"
     }
   ],
   "code_tree_sha1": {
-    "application": "4da7484355024ae71d8c86009a494dbbb49b06ee",
-    "application/backend": "3c3a558620ecba583b70f4e52d37924d6eb8f8aa",
-    "application/frontend": "79f300740d7212133c25f47ff9cd4019a95726ab",
-    "web": "c0bcff55dc9dbf618d13f3c49ff26299085a4f25",
-    "deployment": "b8b2a587584c62863eee73c3c1bfe6a6fcb2ad7b",
+    "application": "abff4d71d5214fb80e5c2a04e048eea63fb9d258",
+    "application/backend": "f4cb914e60df735b1df899656337d7674ef469b4",
+    "application/frontend": "276753a84632d0b6561aa1af1c49078aea7fb2c2",
+    "web": "7cc45070416430f2353762fab5d241dda14b548e",
+    "deployment": "a7dc682dd6bdadaf9f9f0c0b8a40ef73d32a1d0f",
     "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
   },
   "model": {
@@ -467,31 +515,31 @@
   },
   "source_manifest": "FILE_HASHES.json",
   "validation_reference": "VALIDATION.md",
-  "zip_and_freeze_commit_binding": "See output/releases/v3.3.0/TASK90B_RECEIPT.md for the freeze commit, ZIP SHA-256 and final cold runs.",
+  "zip_and_freeze_commit_binding": "See output/releases/v3.4.0/TASK93D_RECEIPT.md for the freeze commit, ZIP SHA-256 and final cold runs.",
   "official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
-    "run_id": 47815968240,
-    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47815968240",
-    "head_sha": "20a7c85c9162ea02d0b6434e81fdd7138c960e3c",
+    "run_id": 48056524196,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/48056524196",
+    "head_sha": "10fb2d51dbccf9c78510bdd10e73acd777d43759",
     "run_attempt": 1,
     "conclusion": "SUCCESS",
     "jobs_passed": 4,
     "jobs_total": 4,
     "reruns": 0,
     "jobs": {
-      "cross-platform-python-and-selftest (ubuntu-latest)": 146618105221,
-      "cross-platform-python-and-selftest (macos-latest)": 146618105653,
-      "frontend-node-and-build": 146618105751,
-      "docker-build-and-smoke": 146618106195
+      "docker-build-and-smoke": 147443333909,
+      "frontend-node-and-build": 147443334309,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 147443334334,
+      "cross-platform-python-and-selftest (macos-latest)": 147443334437
     },
     "evidence_manifest": {
-      "entries": 56,
-      "sha256": "4ca0c9ae61fdb3755fefea26f013fabd460556030ccebef1e487ce31ddc3d020"
+      "entries": 13,
+      "sha256": "ea182ce08a5b21020b319ae740e8ed5ebd48e371cf7df183db733d39c441b8fa"
     }
   },
   "validation_reference_metrics": {
-    "python_ci": "915/915",
+    "python_ci": "959/959",
     "notice_suites": "163/163",
     "self_test": "37/37",
     "bench_v2": {
@@ -506,18 +554,19 @@
       }
     },
     "ablation_stub": "22/22",
-    "package_hashes": "1070/1070",
-    "sarif_semantic_version": "3.3.0",
+    "package_hashes": "1086/1086",
+    "sarif_semantic_version": "3.4.0",
     "frontend": {
       "package": "206/206",
       "workflow": "195/195",
       "v31": "15/15",
       "v32": "17/17",
       "workspace_navigation": "9/9",
-      "scanners_and_config": "34/34",
-      "asgi_producers": "5+1+1+13+31",
+      "scanners_and_config": "35/35",
+      "asgi_producers": "5+1+1+13+31+44",
       "v33": "12/12",
-      "v33b": "6/6"
+      "v33b": "6/6",
+      "v34": "26/26"
     },
     "counting": "Independent denominators.",
     "zip_durable": "44/44",
@@ -574,7 +623,7 @@
     "compiled_web_bytes": 1344783,
     "compiled_web_files": 8
   },
-  "workflow_git_blob": "cd90193a302a357440a8d212ee16dab556973813",
+  "workflow_git_blob": "9ebea598ebffe56c6df158d5708de6fc4fed73b5",
   "action_git_blob": "135318008fe5e2984f1e904a5ad790394b71b106",
   "v3_1_previous_official_ci": {
     "provider": "GitHub Actions",
@@ -632,23 +681,23 @@
   "web_blob_sha256": {
     "web/about.html": {
       "bytes": 898,
-      "sha256": "5e2fceab3bf8bb3c626a64f0a151fde6fff1cbcbb63886380641234c0d09cfb7"
+      "sha256": "d248b422120f840a0c45986f5ad967a5cb7401ff5dc8f4477a54997cacf21558"
     },
-    "web/assets/main-BGXdddAs.js": {
-      "bytes": 425079,
-      "sha256": "c66d9f3ff75b674b325b4ea7d7559c257813834dc85167e952a0aea5661d7c62"
+    "web/assets/main-B0295qWL.js": {
+      "bytes": 453433,
+      "sha256": "350b61711e8e654e410e06e35a6edec912cf99697f42b29d2988370475e61bc8"
     },
-    "web/assets/main-Ca4W1nGP.css": {
-      "bytes": 455559,
-      "sha256": "80ce7403a232e20521ae5f50f12515d6e2a74081e217d69808eb492a2d21bc00"
+    "web/assets/main-B9As0XAY.css": {
+      "bytes": 550188,
+      "sha256": "8a2dec1116f5f7dc5703a408093c0dc252d05de0ef352350eb1a71b868684d2e"
+    },
+    "web/assets/p2-workbench-2jC_IaEq.js": {
+      "bytes": 339586,
+      "sha256": "70b1055de9ae75c6331b808f3774497b60cccdd575a095c1e5540261c79dba93"
     },
     "web/assets/p2-workbench-BpK-WfaC.css": {
       "bytes": 50269,
       "sha256": "52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2"
-    },
-    "web/assets/p2-workbench-CFo17set.js": {
-      "bytes": 325841,
-      "sha256": "db79f12abf87294709b45c10e15b6bc5c917b26bd87c87a2801fa5e4d223621e"
     },
     "web/assets/react-runtime-YahHAMAi.js": {
       "bytes": 189620,
@@ -656,7 +705,7 @@
     },
     "web/index.html": {
       "bytes": 898,
-      "sha256": "5e2fceab3bf8bb3c626a64f0a151fde6fff1cbcbb63886380641234c0d09cfb7"
+      "sha256": "d248b422120f840a0c45986f5ad967a5cb7401ff5dc8f4477a54997cacf21558"
     },
     "web/third-party-licenses.txt": {
       "bytes": 5794,
@@ -732,5 +781,73 @@
       "evidence_entries": 58,
       "evidence_manifest_sha256": "3997fe2c19e583493df3569e09ffeafba3bbea4cb8493b0540adb777a1ea2337"
     }
-  ]
+  ],
+  "v3_3_previous_official_ci": {
+    "provider": "GitHub Actions",
+    "workflow": "OpenGuard CI",
+    "run_id": 47815968240,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/47815968240",
+    "head_sha": "20a7c85c9162ea02d0b6434e81fdd7138c960e3c",
+    "run_attempt": 1,
+    "conclusion": "SUCCESS",
+    "jobs_passed": 4,
+    "jobs_total": 4,
+    "reruns": 0,
+    "jobs": {
+      "cross-platform-python-and-selftest (ubuntu-latest)": 146618105221,
+      "cross-platform-python-and-selftest (macos-latest)": 146618105653,
+      "frontend-node-and-build": 146618105751,
+      "docker-build-and-smoke": 146618106195
+    },
+    "evidence_manifest": {
+      "entries": 56,
+      "sha256": "4ca0c9ae61fdb3755fefea26f013fabd460556030ccebef1e487ce31ddc3d020"
+    }
+  },
+  "v3_4_ai_asset_rules": {
+    "path": "application/rules/ai-asset-licenses.yaml",
+    "ruleset_version": "2026.12.08-ai.1",
+    "rules": 20,
+    "file_sha256": "7255c63463043613a5ff782e34d01ea0b5aa717f38bbe78d92ab52cd9118c765",
+    "rules_sha256": "447626c7a49341f3a16c4d8562f967287eed233f9abafdfbf06bd29df801d317",
+    "bytes": 30717
+  },
+  "v3_4_accepted_inputs": {
+    "backend": {
+      "commit": "63efa363991ef5586422495b43953d6314341087",
+      "evidence_members": 64,
+      "evidence_sha256": "de88c344b12f4dd9ad6176221769582ed6c794c4416e7b8014215ff5affa48a6",
+      "python": 44,
+      "asgi": 15
+    },
+    "frontend": {
+      "commit": "179a9f41c8ebea36a3494e9dea6d3b3038418ed5",
+      "evidence_members": 57,
+      "evidence_sha256": "3daa9dd06d954b1cc09f2f36a3362635e1a3fee6612ed14126c977580179ef63",
+      "v34_contract": 26,
+      "chrome_major": 158,
+      "browser_tests": 11,
+      "screenshots": 21,
+      "narrow_view_px": 320,
+      "external_tcp": 0
+    },
+    "ui_polish": {
+      "commit": "10fb2d51dbccf9c78510bdd10e73acd777d43759",
+      "screenshots": 20,
+      "viewports": [
+        [
+          1440,
+          900
+        ],
+        [
+          320,
+          900
+        ]
+      ],
+      "chrome_major": 159,
+      "chrome_version": "159.0.8154.110",
+      "navigation": "9/9",
+      "external_tcp": 0
+    }
+  }
 }

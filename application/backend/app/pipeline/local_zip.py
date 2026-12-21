@@ -21,7 +21,8 @@ from app.pipeline.dependency_plan import (
     is_pristine,
     replace_run,
 )
-from app.pipeline.ai_assets import collect_ai_assets
+from app.pipeline.ai_assets import AIAssetScan, collect_ai_assets
+from app.pipeline.local_ai_assets import collect_local_ai_assets
 from app.pipeline.external_scans import collect_external_scans
 from app.pipeline.worker import PipelineError, PipelinePlan
 from app.work_progress import observe as observe_work_progress
@@ -128,6 +129,11 @@ def _consume_dependencies(session: ReadOnlyScanSession, clock: Callable[[], date
             total_read_budget=session.remaining_read_bytes - notice_reserve,
         )
         root_licenses.extend(bindings)
+    ai_scan = collect_local_ai_assets(session, ai_scan, observation_time, single_root=single_root,
+                                      notice_reserve=notice_reserve)
+    imported_assets = tuple(a for observation in dependency_observations for a in observation.ai_assets)
+    if imported_assets:
+        ai_scan = AIAssetScan((*ai_scan.assets,*imported_assets),ai_scan.evidence,ai_scan.errors)
     return DependencyConsumerResult(
         lanes=(LaneResult("python", python_mapping), LaneResult("javascript", javascript_mapping)),
         manifest_licenses=tuple(root_licenses) + manifest_licenses + tuple(observed_root_licenses),

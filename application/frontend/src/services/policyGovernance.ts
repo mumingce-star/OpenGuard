@@ -1,3 +1,4 @@
+import { aiAssetTypes, aiPolicyTags, aiRiskLevels, isAiLicenseId, type AiPolicyTag } from "./aiCompliance";
 import { decodePage, isRecord, type WorkbenchPage } from "./workbenchWire";
 import { readWorkbenchAttachment } from "./workbenchAttachment";
 import { accountRequestOptions, handleAccountResponse } from './auth';
@@ -72,11 +73,45 @@ const usage = object({ commercial: boolean, distributed: boolean, modified: bool
 const condition = object({ commercial: nullable(boolean), distributed: nullable(boolean), modified: nullable(boolean), network_service: nullable(boolean) });
 const rule = object({ rule_id: text, action, licenses: array(text, 50), when_usage: condition, rationale: text });
 const override = object({ override_id: text, ecosystem: one(ecosystems), name: text, version: text, action, when_usage: condition, rationale: text });
-const policy = object({ schema_version: literal('openguard-policy/1'), policy_id: text, name: text, version: text,
+const softwarePolicy = object({ schema_version: literal('openguard-policy/1'), policy_id: text, name: text, version: text,
   description: nullable(text), default_target_license: nullable(text), rules: array(rule, 200), package_overrides: array(override, 200) });
+type AiPolicyRule = {
+  rule_id: string; action: ReturnType<typeof action>; rationale: string;
+  license_ids?: string[]; risk_tags?: AiPolicyTag[];
+};
+
+const policyRuleId = matches(/^[A-Za-z0-9._-]{1,80}$/);
+const aiRiskTag = one(aiPolicyTags);
+function aiRule(input: unknown): AiPolicyRule {
+  ensure(isRecord(input));
+  const { license_ids, risk_tags, ...rest } = input;
+  const fields = object({ rule_id: policyRuleId, action, rationale: text })(rest);
+  const licenses = Object.hasOwn(input, "license_ids") ? array(text, 20)(license_ids) : undefined;
+  const tags = Object.hasOwn(input, "risk_tags") ? array(aiRiskTag, 6)(risk_tags) : undefined;
+  ensure(!!fields.rationale.trim() && Array.from(fields.rationale).length <= 500 &&
+    ((licenses?.length ?? 0) > 0 || (tags?.length ?? 0) > 0));
+  ensure(!licenses || (new Set(licenses).size === licenses.length &&
+    licenses.every(id => id !== "UNKNOWN" && isAiLicenseId(id))));
+  ensure(!tags || new Set(tags).size === tags.length);
+  return { ...fields, ...(licenses ? { license_ids: licenses } : {}), ...(tags ? { risk_tags: tags } : {}) };
+}
+
+export function decodeOrganizationPolicy(input: unknown): ReturnType<typeof softwarePolicy> & { ai_asset_rules?: AiPolicyRule[] } {
+  if (!isRecord(input) || !Object.hasOwn(input, "ai_asset_rules")) return softwarePolicy(input);
+  const { ai_asset_rules, ...rest } = input;
+  const base = softwarePolicy(rest);
+  const rules = array(aiRule, 100)(ai_asset_rules);
+  const ids = new Set([...base.rules.map(rule => rule.rule_id), ...base.package_overrides.map(row => row.override_id)]);
+  for (const rule of rules) {
+    ensure(!ids.has(rule.rule_id));
+    ids.add(rule.rule_id);
+  }
+  return { ...base, ai_asset_rules: rules };
+}
+
 const policyRef = { policy_id: text, version: text, name: text, policy_sha256: hash };
 function versionRecord(input: unknown) {
-  const row = object({ version_id: versionId, ...policyRef, created_by: text, created_at: timestamp, is_active: boolean, policy })(input);
+  const row = object({ version_id: versionId, ...policyRef, created_by: text, created_at: timestamp, is_active: boolean, policy: decodeOrganizationPolicy })(input);
   ensure(row.name === row.policy.name && row.policy_id === row.policy.policy_id && row.version === row.policy.version);
   return row;
 }
@@ -119,7 +154,21 @@ function componentResult(input: unknown) {
 }
 const pair = object({ license_a: text, license_b: text, baseline_status: one(['CONDITIONAL', 'REVIEW_REQUIRED', 'INCOMPATIBLE']),
   rule_id: text, decision, rationale: text, components_a: array(object(componentRef)), components_b: array(object(componentRef)) });
-export function decodePolicyEvaluation(input: unknown, scanId: string) {
+const aiDecision = object({ resource_id: text, asset_type: one(aiAssetTypes), name: text,
+  declared_license: text, baseline_risk: one(aiRiskLevels), decision: one(["PASS", "REVIEW_REQUIRED", "BLOCKED"]),
+  matched_rule_ids: array(policyRuleId, 100), block_codes: array(text, 5), rationale: text, waivable: literal(false) });
+
+function decodeAiDecision(input: unknown) {
+  const row = aiDecision(input);
+  ensure(isAiLicenseId(row.declared_license) && !!row.rationale.trim()
+    && new Set(row.matched_rule_ids).size === row.matched_rule_ids.length
+    && new Set(row.block_codes).size === row.block_codes.length
+    && (row.decision === "BLOCKED") === (row.block_codes.length > 0)
+    && (row.decision !== "PASS" || row.declared_license !== "UNKNOWN"));
+  return row;
+}
+
+function decodeSoftwareEvaluation(input: unknown, scanId: string) {
   return object({
     schema_version: literal('openguard-policy-evaluation/1'),
     scan_ref: (value: unknown) => validateDependencyEvidenceScanRef(value, scanId), usage,
@@ -136,6 +185,15 @@ export function decodePolicyEvaluation(input: unknown, scanId: string) {
   })(input);
 }
 
+export function decodePolicyEvaluation(input: unknown, scanId: string):
+  ReturnType<typeof decodeSoftwareEvaluation> & { ai_asset_decisions?: ReturnType<typeof decodeAiDecision>[] } {
+  if (!isRecord(input) || !Object.hasOwn(input, "ai_asset_decisions")) return decodeSoftwareEvaluation(input, scanId);
+  const { ai_asset_decisions, ...rest } = input;
+  const base = decodeSoftwareEvaluation(rest, scanId);
+  const ai = array(decodeAiDecision, 4096)(ai_asset_decisions);
+  ensure(new Set(ai.map(row => row.resource_id)).size === ai.length);
+  return { ...base, ai_asset_decisions: ai };
+}
 export type PolicyEvaluation = ReturnType<typeof decodePolicyEvaluation>;
 export type PolicyRegistry = ReturnType<typeof decodePolicies>;
 export type WaiverRegistry = ReturnType<typeof decodeWaivers>;

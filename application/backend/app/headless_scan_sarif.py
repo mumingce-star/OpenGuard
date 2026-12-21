@@ -29,6 +29,11 @@ _RULES = {
     "OG-COPYLEFT-STRONG": ("StrongCopyleft", "发现强 Copyleft 许可证", "error", "license"),
     "OG-COPYLEFT-WEAK": ("WeakCopyleft", "发现弱 Copyleft 许可证", "warning", "license"),
     "OG-VERSION-CONFLICT": ("VersionConflict", "声明与锁文件的依赖版本有冲突或待核对", "warning", "dependency"),
+    "AI_LICENSE_CONFLICT": ("AiLicenseConflict", "本地 AI 许可声明冲突", "error", "ai-license"),
+    "AI_LINEAGE_LICENSE_MISMATCH": ("AiLineageLicenseMismatch", "AI 血缘许可待核对", "warning", "ai-license"),
+    "AI_LICENSE_HIGH_RISK": ("AiLicenseHighRisk", "AI 资产用途需优先核对", "warning", "ai-license"),
+    "AI_LICENSE_UNDECLARED": ("AiLicenseUndeclared", "AI 资产许可依据待核对", "warning", "ai-license"),
+    "AI_ASSET_POLICY_DENY": ("AiAssetPolicyDeny", "组织策略阻断 AI 资产", "error", "ai-license"),
     "OG-SCAN-DIAGNOSTIC": ("ScanDiagnostic", "扫描诊断", "warning", "scan"),
 }
 # SemVer numeric identifiers may not have leading zeroes, except in build metadata.
@@ -247,6 +252,22 @@ def _collect_findings(document: dict):
     if document["scan"]["status"] == "partial" and not document["diagnostics"]:
         add("OG-SCAN-DIAGNOSTIC", "扫描未完整覆盖输入", properties={"code": "partial_scan"}, level="warning")
 
+    ai = (document.get("ai_compliance") or {}).get("findings", ())
+    for row in ai:
+        for loc in row["locations"]:
+            uri = record_file(loc["file_path"], loc["sha256"], loc["evidence_id"])
+            start, end = loc["start_line"], loc["end_line"]
+            if uri and type(start) is int and type(end) is int and 1 <= start <= end:
+                regions[loc["evidence_id"], uri].add((start,end))
+        add(row["code"],row["message"],ids=[x["evidence_id"] for x in row["locations"]],
+            properties={"asset_id":row["asset_id"],"asset_type":row["asset_type"],"asset_name":row["name"],
+                        "license_id":row["license_id"]})
+    for row in evaluation.get("ai_asset_decisions") or ():
+        if row["decision"] == "BLOCKED" and "AI_ASSET_POLICY_DENY" in row["block_codes"]:
+            locations = [loc for finding in ai if finding["asset_id"] == row["resource_id"] for loc in finding["locations"]]
+            add("AI_ASSET_POLICY_DENY",row["rationale"],ids=[x["evidence_id"] for x in locations],
+                properties={"asset_id":row["resource_id"],"asset_type":row["asset_type"],"asset_name":row["name"],
+                            "license_id":row["declared_license"],"policy_rules":row["matched_rule_ids"]})
     return results, file_hashes
 
 

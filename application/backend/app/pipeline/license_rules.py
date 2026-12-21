@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Protocol, TypeVar
 
+from app.ai_compliance import ASSET_TYPES, asset_findings, has_local_ai_facts
 from app.domain.models import FindingOutcome, ScanRun, ScanSummary
 from app.pipeline.worker import PipelineStageFailure
 from app.rules import RuleEvaluationResult, RuleSet, evaluate, load_ruleset
@@ -49,9 +50,12 @@ def apply_license_rules(
     if run.obligations or run.findings or run.remediations:
         _fail("license_rule_state_conflict", "License rule evaluation found conflicting prior results.")
 
-    resources = [*run.components, *run.ai_assets]
+    ledger = {e.id: e for e in run.evidence}
+    local_assets = [a for a in run.ai_assets if a.asset_type in ASSET_TYPES and has_local_ai_facts(a, ledger)]
+    local_ids = {a.id for a in local_assets}
+    resources = [*run.components, *(a for a in run.ai_assets if a.id not in local_ids)]
     linked_resources = [item for item in resources if item.license_expression_id is not None]
-    if not resources or len(linked_resources) != len(resources) or not run.licenses:
+    if (not resources and not local_assets) or len(linked_resources) != len(resources) or not run.licenses:
         _fail(
             "license_facts_unavailable",
             "License facts are unavailable for rule evaluation.",
@@ -77,11 +81,12 @@ def apply_license_rules(
             if type(result) is not RuleEvaluationResult:
                 raise TypeError
             results.append(result)
+        ai_findings = asset_findings(run) if local_assets else []
     except Exception:
         _fail("license_rules_failed", "License rule evaluation failed.")
 
     obligations = _deduplicate_identical([item for result in results for item in result.obligations])
-    findings = _deduplicate_identical([item for result in results for item in result.findings])
+    findings = _deduplicate_identical([item for result in results for item in result.findings] + ai_findings)
     remediations = _deduplicate_identical([item for result in results for item in result.remediations])
     aggregate_ids = [item.id for item in [*obligations, *findings, *remediations]]
     if len(aggregate_ids) != len(set(aggregate_ids)):

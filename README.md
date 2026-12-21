@@ -1,16 +1,17 @@
-# OpenGuard v3.3.0
+# OpenGuard v3.4.0
 
 OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作台。它从项目输入中发现资源和依赖，关联许可证、声明用途和原文证据，并将研判及报告固定为可复核的版本。
 
 本包提供本机 `TEST_ONLY` 运行环境。版本和产品树见 [VERSION.json](VERSION.json)，文件校验见 [FILE_HASHES.json](FILE_HASHES.json)，实测范围见 [VALIDATION.md](VALIDATION.md)。这是本地里程碑，远程发布状态以 `VERSION.json` 为准。
 
-## v3.3.0 本地冻结
+## v3.4.0 本地冻结
 
-OpenGuard v3.3.0 的工程提交已通过官方 CI。包内八份预构建 Web 文件共 1,453,958 B。冻结候选待独立重打包与冷验。 [验证记录](VALIDATION.md)
+OpenGuard v3.4.0 的工程提交（含全站 Forest-Sage 审阅工作台设计系统统一重构）已通过官方 CI。八份预构建 Web 产物共 1,590,686 B。独立终验状态见版本元数据。 [验证记录](VALIDATION.md)
 
-- **现代依赖锁与构建清单。** 支持 pnpm v6/v9、Yarn Classic v1 与 Berry YAML、Python `requirements*.lock` 和 `constraints*.txt`，以及 `build.gradle` / `build.gradle.kts` 的静态三段字面量。依赖记录带来源格式、相对路径和原件摘要。Gradle 变量、版本目录和动态表达式留在覆盖缺口中，待核实版本保持 `UNKNOWN`。
-- **单根和多根扫描。** Web 支持单根开关，CLI 使用 `scan --single-root`。可按子根、名称和来源定位依赖。以 OpenGuard 自身六份原件进行离线自扫，多生态大仓实测 333 条依赖证据。
-- **工作台表达。** 报告、评估、材料说明和前端页面先列事实，再给核验建议。AI 提示词采用自然中文，保留引用绑定、证据不足和越界结论校验。历史报告继续按归档原字节回读。
+- **离线识别模型与数据集。** 读取本地卡片、配置清单和静态引用。对 Safetensors 与 GGUF 仅读取最多 256 KiB 的头部。截断或超限留作覆盖缺口，权重和数据文件不会加载执行。
+- **用证据核对许可与血缘。** 20 项独立 AI 许可按七维条款与用途分级。多来源声明冲突以不可豁免的 `AI_LICENSE_CONFLICT` 标记。显式 `derived_from` 和 `trained_on` 血缘保留证据定位，对照可能的跨代条款错配 `AI_LINEAGE_LICENSE_MISMATCH`。
+- **在工作台核对条款。** 资产来源、冲突、责任动作和血缘可回到实际文件。规则目录支持按已声明、明确否与未声明进行三态试算。既有远端观测单列待核验，离线快照照常从本地材料复核。
+- **导出证据并应用策略。** CLI 与 SARIF 增量显示 AI 告警。CycloneDX 1.5 与 SPDX 2.3 的 AI-BOM 保留可追溯资产和血缘，支持原生双向回读。组织策略可按许可与风险标签拦截，未知许可保留核验提示。纯软件输出保持原有契约。
 
 ## 核心能力
 
@@ -29,7 +30,7 @@ OpenGuard v3.3.0 的工程提交已通过官方 CI。包内八份预构建 Web �
 - **npm 与 Python 根包。** ZIP 扫描读取已采纳目录内的 `package.json` 和 `pyproject.toml`。同名 npm 依赖只在同目录配对清单与锁。Python 优先采用 PEP 621 的 `[project]`，仅在该表缺失时读取 Poetry 的 `[tool.poetry]`。根包版本缺失、声明为动态或无效时跳过 Python 根包，独立保留已有依赖观察。根包进入同一扫描、正式 Assessment 和 v4 研判。
 - **Cargo 与 Maven 根包。** 已采纳目录内的 `Cargo.toml` 与 `pom.xml` 可绑定明确的根包坐标、版本和 SPDX 声明。LICENSE/COPYING 按目录配对应用根。两个生态的根包均进入 `material-claims/4` 原文定位，也可验证 Copyleft `SPDX_TEXT_CONFLICT`。缺少发行来源绑定时保持 `UNKNOWN`，对应验收产生 0 条 `SUPPORT`。Go 保留依赖证据，`go.mod` 缺少根包版本时不生成推测版本。
 - **依赖与版本证据。** B58 离线观察受支持的清单、锁文件及 SBOM。`GET /api/v1/scans/{scan_id}/dependency-evidence` 和工作台展示依赖来源、文件路径、SHA-256、证据 ID 及版本冲突双方。声明、推断和待补证的版本分别呈现。
-- **许可材料与条款定位。** `material-claims/4` 识别受支持的 MIT、Apache-2.0、ISC、BSD-2-Clause 和 BSD-3-Clause 完整文本，保留条款的原始字节区间、行号与摘要。条件 `SUPPORT` 需要明确用途、精确对象版本和完整的发行来源与材料绑定。Python 根包可以绑定并解析 MIT 原文，未建立受支持的发行来源绑定时保持 `UNKNOWN`。Apache-2.0 精确匹配 NOTICE 后仍保留 §4(d) 人工核对，结果为 `UNKNOWN`。
+- **许可材料与条款定位。** `material-claims/4` 识别受支持的 MIT、Apache-2.0、ISC、BSD-2-Clause 和 BSD-3-Clause 完整文本，保留条款的原始字节区间、行号与摘要。条件 `SUPPORT` 需要明确用途、精确对象版本和完整的发行来源与材料绑定。Python 根包可以绑定并解析 MIT 原文，未建立受支持的发行来源绑定时保持 `UNKNOWN`。Apache-2.0 精确匹配 NOTICE 后仍保留 `4(d) 人工核对，结果为 `UNKNOWN`。
 - **Copyleft 全文与冲突。** 支持 MPL-2.0、GPL-2.0、GPL-3.0、LGPL-2.1、LGPL-3.0 和 AGPL-3.0 的已收录标准全文。识别到的原文与单项 SPDX 声明不一致时，关联原文及声明证据并给出 `SPDX_TEXT_CONFLICT`。同一 Copyleft 族的 `-only` 与 `-or-later` 声明不会因识别到该族标准全文而触发冲突。Copyleft 保留源代码披露或文件范围人工复核，规则不产生 `SUPPORT`。
 - **增量研判与固定归档。** 补材或回答后生成影响集与新版 Result，历史 Result 可按原 ID 只读复核。Report V2 的三个版次均绑定正式 Assessment 并提供不可变 HTML/JSON。1.1 包含依赖证据，1.2 另含兼容与策略治理审计。评估包保留相关版本与摘要。
 
@@ -47,7 +48,7 @@ python3.12 openguard.py self-test
 python3.12 openguard.py start
 ```
 
-`verify_package.py` 核对清单中 1,070 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
+`verify_package.py` 核对清单中 1,086 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
 
 `self-test` 启动临时回环服务，使用隔离的 `TEST_ONLY` 账户与数据验证 `material-claims/4`、补材引起的 r1→r2 变化、历史 Result 的原字节和评估包下载。本版已复验 37 项自检。自检证据保存在该包的 `runtime/self-tests/`，服务在命令退出前停止。
 
@@ -146,6 +147,7 @@ TASK74B 使用同一固定本机模型（Ollama `0.33.3` 与 `qwen3:4b-instruct-
 - **v3.0.0** 已公开发布并经 PR #10 收编至受保护主分支。保留基线增量门禁、标准 SBOM、Action 和可信零候选归档。
 - **v3.1.0** 完成工作台、导航和 DevOps 改进，已公开发布并经 PR #11 收编至受保护主分支。
 - **v3.2.0** 已公开发版并完成受保护主分支收编，引入多根证据投影、在线 SARIF、策略审计和归档索引。
-- **v3.3.0** 扩展锁文件扫描、单根切换、大仓检索和工作台表达。本地冻结已进入独立验收。
+- **v3.3.0** 扩展锁文件扫描、单根切换、大仓检索和工作台表达。已完成公开发布和主干收编。
+- **v3.4.0** 接入 AI 资产离线核验、规则试算、血缘对照和 AI-BOM。本地冻结待独立重打包与终验。
 
 OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。第三方组件按各自许可归属，见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。
