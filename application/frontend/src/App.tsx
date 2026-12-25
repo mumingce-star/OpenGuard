@@ -1,10 +1,12 @@
 import "./styles/workbench-v33.css";
+import "./styles/workbench-v36.css";
 import { RulesWorkbench } from "./pages/RulesWorkbench";
 import { BenchmarksWorkbench } from "./pages/BenchmarksWorkbench";
+import { PortfolioWorkbench } from "./pages/PortfolioWorkbench";
 import "./styles/workbench-v32.css";
 import { useEffect, useRef, useState } from "react";
 import type { Scan } from "./types/domain";
-import { useRoute, readRoute, historyPath, scanPath, currentResultReturnPath, resultReturnPath, type Page } from "./hooks/useRoute";
+import { useRoute, readRoute, historyPath, portfolioPath, scanPath, currentResultReturnPath, resultReturnPath, type Page } from "./hooks/useRoute";
 import { useScan } from "./hooks/useScan";
 import { createDemo } from "./services/scans";
 import { isFixedSourceScan } from "./services/fixedSourceNotice";
@@ -49,6 +51,7 @@ const items: [Page, string][] = [
   ["report", "合规报告"],
   ["report-v2", "报告归档与导出"],
   ["history", "扫描历史"],
+  ["portfolio", "项目组合"],
   ["assistant", "项目智询"],
   ["rules", "规则与 SPDX"],
   ["benchmarks", "基准实证"],
@@ -66,6 +69,7 @@ const navigationIcons: Partial<Record<Page, string>> = {
   report: "M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h5",
   "report-v2": "M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h3m3-1 2 2 3-4",
   history: "M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l4 2",
+  portfolio: "M3 4h8v7H3zM13 4h8v5h-8zM13 11h8v9h-8zM3 13h8v7H3z",
   chat: "M4 4h16v12H9l-5 4V4ZM8 8h8M8 12h5",
   assistant: "M4 4h16v12H9l-5 4V4ZM8 8h8M8 12h5",
   risks: "M12 3 2 21h20ZM12 9v5M12 17v1",
@@ -168,7 +172,7 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
       if (route.scanId) params.set("project_scan",route.scanId);
       go("/app/assistant?"+params); return;
     }
-    if (!query && page !== "history" && page !== "new-scan") {
+    if (!query && page !== "history" && page !== "portfolio" && page !== "new-scan") {
       // P2 pins successful writes with replaceState; read the actual URL rather
       // than an earlier hook snapshot so navigation preserves that result.
       const current = readRoute();
@@ -181,6 +185,8 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
     }
     if (page === "history")
       go(historyPath(params));
+    else if (page === "portfolio")
+      go(portfolioPath(params));
     else if (page === "new-scan" || !route.scanId)
       go("/app/new-scan?mode=" + route.mode);
     else
@@ -212,7 +218,7 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
       return !v;
     });
   }
-  const utilityPages: Page[] = ["assistant", "history", "rules", "benchmarks"];
+  const utilityPages: Page[] = ["assistant", "history", "portfolio", "rules", "benchmarks"];
   function navButton([page, label]: [Page, string], compact: boolean) {
     const disabled = page !== "new-scan" && !utilityPages.includes(page) && !route.scanId;
     return <NavTooltip key={page} label={label} enabled={compact} disabledReason={disabled ? "请先选择或创建扫描任务" : undefined}>
@@ -266,6 +272,8 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
     content = <BenchmarksWorkbench />;
   else if (route.page === "history")
     content = <History query={route.query} go={go} />;
+  else if (route.page === "portfolio")
+    content = <PortfolioWorkbench query={route.query} go={go} />;
   else if (route.page === "not-found")
     content = (
       <Empty title="页面不存在">
@@ -391,9 +399,9 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
             <Brand onClick={() => go("/")} compact={railCompact} />
             <button className="og-workspace-rail-toggle" aria-label={railCompact ? "展开工作台导航" : "收起工作台导航"} aria-expanded={!railCompact} onClick={() => setRailCompact(v => !v)} title={railCompact ? "展开导航" : "收起导航"}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
             <div className="og-sidebar-context">
-              <span>{route.page === "history" ? "历史视图" : "当前任务"}</span>
-              <strong>{route.page === "history" ? "全部扫描任务" : scan?.project ?? "等待输入项目"}</strong>
-              <small>{route.page === "history" ? "真实接口 · 只读查询" : route.scanId || "尚未创建"}</small>
+              <span>{route.page === "history" ? "历史视图" : route.page === "portfolio" ? "组合治理" : "当前任务"}</span>
+              <strong>{route.page === "history" ? "全部扫描任务" : route.page === "portfolio" ? "多项目合规组合" : scan?.project ?? "等待输入项目"}</strong>
+              <small>{route.page === "history" ? "真实接口 · 只读查询" : route.page === "portfolio" ? "当前账号 · 四域聚合" : route.scanId || "尚未创建"}</small>
             </div>
             {navigation(railCompact)}
             <footer className="og-sidebar-user"><span className="og-user-avatar" aria-hidden="true">{accountUser?.username.slice(0,1).toUpperCase() ?? 'U'}</span><span className="og-user-name">{accountUser?.username ?? '本地工作台'}</span>{accountUser && <button aria-label="退出登录" title="退出登录" onClick={()=>void logout()} disabled={logoutBusy}>{logoutBusy?'…':'退出'}</button>}{logoutError&&<span className="account-logout-error" role="alert">{logoutError}</span>}</footer>
@@ -433,6 +441,8 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
                   <span>本机 Qwen3</span>
                 ) : route.page === "history" ? (
                   <span>只读历史</span>
+                ) : route.page === "portfolio" ? (
+                  <span>多项目组合</span>
                 ) : scan ? (
                   <StatusBadge status={scan.status} />
                 ) : (
@@ -504,7 +514,7 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
                   {(route.page !== "assessment" || !scan.diagnostics?.length) && <button onClick={reload}>重新查询</button>}
                 </div>
               )}
-              {canReturnToSource && ["resources", "report", "report-v2", "diff"].includes(route.page) &&
+              {canReturnToSource && ["overview", "resources", "report", "report-v2", "diff"].includes(route.page) &&
                 <div className="og-actions"><button type="button" onClick={() => go(sourcePath, true)}>返回来源页面</button></div>}
               {content}
             </main>

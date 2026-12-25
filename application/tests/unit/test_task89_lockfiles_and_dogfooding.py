@@ -413,7 +413,7 @@ def test_self_scan_actual_files_cli_and_asgi(tmp_path, gateway, capture89):
     for format in ("pnpm","requirements-lock"):
         response = client.get(path+"/dependency-evidence", params={"format":format, "limit":100})
         page = _body(response)
-        assert page["total"] == (86 if format == "pnpm" else 27)
+        assert page["total"] == (88 if format == "pnpm" else 27)
         assert all(row["source_format"] == format for row in page["items"])
         record("self_"+format, response, "GET", path+"/dependency-evidence?format="+format+"&limit=100")
     single = _begin(client, actual, mode="true", key="dogfood-single")

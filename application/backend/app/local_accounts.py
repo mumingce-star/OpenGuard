@@ -379,8 +379,12 @@ class LocalAccountGateway:
             return await send({"type": "websocket.close", "code": 1008})
         downstream_send = send
         if scope["path"] == "/api" or scope["path"].startswith("/api/"):
-            private_read = scope["method"] == "GET" and re.fullmatch(
-                r"/api/v1/scans/[^/]+/(?:compliance-diff|sbom|sarif|ai-compliance|source-headers|container-compliance)", scope["path"],
+            private_read = scope["method"] == "GET" and bool(
+                re.fullmatch(
+                    r"/api/v1/scans/[^/]+/(?:compliance-diff|sbom|sarif|ai-compliance|source-headers|container-compliance|distribution-bundle)"
+                    r"|/api/v1/portfolio/(?:overview|export)",
+                    scope["path"],
+                )
             )
             cache = b"private, no-store" if private_read else b"no-store"
 

@@ -76,7 +76,8 @@ jobs:
             tests/unit/test_task89_lockfiles_and_dogfooding.py \
             tests/unit/test_task89b_copy_clarity.py \
             tests/unit/test_task92_ai_asset_compliance.py \
-            tests/unit/test_task95_source_and_container_compliance.py
+            tests/unit/test_task95_source_and_container_compliance.py \
+            tests/unit/test_task98_bundle_and_portfolio.py
       - name: Smoke-test the offline headless scan
         run: |
           scan=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json)
@@ -94,6 +95,9 @@ jobs:
           for file in openguard-report.json openguard-summary.md openguard.sarif openguard.cdx.json openguard.spdx.json; do
             test -s "$action_output/$file"
           done
+          python -B openguard.py bundle samples/is-number-7.0.0-derived.zip --output "$action_output/bundle.zip"
+          python -B -c 'import hashlib, sys, zipfile; zf = zipfile.ZipFile(sys.argv[1]); sums = [l.split("  ", 1) for l in zf.read("BUNDLE_SHA256SUMS").decode().splitlines() if l.strip()]; assert len(sums) == 8 and all(hashlib.sha256(zf.read(f)).hexdigest() == h for h, f in sums)' "$action_output/bundle.zip"
+          python -B openguard.py portfolio samples/is-number-7.0.0-derived.zip --format json | python -B -c 'import json, sys; doc = json.load(sys.stdin); assert doc["schema_version"] == "openguard-portfolio/1" and doc["summary"]["total_projects"] == 1'
           test ! -e runtime
       - name: Run the real isolated host self-test
         run: python -B openguard.py self-test
@@ -175,6 +179,15 @@ jobs:
         run: |
           python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task95_source_and_container_compliance.py
           python -B -c 'import hashlib, os, pathlib; raw = pathlib.Path(os.environ["OPENGUARD_TASK95_CAPTURE"]).read_bytes(); print("sha256=" + hashlib.sha256(raw).hexdigest())' >> "$GITHUB_OUTPUT"
+      - name: Generate TASK98 bundle and portfolio workbench evidence
+        id: task98_capture
+        env:
+          OPENGUARD_TASK98_CAPTURE: ${{ runner.temp }}/task98-bundle-portfolio-capture.json
+          PYTHONPATH: application/backend:application
+          GIT_ALLOW_PROTOCOL: file
+        run: |
+          python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task98_bundle_and_portfolio.py
+          python -B -c 'import hashlib, os, pathlib; raw = pathlib.Path(os.environ["OPENGUARD_TASK98_CAPTURE"]).read_bytes(); print("sha256=" + hashlib.sha256(raw).hexdigest())' >> "$GITHUB_OUTPUT"
       - name: TypeScript and frontend Node tests
         working-directory: application/frontend
         env:
@@ -192,6 +205,9 @@ jobs:
           OPENGUARD_V35_CAPTURE: ${{ runner.temp }}/task95-source-container-capture.json
           OPENGUARD_V35_CAPTURE_MODE: live
           OPENGUARD_V35_CAPTURE_SHA256: ${{ steps.task95_capture.outputs.sha256 }}
+          OPENGUARD_V36_CAPTURE: ${{ runner.temp }}/task98-bundle-portfolio-capture.json
+          OPENGUARD_V36_CAPTURE_MODE: live
+          OPENGUARD_V36_CAPTURE_SHA256: ${{ steps.task98_capture.outputs.sha256 }}
         run: |
           pnpm exec tsc --noEmit --pretty false
           pnpm test
@@ -221,6 +237,7 @@ jobs:
             OPENGUARD_CHROME_EXECUTABLE="$chrome_executable" \
             node tests/workspace-navigation/run.mjs
           node --test tests/v35-source-container-workbench.test.mjs
+          node --test tests/v36-bundle-portfolio-workbench.test.mjs
       - name: Scanner and deployment configuration tests
         working-directory: application
         run: |

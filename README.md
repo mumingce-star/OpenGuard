@@ -1,10 +1,18 @@
-# OpenGuard v3.5.0
+# OpenGuard v3.6.0
 
-OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作台。它从项目输入中发现资源和依赖，关联许可证、声明用途和原文证据，并将研判及报告固定为可复核的版本。
+OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作台。它从项目输入中发现资源和依赖，关联许可证、声明用途和原文证据，并将研判、合规分发归档与多项目组合治理固定为可复核的版本。
 
 本包提供本机 `TEST_ONLY` 运行环境。版本和产品树见 [VERSION.json](VERSION.json)，文件校验见 [FILE_HASHES.json](FILE_HASHES.json)，实测范围见 [VALIDATION.md](VALIDATION.md)。这是本地里程碑，远程发布状态以 `VERSION.json` 为准。
 
-## v3.5.0 本地冻结
+## v3.6.0 本地冻结
+
+OpenGuard v3.6.0 的工程提交（`d6f46b8346718d5b3a2d02a2270eaa8a2ca431f6`）已通过官方 OpenGuard CI（[Run 51802781321](https://github.com/mumingce-star/OpenGuard/actions/runs/51802781321) `4/4 success`，Attempt 1 `3/4` 后 `macos-latest` 因托管池容量取消 `runner_id=0/steps=0`，单次 `rerun-failed-jobs` Attempt 2 全绿）。八份预构建 Web 产物共 1,503,502 B，独立终验状态见版本元数据。 [验证记录](VALIDATION.md)
+
+- **确定性合规分发归档包（Compliance Distribution Bundle）。** 新增离线命令行子命令 `openguard.py bundle`（支持 `--fail-on-blocked` 退出码 `1` 与原子独占写）及账号隔离接口 `GET /api/v1/scans/{scan_id}/distribution-bundle`（`format=zip|preview`）。单包固定产出 9 份确定性成员（`COMPLIANCE_MANIFEST.json`、`THIRD_PARTY_NOTICES.txt`、`sbom.cyclonedx.json`、`sbom.spdx.json`、`findings.sarif.json`、`AI_ASSETS_DISCLOSURE.md`、`SOURCE_HEADERS_SUMMARY.md`、`CONTAINER_AUDIT.md`、`BUNDLE_SHA256SUMS`），支持 `shasum -a 256 -c BUNDLE_SHA256SUMS` 离线自检；`THIRD_PARTY_NOTICES.txt` 严守零编造红线，缺失上游原文显式列入「待人工补齐上游全文清单」；前端报告页与概览页集成下载与 `Content-Digest` SHA-256 强校验。
+- **多项目组合合规治理（Portfolio Compliance Governance）。** 新增账号隔离接口 `GET /api/v1/portfolio/overview` 与 `GET /api/v1/portfolio/export`（JSON / Markdown，强制 `Content-Digest` 摘要校验）、独立工作台路由 `/app/portfolio`（「项目组合」，侧边栏 16 项入口）以及无头命令行 `openguard.py portfolio`（支持多目录、`--manifest`、`--reports`，上限 64 个项目，统一导出 JSON / Markdown / SARIF 2.1.0）。支持 `latest_per_project` 去重与 `all_scans` 全量视图、按风险等级/四合规域/关键词筛选及跨项目风险热点与全局许可证分布可视化，空账号（`0` 项目、`policy_pass_rate: null`）与 `WAIVED` 策略状态全路径兼容。
+- **全量清零 9 条构建/测试期 Dependabot 安全告警。** 按授权仅升级构建/测试期依赖：`pytest 8.4.2 → 9.0.3`、`vite 8.2.2 → 8.4.6`、`source-map-js 1.2.1 → 1.3.0`，零新增运行时依赖；规范 61 项受保护清单中除该 2 份授权锁文件外，其余 `59/59` 核心保护文件逐字节保持不变。
+
+## v3.5.0 历史里程碑
 
 OpenGuard v3.5.0 的工程提交（`74ddec02c3ace6bfa2a599db7b7bc8612d7238c5`）已通过官方 OpenGuard CI（[Run 51732608466](https://github.com/mumingce-star/OpenGuard/actions/runs/51732608466) 首轮 4/4）。八份预构建 Web 产物共 1,644,178 B，独立终验状态见版本元数据。 [验证记录](VALIDATION.md)
 
@@ -56,7 +64,7 @@ python3.12 openguard.py self-test
 python3.12 openguard.py start
 ```
 
-`verify_package.py` 核对清单中 1,102 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
+`verify_package.py` 核对清单中 1,111 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
 
 `self-test` 启动临时回环服务，使用隔离的 `TEST_ONLY` 账户与数据验证 `material-claims/4`、补材引起的 r1→r2 变化、历史 Result 的原字节和评估包下载。本版已复验 37 项自检。自检证据保存在该包的 `runtime/self-tests/`，服务在命令退出前停止。
 

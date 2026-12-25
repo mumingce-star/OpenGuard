@@ -6,6 +6,7 @@ export type Page =
   | "chat"
   | "assistant"
   | "history"
+  | "portfolio"
   | "rules"
   | "benchmarks"
   | "overview"
@@ -44,6 +45,8 @@ export function readRoute() {
     return { page: "benchmarks" as Page, scanId: "", riskId: "", query, mode: "api" as Mode };
   if (pathname === "/app/history" || pathname === "/app/history/")
     return { page: "history" as Page, scanId: "", riskId: "", query, mode: "api" as Mode };
+  if (pathname === "/app/portfolio" || pathname === "/app/portfolio/")
+    return { page: "portfolio" as Page, scanId: "", riskId: "", query, mode: "api" as Mode };
   const m = pathname.match(
     /^\/app\/scans\/([^/]+)\/(assessment|chat|overview|progress|risks|resources|graph|remediation|diff|report|report-v2)(?:\/([^/]+))?\/?$/,
   );
@@ -78,6 +81,12 @@ export function historyPath(query?: URLSearchParams) {
   p.delete("mode");
   const search = p.toString();
   return "/app/history" + (search ? "?" + search : "");
+}
+export function portfolioPath(query?: URLSearchParams) {
+  const p = new URLSearchParams(query);
+  p.delete("mode");
+  const search = p.toString();
+  return "/app/portfolio" + (search ? "?" + search : "");
 }
 export function scanPath(
   id: string,
@@ -133,6 +142,10 @@ export function resultReturnPath(value: string | null, scanId: string, mode: Mod
   if (path === "/app/history" && mode === "api" && !hash) {
     keep(["q", "status", "source_type", "project_key", "limit", "cursor"]);
     return historyPath(query);
+  }
+  if (path === "/app/portfolio" && mode === "api" && !hash) {
+    keep(["scope", "risk_tier", "domain", "q", "limit", "offset"]);
+    return portfolioPath(query);
   }
 
   const route = path.match(/^\/app\/scans\/([A-Za-z0-9_-]{1,160})\/(overview|resources|risks|report|report-v2|diff)$/);

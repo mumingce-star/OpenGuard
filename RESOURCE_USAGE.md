@@ -1,13 +1,13 @@
-# OpenGuard v3.5.0 资源与第三方归属
+# OpenGuard v3.6.0 资源与第三方归属
 
-工程基线为 `74ddec02c3ace6bfa2a599db7b7bc8612d7238c5`。在 v3.4.0 基础上新增源码文件头 SPDX/版权合规引擎、离线 Dockerfile/Compose 静态合规引擎与规则库、原生容器 SBOM 双向回读及前端工作台并完成官方 CI（Run `51732608466` 首轮 4/4）与 Dependabot 只读全量体检（9 条开放告警均为构建/测试期依赖，运行时可达为 0）。两份依赖锁原字节保持，新增第三方运行时依赖为 0。 [Git 树摘要](VERSION.json) · [文件摘要](FILE_HASHES.json)
+工程基线为 `d6f46b8346718d5b3a2d02a2270eaa8a2ca431f6`。在 v3.5.0 基础上新增确定性合规分发归档包（CLI `bundle` + Web `/distribution-bundle` + 报告页集成）、多项目组合合规治理（CLI `portfolio` + Web `/portfolio/*` + `/app/portfolio` 独立工作台），并按授权升级构建/测试期依赖（`pytest 9.0.3`、`vite 8.4.6`、`source-map-js 1.3.0`）清零全部 9 条构建/测试期 Dependabot 告警；新增第三方运行时依赖为 0，剩余 `59/59` 核心受保护文件逐字节不变，官方 CI（Run `51802781321` Attempt 2）4/4 通过。 [Git 树摘要](VERSION.json) · [文件摘要](FILE_HASHES.json)
 
 ## 自有代码及第三方组件
 
 - OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。历史 UI 贡献和许可说明见 [THIRD_PARTY_UI.md](application/frontend/THIRD_PARTY_UI.md)。现用首页由代码绘制。旧界面视频、海报和独立字体文件不在本包。
 - 后端使用 [27 项精确依赖](deployment/requirements.lock)，含 FastAPI、Starlette、Pydantic、Uvicorn、httpx2 与测试工具。包内提供锁文件，Python 解释器、虚拟环境、wheelhouse 及操作系统工具由使用者准备。本次离线复验复用固定 CPython 3.12 venv。v2.5 的无头离线 CLI、v2.6 的许可证兼容矩阵引擎、v2.6.1 审计加固及 v2.7.0 组织策略与豁免治理均使用标准库与既有锁定依赖。策略验证复用 `jsonschema` 和 `pydantic`，账户存储使用标准库 SQLite。v2.8.0 的 Report V2 1.2 和 SARIF 导出复用同一组锁定依赖，新增第三方依赖为 0。
 - 预构建页面包含 React `19.2.8`、ReactDOM `19.2.8`、scheduler `0.27.0`（MIT）及 Tailwind CSS `4.3.3`（MIT）。圆形玻璃按钮改编自 cssbuttons-io / massive-mayfly-74（MIT）。署名及许可证见 [web/third-party-licenses.txt](web/third-party-licenses.txt)、[THIRD_PARTY_LICENSES/](THIRD_PARTY_LICENSES/) 和 [按钮许可](application/frontend/UIVERSE_CSSBUTTONS_IO_LICENSE.txt)。
-- 前端完整版本见 [pnpm-lock.yaml](application/frontend/pnpm-lock.yaml)。Vite `8.2.2`（MIT）、TypeScript `5.9.2`（Apache-2.0）用于构建或类型检查，所附上游许可证位于 `THIRD_PARTY_LICENSES/`。运行包包含预构建页面。Node `v26.13.1`、同锁依赖缓存和用于 pnpm 锁测试的 `yaml@2.9.0` 只作为包外离线复验输入。
+- 前端完整版本见 [pnpm-lock.yaml](application/frontend/pnpm-lock.yaml)。Vite `8.4.6`（MIT）、source-map-js `1.3.0`（BSD-3-Clause）、TypeScript `5.9.2`（Apache-2.0）用于构建或类型检查，所附上游许可证位于 `THIRD_PARTY_LICENSES/`。运行包包含预构建页面。Node `v26.13.1`、同锁依赖缓存和用于 pnpm 锁测试的 `yaml@2.9.0` 只作为包外离线复验输入。
 - 外部 ScanCode 与 Syft 适配代码保留，交付启动配置关闭外部扫描器，这些工具未随包分发。P6 基准样本来源及许可声明见 [冻结清单](application/benchmarks/p6_benchmark_manifest.json)。
 
 ## 容器构建依赖
@@ -16,17 +16,17 @@
 
 ## Web 产物清单
 
-八份 Web 文件共 1,644,178 B，Git tree 为 `16fc3bdf690e21e4ca920a970ef499a9d656cd96`。离线复验使用仓库发布入口 `openguard.py build` 连续两次构建，八件产物逐字节一致。终版以 Playwright Core 1.62.1 和 Google Chrome 159.0.8154.113 完成隔离导航（9/9）与 1440×900 / 320×900 双视口全视图实测（10/10）。
+八份 Web 文件共 1,503,502 B，Git tree 为 `ba8fcf4d321db9b4ef9bd07a77b84a8f5d215d6a`。离线复验使用 `vite build` 连续两次构建，八件产物逐字节一致。终版以 Playwright Core 1.62.1 和 Google Chrome 159.0.8154.113 完成隔离导航（9/9，16 项入口）与 1440×900 / 320×900 双视口全视图实测（10/10，含空账号 0 项目与真实分发包下载校验）。
 
 | 包内路径 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| `web/about.html` | 898 | `421222d80bf48b8e062f77379c1fe7df7d7a00cfe710ef7b4abe47c751217a0d` |
-| `web/assets/main-8VIkUh-0.js` | 489,392 | `8257194cf1b426422e0a559dea2e9b7de1fa6c0b77cf25773aabb394c3a3bd8d` |
-| `web/assets/main-BcJot-LQ.css` | 550,667 | `5b6fee34a9bc8bcd8e94be87a5193c5e479a12ac9c1377710409d632902a781a` |
-| `web/assets/p2-workbench-BL6BSLe9.js` | 356,640 | `b0433c0954d939100d9c5e8e43d932767bc71f830e3f0f8abbf7bba6de131b59` |
+| `web/about.html` | 898 | `984342b7d451079656d1eff283e1391d5b7e7b8f14bb4e27fa220ceb72397da1` |
+| `web/assets/main-B3MDP_W2.css` | 557,545 | `13c2e030cb33e0dcb58820f3898a231c1fec196af7c03ca291ffb6f0487b26e2` |
+| `web/assets/main-gZPLA4hI.js` | 542,749 | `839c4d535e7b072027d8a8b170be8907a2b872d8060a0fa2dedcdab5ae832ade` |
 | `web/assets/p2-workbench-BpK-WfaC.css` | 50,269 | `52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2` |
-| `web/assets/react-runtime-YahHAMAi.js` | 189,620 | `c5f08825cdca736a015fe6303f97a64ec1e4511a38b5f2f6f589ecb35e815c65` |
-| `web/index.html` | 898 | `421222d80bf48b8e062f77379c1fe7df7d7a00cfe710ef7b4abe47c751217a0d` |
+| `web/assets/p2-workbench-u-Ze9fJ2.js` | 157,010 | `659441d5f706d91eefd4682adcf7d82338f04615f867569708b8cfb14018568b` |
+| `web/assets/react-runtime-BQCbzuhv.js` | 188,339 | `04e1f072c56a008c7cb90125ae935b60623b8ed19357ae6c05eea578ef6f0948` |
+| `web/index.html` | 898 | `984342b7d451079656d1eff283e1391d5b7e7b8f14bb4e27fa220ceb72397da1` |
 | `web/third-party-licenses.txt` | 5,794 | `6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53` |
 
 ## 归档契约
@@ -37,8 +37,8 @@
 
 | 包内路径 | SHA-256 |
 | --- | --- |
-| `application/frontend/pnpm-lock.yaml` | `357bf1d00f49ffcddcfb13fadf232f79bd864341d210fd8ea324106ee679185f` |
-| `deployment/requirements.lock` | `15aa7739d2d387e9763975a87e6e20e7b224a242be0a0aeff257c081f8e23ab0` |
+| `application/frontend/pnpm-lock.yaml` | `68abd0790d83455686f5ed7e7fbe10cf498caa3d2e3662821816c00b89912534` |
+| `deployment/requirements.lock` | `26fb50b26c2e1bef14604a16641e4eb01dc1b92792823682d05bd89127c774f8` |
 | `application/rules/license-obligations.yaml` | `e859ed1ad35b08f7c84eda5937ff5759cd1e9165d5447241067153e6d13c1b4a` |
 | `application/benchmarks/p6_benchmark_manifest.json` | `622389e049a110e3235b7080582f9a770cdbcaf0ca5d339899003336af2a489e` |
 
@@ -105,6 +105,6 @@ Owner 仅批准下表六项继续作为上述固定上游 bundle 的嵌套内容
 
 ## 固定可选模型与数据边界
 
-固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。本轮离线启动、扫描、评估及 v3.5.0 冻结冷验调用模型 0 次。TASK74B 包外真机复消融在固定本机身份下完成 44 次真实生成，22 个开发例的 A2 全部首次采纳。原件位于 `output/releases/v2.10-task74b/ablation_live/ablation.json`，未随包分发。TASK69B 已在隔离环境使用该固定身份完成 22 个开发病例的真机消融，41 次真实生成均记录在包外 `output/releases/v2.9-task69b/`。TASK50 的结构化输出门禁使用确定性替身。
+固定可选模型为 Ollama `0.33.3` 与 `qwen3:4b-instruct-2507-q4_K_M`。manifest digest 为 `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`，权重不入包。用户可在本机自备该身份的模型，相关生成请求须明确发起。本轮离线启动、扫描、评估及 v3.6.0 冻结冷验调用模型 0 次。TASK74B 包外真机复消融在固定本机身份下完成 44 次真实生成，22 个开发例的 A2 全部首次采纳。原件位于 `output/releases/v2.10-task74b/ablation_live/ablation.json`，未随包分发。TASK69B 已在隔离环境使用该固定身份完成 22 个开发病例的真机消融，41 次真实生成均记录在包外 `output/releases/v2.9-task69b/`。TASK50 的结构化输出门禁使用确定性替身。
 
 ZIP 仅包含清单绑定的跟踪文件与清单本身。Git 管理目录、依赖缓存、个人运行数据、账号数据库、私有日志、模型权重及旧界面媒体均排除。测试源码里的合成路径和密钥格式只用于验证拒收。Chrome 截图、评测原始交换、测试记录和临时数据均位于包外。
