@@ -211,3 +211,42 @@ test('CI binds live TASK95 evidence and runs the v3.5 source-header and containe
     .find(step => step.name === 'Run the core Python gates');
   assert.match(core.run, /tests\/unit\/test_task95_source_and_container_compliance\.py\b/);
 });
+
+test('CI binds live TASK98 evidence and runs the v3.6 bundle and portfolio compliance gates', () => {
+  const workflow = parse(read('.github/workflows/openguard-ci.yml'));
+  const frontend = workflow.jobs['frontend-node-and-build'];
+  const {steps} = frontend;
+  const task95 = steps.find(step => step.id === 'task95_capture');
+  const producer = steps.find(step => step.id === 'task98_capture');
+  const consumer = steps.find(step => step.name === 'TypeScript and frontend Node tests');
+  const capture = '${{ runner.temp }}/task98-bundle-portfolio-capture.json';
+  const captureKeys = ['OPENGUARD_TASK98_CAPTURE', 'OPENGUARD_V36_CAPTURE',
+    'OPENGUARD_V36_CAPTURE_MODE', 'OPENGUARD_V36_CAPTURE_SHA256'];
+
+  for (const scope of [workflow, ...Object.values(workflow.jobs)]) {
+    for (const key of captureKeys) assert.ok(!Object.hasOwn(scope.env ?? {}, key), key);
+  }
+  assert.ok(task95 && producer && consumer);
+  assert.equal(steps.indexOf(producer), steps.indexOf(task95) + 1);
+  assert.ok(steps.indexOf(producer) < steps.indexOf(consumer));
+  assert.equal(producer.name, 'Generate TASK98 bundle and portfolio workbench evidence');
+  assert.deepEqual(producer.env, {
+    OPENGUARD_TASK98_CAPTURE: capture,
+    PYTHONPATH: 'application/backend:application',
+    GIT_ALLOW_PROTOCOL: 'file',
+  });
+  assert.match(producer.run, /^python -B -m pytest -q -p no:cacheprovider application\/tests\/unit\/test_task98_bundle_and_portfolio\.py$/m);
+  assert.match(producer.run, /os\.environ\["OPENGUARD_TASK98_CAPTURE"\].*print\("sha256=" \+ hashlib\.sha256\(raw\)\.hexdigest\(\)\).*>> "\$GITHUB_OUTPUT"/);
+  assert.equal(consumer.env.OPENGUARD_V36_CAPTURE, capture);
+  assert.equal(consumer.env.OPENGUARD_V36_CAPTURE_MODE, 'live');
+  assert.equal(consumer.env.OPENGUARD_V36_CAPTURE_SHA256, '${{ steps.task98_capture.outputs.sha256 }}');
+  assert.match(consumer.run, /^node --test tests\/v36-bundle-portfolio-workbench\.test\.mjs$/m);
+
+  const core = workflow.jobs['cross-platform-python-and-selftest'].steps
+    .find(step => step.name === 'Run the core Python gates');
+  assert.match(core.run, /tests\/unit\/test_task98_bundle_and_portfolio\.py\b/);
+  const smoke = workflow.jobs['cross-platform-python-and-selftest'].steps
+    .find(step => step.name === 'Smoke-test the offline headless scan');
+  assert.match(smoke.run, /openguard\.py bundle samples\/is-number-7\.0\.0-derived\.zip/);
+  assert.match(smoke.run, /openguard\.py portfolio samples\/is-number-7\.0\.0-derived\.zip/);
+});
