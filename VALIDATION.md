@@ -1,4 +1,30 @@
-# OpenGuard v3.5.0 验证记录
+# OpenGuard v3.6.0 验证记录
+
+工程提交 `d6f46b8346718d5b3a2d02a2270eaa8a2ca431f6`，分支 `feat/v3.6-bundle-and-portfolio`。官方 OpenGuard CI Run `51802781321` 与该提交的 push 绑定（Attempt 1 中 Ubuntu / 前端 / Docker 首轮 3/4 通过，`macos-latest` Job `160149618036` 在未分配宿主节点 `runner_id=0/steps=0` 时因托管池容量取消；单次 `rerun-failed-jobs` Attempt 2 后 **4/4 success**），四份原始作业日志精确 checkout 该提交且错误标记均为 0。 [官方运行](https://github.com/mumingce-star/OpenGuard/actions/runs/51802781321)
+
+- Ubuntu（Job `160157219260`）与 macOS（Job `160157217808`）各通过核心 Python 975/975（原 970 项 + TASK98 5 项）、41 例 Bench 清单、SARIF 冒烟、离线 `openguard.py bundle`（9 成员 / 8 项自检）与 `openguard.py portfolio` CLI 冒烟及 37/37 隔离自检。
+- 前端（Job `160157276631`）使用 `pnpm install --frozen-lockfile`（`vite@8.4.6`、`source-map-js@1.3.0`），生成 TASK37 5、TASK78 1、TASK79 1、TASK86 13、TASK89 31、TASK92 44、TASK95 11、TASK98 5 项工作台取证；v36 live 18/18 与当轮 TASK98 producer SHA-256 绑定，配置 37/37，导航 9/9（16 项入口），TypeScript 与 Vite 8.4.6 生产构建通过。
+- Docker（Job `160157261121`）使用锁定 `pytest==9.0.3` 的 `deployment/requirements.lock` 构建，以 UID 10001 在 `--network none` 下通过自检 37/37、只读 SARIF 冒烟、映射接口 200/200/403 与正常退出 0。
+
+## 已签收前后端与红队审计证据
+
+- **TASK98 后端** `3f3c6e0c9d9eb3ee0268a27691647b7fe8a95760`（R2 独立红队验收 `PASS`，闭环全部 9 项发现），证据 7/7（清单 SHA-256 `9e2a46d683c3c3d6bc46edce3db8811d727784ab5f559d7fd9743c12fef127fd`）；`pytest 9.0.3` 隔离环境下核心 Python 975/975、ZIP 44/44、Notice 444/444、自检 37/37、Bench-v2 39/40（断言 184/185、严重错 0）、确定性替身 A2 22/22；真实 ASGI 抓包 10 项。
+- **FRONTEND_V3.6 前端** `de04857cb4ef74ce1aa8706adac2dfb54eecbd23`（R2 独立红队验收 `PASS`，闭环全部 7 项发现含空账号 `policy_pass_rate: null`、`WAIVED` 策略、组合导出必选 `Content-Digest` 与原型链安全），证据 17/17（清单 SHA-256 `444486322f1989c51c4457988bcef454cbe057e1c0aecbfab829b100f8951353`）；v36 sealed/live 各 18/18，Google Chrome `159.0.8154.113` 原生沙箱下导航 9/9、桌面 1440×900 与窄屏 320×900 双视口 10/10 全视图（10 张截图，含空账号与真实 ZIP/JSON/Markdown 下载验证）零溢出、搜索框左内边距 42px、零外网请求。
+- **Dependabot 安全升级与保护文件边界**：`pytest 9.0.3`、`vite 8.4.6`、`source-map-js 1.3.0`，零新增运行时依赖；规范 61 项受保护清单中除上述 2 份授权锁文件外，其余 `59/59` 核心保护文件 SHA-256 逐字节一致。
+
+## v3.6.0 冻结包洁净冷验
+
+本节列出双构与第三次独立重打包 ZIP 解压后的冷验口径，终版实测结果、摘要与红队签收见 `output/releases/v3.6.0/TASK99_RECEIPT.md`。
+
+| 门禁 | 核验口径 |
+| --- | --- |
+| 包完整性与冻结文档 | 1,112 个成员，清单 1,111/1,111，Web 8/8 合计 1,503,502 B，工作流对象 `1504336079155f6767947cf5dbd35af526899a28` |
+| Python 全门禁与自检 | 核心 Python 975（970+5）、ZIP 派发 44、Notice 163、隔离自检 37。分母独立记录。 |
+| 冻结基准与确定性替身 | Bench-v2 主病例 39/40、断言 184/185、校准 1/1、严重错误 0；有证明 200，移除证明 503；五生态 A2 22/22 适格。 |
+| 前端与 Web 重建 | tsc、206/206、v31 15/15、v33 live 12/12、v33b 6/6、v35 sealed 24/24、v36 sealed/live 18/18、配置 37/37、Chrome 159.0.8154.113 导航 9/9；生产构建 Web 8/8 逐字节一致。 |
+| 离线 CLI 与分发包/组合 | `openguard.py check`、四格式离线 CLI、SARIF 3.6.0、`openguard.py bundle`（9 成员 / `BUNDLE_SHA256SUMS` 8/8 自检 / `--fail-on-blocked`）、`openguard.py portfolio`（JSON/Markdown/SARIF）。 |
+
+## v3.5.0 历史验证记录
 
 工程提交 `74ddec02c3ace6bfa2a599db7b7bc8612d7238c5`，分支 `feat/v3.5-source-container-compliance`。官方 OpenGuard CI Run `51732608466` 与该提交的 push 绑定，首轮 4/4，重跑 0 次，四份原始作业日志精确 checkout 该提交且错误标记为 0。 [官方运行](https://github.com/mumingce-star/OpenGuard/actions/runs/51732608466)
 
