@@ -1,4 +1,30 @@
-# OpenGuard v3.4.0 验证记录
+# OpenGuard v3.5.0 验证记录
+
+工程提交 `74ddec02c3ace6bfa2a599db7b7bc8612d7238c5`，分支 `feat/v3.5-source-container-compliance`。官方 OpenGuard CI Run `51732608466` 与该提交的 push 绑定，首轮 4/4，重跑 0 次，四份原始作业日志精确 checkout 该提交且错误标记为 0。 [官方运行](https://github.com/mumingce-star/OpenGuard/actions/runs/51732608466)
+
+- Ubuntu 与 macOS 各通过核心 Python 970/970（原 959 项 + TASK95 11 项）、41 例 Bench 清单与 SARIF 冒烟及 37/37 自检。
+- 前端生成 TASK37 5、TASK78 1、TASK79 1、TASK86 13、TASK89 31、TASK92 44、TASK95 11 项工作台取证；v35 live 24/24 与当轮 TASK95 producer SHA-256 绑定，配置 36/36，导航 9/9，TypeScript 与 Vite 生产构建通过。
+- Docker 以 UID 10001 测试，`--network none` 下自检 37/37，只读 SARIF 冒烟、映射接口 200/200/403 与正常退出 0 全部通过。
+
+## 已签收前后端与安全审计证据
+
+- TASK95 后端 `fba4f46f28dd452e5d7aea9fbafed94411d50ac0`，独立红队验收 `PASS`，证据 15/15；核心 Python 959/959 + TASK95 11/11 + ZIP 44/44 + Notice 163/163 + 零候选 33/33 + 自检 37/37；真实 ASGI 抓包 16 项。
+- FRONTEND_V3.5 `f85db21df507cd92c6ebd51eb9b288d3c8103e65`（R2 独立红队验收 `PASS`，闭环 B1/M1/M2），证据 18/18；v35 sealed/live 各 24/24（含容器规则正文规范 JSON SHA-256 校验与 3/3 坏摘要拒绝），Google Chrome `159.0.8154.113` 原生沙箱下导航 9/9、桌面 1440×900 与窄屏 320×900 双视口 10/10 全视图（10 张截图）零溢出、零报错、搜索框左内边距 40px、零外网请求。
+- Dependabot 只读审计（`output/releases/v3.5-task96-ci/DEPENDABOT_AUDIT_REPORT.md`）：默认分支 9 条开放告警（`1 Critical / 2 High / 5 Medium / 1 Low`）全部属于构建/开发/测试期依赖，生产运行时可达为 `0`；两份受保护锁文件零改动，61/61 保护文件完好。
+
+## v3.5.0 冻结包洁净冷验
+
+本节列出双构与第三次独立重打包 ZIP 解压后的冷验口径，终版实测结果、摘要与红队签收见 `output/releases/v3.5.0/TASK96_RECEIPT.md`。
+
+| 门禁 | 核验口径 |
+| --- | --- |
+| 包完整性与冻结文档 | 1,103 个成员，清单 1,102/1,102，Web 8/8 合计 1,644,178 B，独立容器规则与 AI 规则摘要一致 |
+| Python 全门禁与自检 | 核心 Python 970（959+11）、ZIP 派发 44、Notice 163、零候选与 Action 33、隔离自检 37。分母独立记录。 |
+| 冻结基准与确定性替身 | Bench-v2 主病例 39/40、断言 184/185、校准 1/1、严重错误 0；有证明 200，移除证明 503；五生态 A2 22/22 适格。 |
+| 前端与 Web 重建 | tsc、206/206、workflow 195/195、v31 15/15、v32 17/17、v33 12/12、v33b 6/6、v34 live 26/26、v35 live/sealed 24/24、配置 36/36、Chrome 159.0.8154.113 导航 9/9；生产构建 Web 8/8 逐字节一致。 |
+| 离线 CLI 与容器 SBOM | `openguard.py check`、四格式离线 CLI、SARIF 3.5.0、源码头冲突退出码 1、原生容器 CycloneDX 1.5 / SPDX 2.3 双向回读与纯软件零污染。 |
+
+## v3.4.0 历史验证记录
 
 工程提交 `10fb2d51dbccf9c78510bdd10e73acd777d43759`（基于 `63f7e0f654d3257f16157e6be8492d2eb149ad34` 完成全站设计系统统一与离线 Web 重建），分支 `feat/v3.4-ai-asset-compliance`。官方 OpenGuard CI Run `48056524196` 与该提交的 push 绑定，首轮 4/4，重跑 0 次（前置 UI 改造前基线为 Run `48016324504` 首轮 4/4）。 [官方运行](https://github.com/mumingce-star/OpenGuard/actions/runs/48056524196)
 
