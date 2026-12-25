@@ -22,6 +22,34 @@ window.fetch = async (input, init) => {
       return Response.json({ error: { code: 'synthetic_catalog_unavailable', message: 'SYNTHETIC_TEST_ONLY' } }, { status: 503 });
     }
     if (url.pathname === '/api/v1/scans') return Response.json({ schema_version: '1.0', items: [], next_cursor: null });
+    if (url.pathname === '/api/v1/portfolio/overview') {
+      return Response.json({
+        schema_version: 'openguard-portfolio/1',
+        summary: {
+          total_projects: 0,
+          total_scans_considered: 0,
+          dedup_mode: 'latest_per_project',
+          scans_limit_reached: false,
+          readiness_counts: { ready: 0, review_required: 0, blocked: 0 },
+          risk_tier_counts: { blocked: 0, high: 0, medium: 0, low: 0 },
+          policy_pass_count: 0,
+          policy_pass_rate: 0,
+          domain_totals: {
+            components: 0, conflicts: 0, incompatible: 0, copyleft: 0,
+            ai_assets: 0, ai_conflicts: 0, source_header_files: 0, source_header_conflicts: 0,
+            container_manifests: 0, container_images: 0, container_unpinned: 0,
+          },
+        },
+        license_distribution: [],
+        top_risk_projects: [],
+        hotspots: [],
+        projects: [],
+        limit: 25,
+        offset: 0,
+        filtered_total: 0,
+        policy: { fail_on: [], triggered: [], exit_code: 0 },
+      });
+    }
     if (url.pathname === '/api/v1/assistant/conversations') return Response.json({ schema_version: 'openguard-assistant/1', items: [], limits, has_more: false, cursor: null });
     if (/^\/api\/v1\/scans\/SYNTHETIC_[a-z]+$/.test(url.pathname)) return Response.json({ error: { code: 'synthetic_missing_scan', message: 'SYNTHETIC_TEST_ONLY missing scan' } }, { status: 404 });
   }

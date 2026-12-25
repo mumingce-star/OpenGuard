@@ -94,18 +94,18 @@ try {
   page.on('pageerror', e => consoleErrors.push(String(e)));
   await page.goto(origin + '/tests/workspace-navigation/index.html');
   await page.waitForFunction(() => window.__WORKSPACE_NAV__?.ready);
-  await one('the scan workspace starts expanded with 15 grouped entries and unchanged disabled rules', async () => {
+  await one('the scan workspace starts expanded with 16 grouped entries and unchanged disabled rules', async () => {
     await expanded();
     const buttons = page.locator('.og-sidebar nav button');
-    assert.equal(await buttons.count(), 15);
+    assert.equal(await buttons.count(), 16);
     assert.equal(await page.locator('.og-sidebar nav button:disabled').count(), 10);
     assert.deepEqual(await page.locator('.og-sidebar nav [role=group]').evaluateAll(
       groups => groups.map(group => group.getAttribute('aria-label')),
     ), ['评估主流程', '证据与风险', '辅助工具']);
     assert.equal(await label('新建扫描').getAttribute('aria-current'), 'page');
     assert.deepEqual(await buttons.evaluateAll(rows => rows.filter(b => !b.disabled).map(b => b.getAttribute('aria-label'))),
-      ['新建扫描', '项目智询', '扫描历史', '规则与 SPDX', '基准实证']);
-    for (const [name, pathname] of [['规则与 SPDX', '/app/rules'], ['基准实证', '/app/benchmarks']]) {
+      ['新建扫描', '项目智询', '扫描历史', '项目组合', '规则与 SPDX', '基准实证']);
+    for (const [name, pathname] of [['项目组合', '/app/portfolio'], ['规则与 SPDX', '/app/rules'], ['基准实证', '/app/benchmarks']]) {
       await label(name).click();
       await page.waitForURL(url => url.pathname === pathname);
       await page.getByRole('heading', { name, exact: true }).waitFor();
@@ -117,7 +117,7 @@ try {
   });
   await one('every compact icon has an unclipped body tooltip and disabled reasons', async () => {
     const wrappers = page.locator('.og-sidebar nav .og-nav-item');
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 16; i++) {
       await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
       await wrappers.nth(i).hover();
       const button = wrappers.nth(i).locator('button');
@@ -218,7 +218,7 @@ try {
       await page.getByRole('button', { name: '打开导航', exact: true }).click();
       const drawer = page.getByRole('dialog', { name: '工作台导航', exact: true });
       await drawer.waitFor();
-      assert.equal(await drawer.locator('nav button').count(), 15);
+      assert.equal(await drawer.locator('nav button').count(), 16);
       assert.equal(await drawer.locator('.og-nav-label').first().isVisible(), true);
       assert.equal(await drawer.locator('.og-nav-item[tabindex="0"]').count(), 0);
       assert.equal(await drawer.getByRole('tooltip').count(), 0);
@@ -233,6 +233,7 @@ try {
     assert.deepEqual(state.unknown, []);
     assert.ok(state.ledger.every(row => row.method === 'GET'));
     assert.ok(state.ledger.some(row => row.path.startsWith('/api/v1/scans?')));
+    assert.ok(state.ledger.some(row => row.path.startsWith('/api/v1/portfolio/overview')));
     assert.ok(state.ledger.some(row => row.path === '/api/v1/assistant/conversations'));
     assert.ok(state.ledger.some(row => row.path === '/api/v1/rules/obligations'));
     assert.ok(state.ledger.some(row => row.path === '/api/v1/benchmarks/overview'));

@@ -88,6 +88,8 @@ export function OverviewScanSummary({ scan, go }: {
       <h3>标准导出与基线对比</h3>
       <a href={sbomDownloadUrl(scan.id, "cyclonedx")} download>下载 CycloneDX 1.5</a>
       <a href={sbomDownloadUrl(scan.id, "spdx")} download>下载 SPDX 2.3</a>
+      <button type="button" onClick={() => go("report")}>合规分发归档包 (.zip)</button>
+      <button type="button" onClick={() => go("portfolio")}>多项目组合总览</button>
       <button type="button" onClick={() => go("diff")}>与历史扫描对比</button>
       {canExportSarif(scan) && <SarifControls key={scan.id} scanId={scan.id} />}
     </div>
