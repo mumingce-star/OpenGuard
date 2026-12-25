@@ -1,0 +1,473 @@
+{
+  "ruleset_version": "2026.12.22-container.1",
+  "rules_sha256": "c15e8d8e721ad12d7989b4df87ed2b0ec1fe788e124acb455f25cbb927b00e3f",
+  "base_image_rules": [
+    {
+      "family": "scratch",
+      "aliases": [],
+      "base_os_family": "none",
+      "redistribution_risk": "low",
+      "license_summary": "空基础镜像，不包含操作系统用户态软件包；镜像内许可义务完全取决于拷贝入镜像的二进制与依赖。",
+      "verification_checklist": [
+        "请核对 COPY 引入镜像的静态二进制、证书文件及附带第三方许可声明。"
+      ],
+      "reference": {
+        "url": "https://hub.docker.com/_/scratch"
+      }
+    },
+    {
+      "family": "distroless",
+      "aliases": [
+        "gcr.io/distroless/static",
+        "gcr.io/distroless/static-debian12",
+        "gcr.io/distroless/base",
+        "gcr.io/distroless/base-debian12",
+        "gcr.io/distroless/cc",
+        "gcr.io/distroless/cc-debian12",
+        "gcr.io/distroless/python3",
+        "gcr.io/distroless/python3-debian12",
+        "gcr.io/distroless/java17-debian12",
+        "gcr.io/distroless/java21-debian12",
+        "gcr.io/distroless/nodejs20-debian12",
+        "gcr.io/distroless/nodejs22-debian12",
+        "distroless/static",
+        "distroless/base"
+      ],
+      "base_os_family": "debian-minimal",
+      "redistribution_risk": "low",
+      "license_summary": "精简运行态基础镜像，剥离了常规 shell 与包管理器，仍包含少量 glibc/libgcc/tzdata/ca-certificates 等 Debian 基础层组件。",
+      "verification_checklist": [
+        "对外分发镜像时请保留随附 /usr/share/doc 或发行方清单记录的基础运行时许可声明。"
+      ],
+      "reference": {
+        "url": "https://github.com/GoogleContainerTools/distroless"
+      }
+    },
+    {
+      "family": "alpine",
+      "aliases": [
+        "library/alpine",
+        "docker.io/library/alpine"
+      ],
+      "base_os_family": "alpine",
+      "redistribution_risk": "medium",
+      "license_summary": "基于 musl libc（MIT）与 BusyBox（GPL-2.0-only）的轻量 Linux 基础镜像，对外分发镜像须关注 GPL-2.0-only 组件的对应源码义务。",
+      "verification_checklist": [
+        "对外分发基于 Alpine 的镜像前，请核对 BusyBox 等 GPL-2.0-only 基础包的准确版本及对应源码提供方式。"
+      ],
+      "reference": {
+        "url": "https://hub.docker.com/_/alpine"
+      }
+    },
+    {
+      "family": "debian",
+      "aliases": [
+        "library/debian",
+        "docker.io/library/debian"
+      ],
+      "base_os_family": "debian",
+      "redistribution_risk": "medium",
+      "license_summary": "Debian GNU/Linux 基础镜像，内置 glibc（LGPL）、GNU coreutils/bash（GPL-3.0-or-later）等多类开源系统组件。",
+      "verification_checklist": [
+        "对外分发镜像时，请核对 Debian 快照版本并保留 /usr/share/doc/*/copyright 与对应源码包归档记录。"
+      ],
+      "reference": {
+        "url": "https://hub.docker.com/_/debian"
+      }
+    },
+    {
+      "family": "ubuntu",
+      "aliases": [
+        "library/ubuntu",
+        "docker.io/library/ubuntu"
+      ],
+      "base_os_family": "ubuntu",
+      "redistribution_risk": "medium",
+      "license_summary": "Ubuntu Linux 基础镜像，包含 GNU/Linux 核心工具链与 Canonical 发行版软件包，对外交付须遵守对应 GPL/LGPL 源码与商标条款。",
+      "verification_checklist": [
+        "对外分发镜像时，请核对 Ubuntu 发行版本对应源码包来源及 Canonical 商标使用边界。"
+      ],
+      "reference": {
+        "url": "https://hub.docker.com/_/ubuntu"
+      }
+    },
+    {
+      "family": "python",
+      "aliases": [
+        "library/python",
+        "docker.io/library/python"
+      ],
+      "base_os_family": "debian_or_alpine",
+      "redistribution_risk": "medium",
+      "license_summary": "官方 Python 运行时镜像（PSF-2.0），底层基于 Debian（默认/-slim）或 Alpine（-alpine），包含底层操作系统工具与运行时库。",
+      "verification_checklist": [
+        "请核对 Python 镜像变体（Debian slim 或 Alpine）对应底层操作系统的 GPL/LGPL 分发清单，并建议固定 @sha256: 摘要。"
+      ],
+      "reference": {
+        "url": "https://hub.docker.com/_/python"
+      }
+    },
+    {
+      "family": "node",
+      "aliases": [
+        "library/node",
+        "docker.io/library/node"
+      ],
+      "base_os_family": "debian_or_alpine",
+      "redistribution_risk": "medium",
+      "license_summary": "官方 Node.js 运行时镜像（Node.js MIT 与 V8/OpenSSL 等第三方许可），底层基于 Debian 或 Alpine 系统层。",
+      "verification_checklist": [
+        "请核对 Node.js 镜像底层系统变体（Debian 或 Alpine）的系统组件分发清单，以及构建产物是否已剔除构建期工具。"
+      ],
+      "reference": {
+        "url": "https://hub.docker.com/_/node"
+      }
+    },
+    {
+      "family": "golang",
+      "aliases": [
+        "library/golang",
+        "docker.io/library/golang",
+        "go"
+      ],
+      "base_os_family": "debian_or_alpine",
+      "redistribution_risk": "medium",
+      "license_summary": "官方 Go 工具链镜像（BSD-3-Clause），内置完整编译工具链与底层 Debian/Alpine 系统组件，通常建议仅用于多阶段 builder 阶段。",
+      "verification_checklist": [
+        "若该镜像用于最终运行阶段而非 builder 阶段，请核对工具链及底层系统包的镜像分发与源码提供义务。"
+      ],
+      "reference": {
+        "url": "https://hub.docker.com/_/golang"
+      }
+    },
+    {
+      "family": "rust",
+      "aliases": [
+        "library/rust",
+        "docker.io/library/rust"
+      ],
+      "base_os_family": "debian_or_alpine",
+      "redistribution_risk": "medium",
+      "license_summary": "官方 Rust 工具链镜像（MIT OR Apache-2.0），包含 LLVM/rustc/cargo 与底层 Debian/Alpine 系统组件，通常建议用于 builder 阶段。",
+      "verification_checklist": [
+        "请核对最终产物镜像是否已通过多阶段构建剥离 Rust 编译环境，并核对运行阶段底层系统包的许可声明。"
+      ],
+      "reference": {
+        "url": "https://hub.docker.com/_/rust"
+      }
+    },
+    {
+      "family": "openjdk",
+      "aliases": [
+        "library/openjdk",
+        "docker.io/library/openjdk",
+        "eclipse-temurin",
+        "library/eclipse-temurin",
+        "docker.io/library/eclipse-temurin",
+        "temurin"
+      ],
+      "base_os_family": "debian_ubuntu_or_alpine",
+      "redistribution_risk": "medium",
+      "license_summary": "OpenJDK / Eclipse Temurin 运行时镜像，JDK 主体采用 GPL-2.0-only WITH Classpath-exception-2.0，底层搭载 Ubuntu/Debian/Alpine 系统组件。",
+      "verification_checklist": [
+        "对外分发镜像时，请核对 OpenJDK / Temurin 发行版版本、GPLv2+Classpath 例外声明及底层系统包清单。"
+      ],
+      "reference": {
+        "url": "https://hub.docker.com/_/eclipse-temurin"
+      }
+    },
+    {
+      "family": "nginx",
+      "aliases": [
+        "library/nginx",
+        "docker.io/library/nginx"
+      ],
+      "base_os_family": "debian_or_alpine",
+      "redistribution_risk": "medium",
+      "license_summary": "官方 NGINX 镜像（BSD-2-Clause），底层基于 Debian 或 Alpine，随附 OpenSSL、PCRE 与底层系统组件。",
+      "verification_checklist": [
+        "对外分发镜像时，请核对 NGINX 及底层 Debian/Alpine 系统包的许可声明与对应源码获取渠道。"
+      ],
+      "reference": {
+        "url": "https://hub.docker.com/_/nginx"
+      }
+    },
+    {
+      "family": "postgres",
+      "aliases": [
+        "library/postgres",
+        "docker.io/library/postgres",
+        "postgresql"
+      ],
+      "base_os_family": "debian_or_alpine",
+      "redistribution_risk": "medium",
+      "license_summary": "官方 PostgreSQL 镜像（PostgreSQL 宽松许可），底层基于 Debian 或 Alpine 系统层，包含系统级运行库与工具。",
+      "verification_checklist": [
+        "对外分发包含数据库基础镜像的制品时，请核对 PostgreSQL 声明及底层操作系统包的源码义务。"
+      ],
+      "reference": {
+        "url": "https://hub.docker.com/_/postgres"
+      }
+    },
+    {
+      "family": "redis",
+      "aliases": [
+        "library/redis",
+        "docker.io/library/redis"
+      ],
+      "base_os_family": "debian_or_alpine",
+      "redistribution_risk": "review_required",
+      "license_summary": "Redis 镜像随版本存在重大许可变更：7.2 及之前版本为 BSD-3-Clause，7.4 起转为 RSALv2 / SSPLv1 双许可，8.0 起增加 AGPL-3.0 选项。",
+      "verification_checklist": [
+        "请务必核对 Redis 镜像的具体主次版本与随附 LICENSE 文件，确认当前版本适用 BSD-3-Clause、RSALv2/SSPLv1 或 AGPL-3.0 条款及商用/托管边界。"
+      ],
+      "reference": {
+        "url": "https://redis.io/legal/licenses/"
+      }
+    }
+  ],
+  "package_notices": [
+    {
+      "package": "git",
+      "aliases": [],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-2.0-only",
+      "redistribution_risk": "medium",
+      "summary": "系统工具 git 采用 GPL-2.0-only。若最终镜像对外分发且保留 git 二进制，须核对对应版本的许可原文与源码提供义务。",
+      "verification_checklist": [
+        "请核对最终交付镜像是否仍需保留 git；如对外分发包含 git 的镜像，请同步归档对应发行版源码包信息。"
+      ],
+      "reference": {
+        "url": "https://git-scm.com/about/free-and-open-source"
+      }
+    },
+    {
+      "package": "gcc",
+      "aliases": [
+        "build-essential"
+      ],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "redistribution_risk": "medium",
+      "summary": "GNU C 编译器套件（GPL-3.0-or-later，运行时库附 GCC-exception-3.1）。建议置于多阶段 builder 阶段，避免直接随最终运行镜像分发。",
+      "verification_checklist": [
+        "请核对 gcc 是否仅在构建阶段使用；如保留于最终分发镜像，请履行 GPL-3.0 对应源码与许可通知义务。"
+      ],
+      "reference": {
+        "url": "https://www.gnu.org/licenses/gcc-exception-3.1.html"
+      }
+    },
+    {
+      "package": "g++",
+      "aliases": [
+        "gcc-c++"
+      ],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "redistribution_risk": "medium",
+      "summary": "GNU C++ 编译器套件（GPL-3.0-or-later，libstdc++ 附 GCC-exception-3.1）。对外分发包含编译器的镜像须核对 GPL-3.0 义务。",
+      "verification_checklist": [
+        "请核对 g++ 是否仅保留于构建阶段；如对外分发运行态镜像包含该包，请核对 GPL-3.0 源码归档义务。"
+      ],
+      "reference": {
+        "url": "https://www.gnu.org/licenses/gcc-exception-3.1.html"
+      }
+    },
+    {
+      "package": "gdb",
+      "aliases": [],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-3.0-or-later",
+      "redistribution_risk": "medium",
+      "summary": "GNU 调试器 gdb 采用 GPL-3.0-or-later。对外交付生产镜像前建议移除调试器或核对对应源码义务。",
+      "verification_checklist": [
+        "请核对交付镜像是否需要包含 gdb，并在保留分发时补充 GPL-3.0 许可与源码提供记录。"
+      ],
+      "reference": {
+        "url": "https://www.sourceware.org/gdb/"
+      }
+    },
+    {
+      "package": "binutils",
+      "aliases": [],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-3.0-or-later",
+      "redistribution_risk": "medium",
+      "summary": "GNU binutils 工具集采用 GPL-3.0-or-later。如随对外镜像一同分发，须核对对应发行版源码包记录。",
+      "verification_checklist": [
+        "请核对 binutils 是否仅用于构建阶段；若随最终镜像分发，请记录对应源码版本与 GPL-3.0 声明。"
+      ],
+      "reference": {
+        "url": "https://www.gnu.org/software/binutils/"
+      }
+    },
+    {
+      "package": "bash",
+      "aliases": [],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-3.0-or-later",
+      "redistribution_risk": "medium",
+      "summary": "GNU Bash 采用 GPL-3.0-or-later。在容器镜像中显式安装并对外分发时，须核对对应版本源码义务。",
+      "verification_checklist": [
+        "对外分发包含 bash 的镜像时，请核对发行版对应源码包清单与 GPL-3.0 声明。"
+      ],
+      "reference": {
+        "url": "https://www.gnu.org/software/bash/"
+      }
+    },
+    {
+      "package": "coreutils",
+      "aliases": [],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-3.0-or-later",
+      "redistribution_risk": "medium",
+      "summary": "GNU coreutils 采用 GPL-3.0-or-later。对外分发镜像包含该工具集时须核对对应源码与版权声明。",
+      "verification_checklist": [
+        "对外分发包含 coreutils 的镜像时，请核对发行版对应源码包记录与许可通知。"
+      ],
+      "reference": {
+        "url": "https://www.gnu.org/software/coreutils/"
+      }
+    },
+    {
+      "package": "tar",
+      "aliases": [],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-3.0-or-later",
+      "redistribution_risk": "medium",
+      "summary": "GNU tar 采用 GPL-3.0-or-later。对外分发包含该工具的镜像须核对 GPL-3.0 源码义务。",
+      "verification_checklist": [
+        "请核对镜像中 tar 的发行版来源与对应源码归档记录。"
+      ],
+      "reference": {
+        "url": "https://www.gnu.org/software/tar/"
+      }
+    },
+    {
+      "package": "grep",
+      "aliases": [],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-3.0-or-later",
+      "redistribution_risk": "medium",
+      "summary": "GNU grep 采用 GPL-3.0-or-later。对外分发镜像时须核对对应发行版源码包记录。",
+      "verification_checklist": [
+        "对外分发镜像时，请核对 grep 的发行版版本及对应源码提供方式。"
+      ],
+      "reference": {
+        "url": "https://www.gnu.org/software/grep/"
+      }
+    },
+    {
+      "package": "sed",
+      "aliases": [],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-3.0-or-later",
+      "redistribution_risk": "medium",
+      "summary": "GNU sed 采用 GPL-3.0-or-later。对外分发镜像时须核对对应发行版源码包记录。",
+      "verification_checklist": [
+        "对外分发镜像时，请核对 sed 的发行版版本及对应源码提供方式。"
+      ],
+      "reference": {
+        "url": "https://www.gnu.org/software/sed/"
+      }
+    },
+    {
+      "package": "gawk",
+      "aliases": [],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-3.0-or-later",
+      "redistribution_risk": "medium",
+      "summary": "GNU Awk（gawk）采用 GPL-3.0-or-later。对外分发镜像时须核对 GPL-3.0 源码义务。",
+      "verification_checklist": [
+        "对外分发包含 gawk 的镜像时，请核对发行版对应源码包与许可声明。"
+      ],
+      "reference": {
+        "url": "https://www.gnu.org/software/gawk/"
+      }
+    },
+    {
+      "package": "busybox",
+      "aliases": [
+        "busybox-static"
+      ],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "GPL-2.0-only",
+      "redistribution_risk": "medium",
+      "summary": "BusyBox 采用 GPL-2.0-only。镜像分发 BusyBox 时须核对完整对应源码（含构建配置）的提供方式。",
+      "verification_checklist": [
+        "对外分发包含 BusyBox 的镜像前，请核对准确构建版本及 GPL-2.0-only 对应源码提供方案。"
+      ],
+      "reference": {
+        "url": "https://busybox.net/license.html"
+      }
+    },
+    {
+      "package": "ffmpeg",
+      "aliases": [
+        "libavcodec-extra"
+      ],
+      "managers": [
+        "apt",
+        "apk",
+        "dnf"
+      ],
+      "license_hint": "LGPL-2.1-or-later OR GPL-2.0-or-later",
+      "redistribution_risk": "review_required",
+      "summary": "FFmpeg 的实际适用许可取决于编译开关（如 --enable-gpl、--enable-nonfree 与 x264/x265 等编码器），发行版预编译包常启用 GPL 组件。",
+      "verification_checklist": [
+        "请核对容器内 ffmpeg -buildconf 编译参数，确认是否启用 GPL 或不可再分发组件，并履行对应源码及专利核查义务。"
+      ],
+      "reference": {
+        "url": "https://ffmpeg.org/legal.html"
+      }
+    }
+  ]
+}
