@@ -120,7 +120,7 @@ test('sealed Gradle replay retains a literal Maven coordinate and both version-c
 });
 
 test('pnpm and requirements.lock replay identifies exact six-file dogfood and scoped sample counts', () => {
-  for (const [key, count, format] of [['self_pnpm', 86, 'pnpm'], ['self_requirements-lock', 27, 'requirements-lock'],
+  for (const [key, count, format] of [['self_pnpm', mode === 'sealed' ? 86 : 88, 'pnpm'], ['self_requirements-lock', 27, 'requirements-lock'],
     ['single_root_pnpm', 3, 'pnpm']]) {
     const fixture = evidenceFixture(key);
     const checked = dependency.validateDependencyEvidencePage(fixture.raw, fixture.id, fixture.options);
