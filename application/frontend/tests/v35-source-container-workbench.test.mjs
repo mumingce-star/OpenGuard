@@ -173,6 +173,8 @@ test('source headers and container decoders reject poisoned payloads and tampere
     v => v.manifests[0].path = '/etc/passwd',
     v => v.images[0].image_id = 'bad-id',
     v => v.images[0].rule_matched.reference.url = 'javascript:alert(1)',
+    v => v.images[0].rule_matched.rules_sha256 = 'a'.repeat(64),
+    v => v.images[0].rule_matched.file_sha256 = 'b'.repeat(64),
     v => v.summary.dockerfile_count = 99,
   ]) {
     const changed = structuredClone(ccOverview);
@@ -195,6 +197,13 @@ test('source headers and container decoders reject poisoned payloads and tampere
   const badSpdx = structuredClone(rows.container_sbom_spdx.body);
   badSpdx.packages.find(p => p.primaryPackagePurpose === 'CONTAINER').primaryPackagePurpose = 'OPERATING-SYSTEM';
   assert.throws(() => sbom.validateSbomPayload('spdx', badSpdx));
+});
+
+test('container rules catalog rejects tampered body even when header SHA-256 is unchanged', async () => {
+  const tampered = structuredClone(rulesCatalog);
+  tampered.base_image_rules[0].license_summary = 'tampered summary';
+  harness.setFetch(async () => Response.json(tampered));
+  await assert.rejects(v35.readContainerRulesCatalog());
 });
 
 test('v3.5 query builders reject invalid params before transport and preserve clean errors', async () => {
@@ -228,8 +237,9 @@ test('organization policy preserves byte-identical legacy serialization and vali
   const built = JSON.parse(buildPolicyJson({
     ...draft,
     sourceHeaderRules: [{ key: 1, id: 'deny-gpl-header', action: 'deny', tags: ['source_header_root_conflict'], licenses: ['GPL-3.0-only'], rationale: '核对根许可兼容性' }],
-    containerRules: [{ key: 2, id: 'deny-latest', action: 'deny', baseFamilies: ['ubuntu'], imagePatterns: ['*:latest'], riskTags: ['unpinned_image'], rationale: '禁止使用浮动标签' }],
+    containerRules: [{ key: 2, id: 'deny-latest', action: 'deny', baseFamilies: ['ubuntu'], imagePatterns: ['*:latest', ' ubuntu:* ', ''], riskTags: ['unpinned_image'], rationale: '禁止使用浮动标签' }],
   }));
+  assert.deepEqual(built.container_rules[0].image_patterns, ['*:latest', 'ubuntu:*']);
   const decoded = policies.decodeOrganizationPolicy(built);
   assert.equal(decoded.source_header_rules[0].rule_id, 'deny-gpl-header');
   assert.equal(decoded.container_rules[0].rule_id, 'deny-latest');

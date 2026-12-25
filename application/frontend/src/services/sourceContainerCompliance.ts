@@ -484,7 +484,8 @@ function decodeContainerImage(raw: unknown): ContainerImage {
   if (raw.rule_matched !== null) {
     keys(raw.rule_matched, ["family", "ruleset_version", "rules_sha256", "file_sha256", "reference"]);
     ensure(isText(raw.rule_matched.family) && isText(raw.rule_matched.ruleset_version) &&
-      isHash(raw.rule_matched.rules_sha256) && isHash(raw.rule_matched.file_sha256));
+      raw.rule_matched.rules_sha256 === pinnedContainerRulesSha256 &&
+      raw.rule_matched.file_sha256 === pinnedContainerFileSha256);
     checkHttpsRef(raw.rule_matched.reference);
   }
   return raw as ContainerImage;
@@ -643,9 +644,24 @@ export async function readContainerCompliance(
   return decodeContainerCompliancePage(raw, scanId, query);
 }
 
+function stableRuleJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(stableRuleJson).join(",") + "]";
+  if (isRecord(value)) return "{" + Object.keys(value).sort()
+    .map(k => JSON.stringify(k) + ":" + stableRuleJson(value[k])).join(",") + "}";
+  return JSON.stringify(value);
+}
+
 export async function readContainerRulesCatalog(signal?: AbortSignal): Promise<ContainerRulesCatalog> {
   const raw = await request("/rules/container-compliance", { method: "GET", cache: "no-store" }, signal, 200);
-  return decodeContainerRulesCatalog(raw);
+  const catalog = decodeContainerRulesCatalog(raw);
+  const bytes = new TextEncoder().encode(stableRuleJson({
+    base_image_rules: catalog.base_image_rules,
+    package_notices: catalog.package_notices,
+  }));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  ensure(Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("") === catalog.rules_sha256);
+  signal?.throwIfAborted();
+  return catalog;
 }
 
 export function sourceContainerError(error: unknown): string {

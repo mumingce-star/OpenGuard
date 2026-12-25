@@ -115,6 +115,7 @@ function SourceHeaderPolicyRow({ rule, index, change, remove }: {
 function ContainerPolicyRow({ rule, index, change, remove }: {
   rule: ContainerPolicyRuleInput; index: number; change: (value: ContainerPolicyRuleInput) => void; remove: () => void;
 }) {
+  const [patternInput, setPatternInput] = useState(rule.imagePatterns.join(", "));
   return <fieldset className="og-v32-rule-row og-v34-policy-data">
     <legend>容器合规规则 {index + 1}</legend>
     <div className="og-v32-fields">
@@ -129,8 +130,12 @@ function ContainerPolicyRow({ rule, index, change, remove }: {
         {containerBaseFamilies.map(id => <option key={id}>{id}</option>)}
       </select></label>
     </div>
-    <label className="og-field">镜像通配符（逗号分隔，如 *:latest）<input value={rule.imagePatterns.join(",")} maxLength={400}
-      onChange={event => change({ ...rule, imagePatterns: event.target.value.split(",").map(item => item.trim()).filter(Boolean) })} /></label>
+    <label className="og-field">镜像通配符（逗号分隔，如 *:latest, ubuntu:*）<input value={patternInput} maxLength={400}
+      onChange={event => {
+        const next = event.target.value;
+        setPatternInput(next);
+        change({ ...rule, imagePatterns: next.split(",").map(item => item.trim()).filter(Boolean) });
+      }} /></label>
     <fieldset className="og-v32-usage"><legend>匹配容器风险标签</legend>
       <div className="og-v34-policy-options">{containerRiskPolicyTags.map(tag => <label key={tag}>
         <input type="checkbox" checked={rule.riskTags.includes(tag)} onChange={event => change({
