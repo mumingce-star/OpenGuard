@@ -775,6 +775,12 @@ def create_app(
         SOURCE_HEADERS_PATH,
         router as source_container_router,
     )
+    from app.api.bundle_portfolio import (
+        DISTRIBUTION_BUNDLE_PATH,
+        PORTFOLIO_EXPORT_PATH,
+        PORTFOLIO_OVERVIEW_PATH,
+        router as bundle_portfolio_router,
+    )
     from app.api.sarif import API_PATH as sarif_path, router as sarif_router
     from app.api.report_v2 import INDEX_PATH as report_v2_index_path
     from app.api.rules_workbench import CATALOG_PATH as rules_path, router as rules_router
@@ -789,7 +795,8 @@ def create_app(
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
         if request.method == "GET" and getattr(request.scope.get("route"), "path", None) in {
-            compliance_diff_path, sbom_path, sarif_path, AI_COMPLIANCE_PATH, SOURCE_HEADERS_PATH, CONTAINER_COMPLIANCE_PATH,
+            compliance_diff_path, sbom_path, sarif_path, AI_COMPLIANCE_PATH, SOURCE_HEADERS_PATH,
+            CONTAINER_COMPLIANCE_PATH, DISTRIBUTION_BUNDLE_PATH, PORTFOLIO_OVERVIEW_PATH, PORTFOLIO_EXPORT_PATH,
         }:
             response.headers["Cache-Control"] = "private, no-store"
         elif (request.url.path.startswith(("/api/v1/policies", "/api/v1/waivers"))
@@ -908,6 +915,7 @@ def create_app(
     app.include_router(sbom_router())
     app.include_router(ai_compliance_router())
     app.include_router(source_container_router(compliance_root_license_reader))
+    app.include_router(bundle_portfolio_router(root_license_reader))
     app.include_router(sarif_router(compliance_root_license_reader))
     app.include_router(rules_router())
     app.include_router(benchmarks_router())

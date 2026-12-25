@@ -492,7 +492,7 @@ def _scan_runtime_path(path):
     return parts[:len(runtime.parts)] == key(runtime.parts)
 
 
-def _scan_output(path, text):
+def _scan_output_bytes(path, payload):
     destination = Path(os.path.abspath(path))
     if platform.system() == "Darwin" and destination.parts[1:2] in {("tmp",), ("var",)}:
         destination = Path("/private") / destination.relative_to("/")
@@ -519,15 +519,17 @@ def _scan_output(path, text):
         name = ".openguard-" + os.urandom(12).hex() + ".tmp"
         handle = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
         try:
-            with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as output:
-                output.write(text)
-            # Publish atomically and exclusively; an existing file or symlink
-            # cannot be replaced, including one created during the scan.
+            with os.fdopen(handle, "wb") as output:
+                output.write(payload)
             os.link(name, destination.name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
         finally:
             os.unlink(name, dir_fd=parent)
     finally:
         os.close(parent)
+
+
+def _scan_output(path, text):
+    _scan_output_bytes(path, text.encode("utf-8"))
 
 
 def _scan_python_ready():
@@ -537,7 +539,7 @@ def _scan_python_ready():
         return False
 
 
-def _reexec_scan_with_runtime(raw_scan_args):
+def _reexec_scan_with_runtime(raw_scan_args, *, subcommand="scan"):
     if os.environ.get("_OPENGUARD_SCAN_REEXEC") == "1":
         return
 
@@ -573,7 +575,7 @@ def _reexec_scan_with_runtime(raw_scan_args):
 
     reexec_env = {**os.environ, "_OPENGUARD_SCAN_REEXEC": "1", "PYTHONDONTWRITEBYTECODE": "1"}
     executable = str(candidate)
-    os.execve(executable, [executable, "-B", str(ROOT / "openguard.py"), "scan", *raw_scan_args], reexec_env)
+    os.execve(executable, [executable, "-B", str(ROOT / "openguard.py"), subcommand, *raw_scan_args], reexec_env)
 
 
 def _read_scan_document(raw_path, limit, loader, error_code):
@@ -703,9 +705,269 @@ def _run_headless_scan(args, raw_scan_args):
     return 2
 
 
+def _run_headless_bundle(args, raw_args):
+    if args.strict_baseline_context and args.baseline is None:
+        print("ERROR: invalid_scan_arguments", file=sys.stderr)
+        return 2
+    try:
+        uses = ("commercial", "distributed", "modified", "network_service")
+        ai_uses = ("commercial", "training", "redistributed_assets", "distributed")
+        selected = _scan_selection(args.usage, set(uses) | set(ai_uses))
+        usage = {name: name in selected for name in uses}
+        scan_usage = usage | {name: True for name in ("training", "redistributed_assets") if name in selected}
+        require_platform()
+    except (ValueError, RuntimeError):
+        print("ERROR: invalid_scan_arguments_or_platform. Use CPython 3.12 on macOS or Linux.", file=sys.stderr)
+        return 2
+
+    if not _scan_python_ready():
+        try:
+            _reexec_scan_with_runtime(raw_args, subcommand="bundle")
+        except (OSError, RuntimeError):
+            pass
+        print("ERROR: scan_requires_locked_python. Run openguard.py setup or use a CPython 3.12 "
+              "environment with deployment/requirements.lock.", file=sys.stderr)
+        return 2
+
+    _install_headless_scan_guard()
+    try:
+        use_package_backend()
+        from app.headless_scan import HeadlessScanError, scan_target
+        from app.domain.usage import UsageDeclaration
+        from app.baseline_diff import attach_baseline_diff
+        from app.baseline_input import MAX_BASELINE_FILE_BYTES, load_baseline_report
+        from app.distribution_bundle import build_distribution_bundle_zip
+        from app.headless_scan_report import build_report
+        from app.headless_scan_sarif import _package_version
+        from app.licenses.compatibility import normalize_target_license
+        from app.policy.models import MAX_POLICY_FILE_BYTES, MAX_WAIVER_FILE_BYTES, load_policy_document, load_waiver_bundle
+        from app.sbom_export import SbomExportError
+    except (ImportError, RuntimeError, ValueError, OSError):
+        print("ERROR: headless_scan_backend_unavailable", file=sys.stderr)
+        return 2
+    try:
+        try:
+            normalized_target = normalize_target_license(args.target_license)
+        except ValueError as error:
+            raise HeadlessScanError("invalid_target_license") from error
+        policy_document = _read_scan_document(args.policy, MAX_POLICY_FILE_BYTES, load_policy_document, "invalid_policy")
+        waiver_bundle = _read_scan_document(args.waivers, MAX_WAIVER_FILE_BYTES, load_waiver_bundle, "invalid_waivers")
+        baseline = _read_scan_document(args.baseline, MAX_BASELINE_FILE_BYTES, load_baseline_report, "invalid_baseline")
+        case = scan_target(Path(args.target), usage=scan_usage, package_root=ROOT, single_root=args.single_root)
+        document = build_report(
+            case.run, input_kind=case.kind, input_name=case.name, input_sha256=case.sha256,
+            excluded_dirs=case.excluded_dirs, usage=usage, license_files=case.license_files,
+            fail_on=(), skipped_entries=case.skipped_entries, target_license=normalized_target,
+            organization_policy=policy_document, waivers=waiver_bundle, single_root=args.single_root,
+            ai_usage=UsageDeclaration(**{name: True for name in ai_uses if name in selected}),
+        )
+        if baseline is not None:
+            document = attach_baseline_diff(document, baseline)
+            if args.strict_baseline_context and document["context_warnings"]:
+                raise HeadlessScanError("baseline_context_mismatch")
+        try:
+            archive_bytes, manifest = build_distribution_bundle_zip(
+                case.run,
+                document,
+                tool_version=_package_version(ROOT),
+                scan_mode="single-root" if args.single_root else "monorepo",
+                license_files=case.license_files,
+                baseline_report=baseline,
+            )
+        except SbomExportError as error:
+            raise HeadlessScanError(error.code) from None
+        _scan_output_bytes(args.output, archive_bytes)
+        summary_out = {
+            "schema_version": manifest["schema_version"],
+            "release_readiness": manifest["release_readiness"],
+            "blocking_reasons": manifest["blocking_reasons"],
+            "review_reasons": manifest["review_reasons"],
+            "members_count": len(manifest["members"]) + 2,
+            "archive_bytes": len(archive_bytes),
+            "archive_sha256": hashlib.sha256(archive_bytes).hexdigest(),
+        }
+        sys.stdout.write(json.dumps(summary_out, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+        if args.fail_on_blocked and manifest["release_readiness"] == "BLOCKED":
+            return 1
+        return 0
+    except HeadlessScanError as error:
+        code = error.code
+        if not (code and len(code) <= 100 and code.isascii() and code.replace("_", "").isalnum()):
+            code = "headless_bundle_failed"
+    except FileExistsError:
+        code = "scan_output_exists"
+    except Exception:
+        code = "headless_bundle_failed"
+    print("ERROR: " + code, file=sys.stderr)
+    return 2
+
+
+def _load_portfolio_manifest(raw: bytes) -> list[dict]:
+    data = json.loads(raw.decode("utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("projects"), list) or not data["projects"]:
+        raise ValueError("invalid_portfolio_manifest")
+    items = []
+    for entry in data["projects"]:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str) or not entry["path"].strip():
+            raise ValueError("invalid_portfolio_manifest")
+        name = entry.get("name")
+        if name is not None and (not isinstance(name, str) or not name.strip()):
+            raise ValueError("invalid_portfolio_manifest")
+        items.append({
+            "path": entry["path"].strip(),
+            "name": name.strip() if name else None,
+            "target_license": entry.get("target_license"),
+        })
+    return items
+
+
+def _load_portfolio_report_json(raw: bytes) -> dict:
+    data = json.loads(raw.decode("utf-8"))
+    if not isinstance(data, dict) or data.get("schema_version") != "openguard-cli-scan/3":
+        raise ValueError("invalid_portfolio_report")
+    if not isinstance(data.get("scan"), dict) or not isinstance(data.get("input"), dict):
+        raise ValueError("invalid_portfolio_report")
+    return data
+
+
+def _run_headless_portfolio(args, raw_args):
+    try:
+        uses = ("commercial", "distributed", "modified", "network_service")
+        ai_uses = ("commercial", "training", "redistributed_assets", "distributed")
+        selected = _scan_selection(args.usage, set(uses) | set(ai_uses))
+        usage = {name: name in selected for name in uses}
+        scan_usage = usage | {name: True for name in ("training", "redistributed_assets") if name in selected}
+        fail_on = _scan_selection(args.fail_on, {"blocked", "conflict", "copyleft", "partial", "incompatible", "policy"})
+        require_platform()
+    except (ValueError, RuntimeError):
+        print("ERROR: invalid_scan_arguments_or_platform. Use CPython 3.12 on macOS or Linux.", file=sys.stderr)
+        return 2
+
+    if not args.targets and not args.manifest and not args.reports:
+        print("ERROR: invalid_scan_arguments", file=sys.stderr)
+        return 2
+
+    if not _scan_python_ready():
+        try:
+            _reexec_scan_with_runtime(raw_args, subcommand="portfolio")
+        except (OSError, RuntimeError):
+            pass
+        print("ERROR: scan_requires_locked_python. Run openguard.py setup or use a CPython 3.12 "
+              "environment with deployment/requirements.lock.", file=sys.stderr)
+        return 2
+
+    _install_headless_scan_guard()
+    try:
+        use_package_backend()
+        from app.headless_scan import HeadlessScanError, scan_target
+        from app.domain.usage import UsageDeclaration
+        from app.headless_scan_report import build_report
+        from app.licenses.compatibility import normalize_target_license
+        from app.policy.models import MAX_POLICY_FILE_BYTES, MAX_WAIVER_FILE_BYTES, load_policy_document, load_waiver_bundle
+        from app.portfolio_compliance import (
+            MAX_PORTFOLIO_MANIFEST_BYTES,
+            MAX_PORTFOLIO_PROJECTS,
+            MAX_PORTFOLIO_REPORT_BYTES,
+            aggregate_portfolio,
+            render_portfolio_markdown,
+            render_portfolio_sarif,
+            summarize_project_report,
+        )
+    except (ImportError, RuntimeError, ValueError, OSError):
+        print("ERROR: headless_scan_backend_unavailable", file=sys.stderr)
+        return 2
+    try:
+        try:
+            normalized_target = normalize_target_license(args.target_license)
+        except ValueError as error:
+            raise HeadlessScanError("invalid_target_license") from error
+        policy_document = _read_scan_document(args.policy, MAX_POLICY_FILE_BYTES, load_policy_document, "invalid_policy")
+        waiver_bundle = _read_scan_document(args.waivers, MAX_WAIVER_FILE_BYTES, load_waiver_bundle, "invalid_waivers")
+
+        scan_specs: list[dict] = []
+        for raw_target in args.targets:
+            scan_specs.append({"path": raw_target, "name": None, "target_license": None})
+        if args.manifest is not None:
+            manifest_items = _read_scan_document(
+                args.manifest, MAX_PORTFOLIO_MANIFEST_BYTES, _load_portfolio_manifest, "invalid_portfolio_manifest",
+            )
+            manifest_parent = Path(os.path.abspath(args.manifest)).parent
+            for item in manifest_items:
+                p = Path(item["path"])
+                resolved = str(p if p.is_absolute() else (manifest_parent / p))
+                scan_specs.append({
+                    "path": resolved,
+                    "name": item["name"],
+                    "target_license": item["target_license"],
+                })
+
+        report_paths = list(args.reports or ())
+        if len(scan_specs) + len(report_paths) > MAX_PORTFOLIO_PROJECTS:
+            raise HeadlessScanError("portfolio_project_limit_exceeded")
+
+        entries: list[dict] = []
+        reports_by_key: dict[str, dict] = {}
+        ai_usage_obj = UsageDeclaration(**{name: True for name in ai_uses if name in selected})
+
+        for idx, spec in enumerate(scan_specs, 1):
+            try:
+                spec_target = normalize_target_license(spec["target_license"]) if spec["target_license"] else normalized_target
+            except ValueError as error:
+                raise HeadlessScanError("invalid_target_license") from error
+            case = scan_target(Path(spec["path"]), usage=scan_usage, package_root=ROOT, single_root=args.single_root)
+            doc = build_report(
+                case.run, input_kind=case.kind, input_name=spec["name"] or case.name, input_sha256=case.sha256,
+                excluded_dirs=case.excluded_dirs, usage=usage, license_files=case.license_files,
+                fail_on=(), skipped_entries=case.skipped_entries, target_license=spec_target,
+                organization_policy=policy_document, waivers=waiver_bundle, single_root=args.single_root,
+                ai_usage=ai_usage_obj,
+            )
+            pname = spec["name"] or case.name
+            pkey = f"local:{idx}:{pname.casefold()}"
+            entries.append(summarize_project_report(doc, project_key=pkey, project_name=pname, source_type=case.kind))
+            reports_by_key[pkey] = doc
+
+        for idx, rpath in enumerate(report_paths, 1):
+            doc = _read_scan_document(rpath, MAX_PORTFOLIO_REPORT_BYTES, _load_portfolio_report_json, "invalid_portfolio_report")
+            pname = str((doc.get("input") or {}).get("name") or f"report-{idx}")
+            pkey = f"report:{idx}:{pname.casefold()}"
+            entries.append(
+                summarize_project_report(
+                    doc,
+                    project_key=pkey,
+                    project_name=pname,
+                    source_type=str((doc.get("input") or {}).get("kind") or "report"),
+                )
+            )
+            reports_by_key[pkey] = doc
+
+        portfolio = aggregate_portfolio(entries, dedup_mode="all_scans", fail_on=fail_on)
+        if args.format == "markdown":
+            text = render_portfolio_markdown(portfolio)
+        elif args.format == "sarif":
+            text = render_portfolio_sarif(portfolio, reports_by_key)
+        else:
+            text = json.dumps(portfolio, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        if args.output is None:
+            sys.stdout.write(text)
+        else:
+            _scan_output(args.output, text)
+        return portfolio["policy"]["exit_code"]
+    except HeadlessScanError as error:
+        code = error.code
+        if not (code and len(code) <= 100 and code.isascii() and code.replace("_", "").isalnum()):
+            code = "headless_portfolio_failed"
+    except FileExistsError:
+        code = "scan_output_exists"
+    except Exception:
+        code = "headless_portfolio_failed"
+    print("ERROR: " + code, file=sys.stderr)
+    return 2
+
+
 def main(argv=None):
     arguments = list(sys.argv[1:] if argv is None else argv)
-    parser_class = _ScanArgumentParser if arguments[:1] == ['scan'] else argparse.ArgumentParser
+    parser_class = _ScanArgumentParser if arguments[:1] in (['scan'], ['bundle'], ['portfolio']) else argparse.ArgumentParser
     parser = parser_class(description='OpenGuard包内独立TEST_ONLY部署，不接入旧业务数据。')
     sub=parser.add_subparsers(dest='command',required=True)
     setup_parser=sub.add_parser('setup',help='创建包内私有venv并安装固定依赖')
@@ -732,9 +994,36 @@ def main(argv=None):
     scan.add_argument('--target-license', default=None)
     scan.add_argument('--policy', metavar='JSON', help='本地组织策略文件')
     scan.add_argument('--waivers', metavar='JSON', help='工作台导出的本地豁免清单')
+    bundle = sub.add_parser('bundle', help='离线生成确定性合规分发归档包 ZIP')
+    bundle.add_argument('target')
+    bundle.add_argument('--output', required=True, metavar='ZIP', help='输出合规分发归档包 ZIP 路径')
+    bundle.add_argument('--usage', default='')
+    bundle.add_argument('--baseline', metavar='JSON', help='Compare against a previous local scan JSON report.')
+    bundle.add_argument('--strict-baseline-context', action='store_true', help='Reject comparisons with different scan contexts.')
+    bundle.add_argument('--single-root', action='store_true', help='Scan only manifests at the input root.')
+    bundle.add_argument('--target-license', default=None)
+    bundle.add_argument('--policy', metavar='JSON', help='本地组织策略文件')
+    bundle.add_argument('--waivers', metavar='JSON', help='工作台导出的本地豁免清单')
+    bundle.add_argument('--fail-on-blocked', action='store_true', help='若归档结论为 BLOCKED 则返回退出码 1')
+    portfolio = sub.add_parser('portfolio', help='离线多项目组合合规治理与聚合报告')
+    portfolio.add_argument('targets', nargs='*')
+    portfolio.add_argument('--manifest', metavar='JSON', help='项目组合清单 JSON 文件')
+    portfolio.add_argument('--reports', nargs='*', default=[], metavar='JSON', help='汇总既有 openguard-cli-scan/3 报告 JSON')
+    portfolio.add_argument('--format', choices=('json', 'markdown', 'sarif'), default='json')
+    portfolio.add_argument('--output')
+    portfolio.add_argument('--usage', default='')
+    portfolio.add_argument('--fail-on', default='')
+    portfolio.add_argument('--single-root', action='store_true', help='Scan only manifests at each input root.')
+    portfolio.add_argument('--target-license', default=None)
+    portfolio.add_argument('--policy', metavar='JSON', help='本地组织策略文件')
+    portfolio.add_argument('--waivers', metavar='JSON', help='工作台导出的本地豁免清单')
     args=parser.parse_args(arguments)
     if args.command == 'scan':
         return _run_headless_scan(args, arguments[1:])
+    if args.command == 'bundle':
+        return _run_headless_bundle(args, arguments[1:])
+    if args.command == 'portfolio':
+        return _run_headless_portfolio(args, arguments[1:])
     try:
         deployment_settings()
         if args.command=='setup':return setup(args.offline_wheelhouse)
