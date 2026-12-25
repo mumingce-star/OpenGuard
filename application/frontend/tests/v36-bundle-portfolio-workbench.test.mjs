@@ -201,7 +201,7 @@ test('distribution bundle ZIP downloader verifies Content-Digest, media type, re
   }
 });
 
-test('decoders reject poisoned bundle preview and portfolio payloads', () => {
+test('decoders reject poisoned bundle preview and portfolio payloads', async () => {
   const previewBase = rows.bundle_preview_blocked.body;
   for (const mutate of [
     v => { v.schema_version = 'wrong/1'; },
@@ -240,7 +240,88 @@ test('decoders reject poisoned bundle preview and portfolio payloads', () => {
       'content-digest': 'sha-256=:' + sha256B64(Buffer.from('not-markdown')) + ':',
     },
   }));
-  return assert.rejects(v36.downloadPortfolioExport('markdown'));
+  await assert.rejects(v36.downloadPortfolioExport('markdown'));
+});
+
+test('empty portfolio (policy_pass_rate: null), WAIVED policy decision, mandatory export Content-Digest, and prototype-safe labels', async () => {
+  const emptyDoc = {
+    schema_version: 'openguard-portfolio/1',
+    summary: {
+      total_projects: 0,
+      total_scans_considered: 0,
+      dedup_mode: 'latest_per_project',
+      scans_limit_reached: false,
+      readiness_counts: { ready: 0, review_required: 0, blocked: 0 },
+      risk_tier_counts: { blocked: 0, high: 0, medium: 0, low: 0 },
+      policy_pass_count: 0,
+      policy_pass_rate: null,
+      domain_totals: {
+        components: 0, conflicts: 0, incompatible: 0, copyleft: 0,
+        ai_assets: 0, ai_conflicts: 0, source_header_files: 0, source_header_conflicts: 0,
+        container_manifests: 0, container_images: 0, container_unpinned: 0,
+      },
+    },
+    license_distribution: [],
+    top_risk_projects: [],
+    hotspots: [],
+    projects: [],
+    policy: { fail_on: [], triggered: [], exit_code: 0 },
+  };
+  const decodedEmptyDoc = v36.decodePortfolioDocument(emptyDoc);
+  assert.equal(decodedEmptyDoc.summary.policy_pass_rate, null);
+  const emptyOverview = { ...emptyDoc, limit: 25, offset: 0, filtered_total: 0 };
+  assert.equal(v36.decodePortfolioOverview(emptyOverview).summary.policy_pass_rate, null);
+  assert.throws(() => v36.decodePortfolioOverview({ ...emptyOverview, summary: { ...emptyDoc.summary, policy_pass_rate: 0 } }));
+
+  const nonEmptyNullRate = structuredClone(rows.portfolio_overview_latest.body);
+  nonEmptyNullRate.summary.policy_pass_rate = null;
+  assert.throws(() => v36.decodePortfolioOverview(nonEmptyNullRate));
+
+  const waivedOverview = structuredClone(rows.portfolio_overview_latest.body);
+  waivedOverview.projects[1].policy_decision = 'WAIVED';
+  assert.equal(v36.decodePortfolioOverview(waivedOverview).projects[1].policy_decision, 'WAIVED');
+
+  const mdBody = '# OpenGuard 多项目组合合规治理总览\n';
+  const jsonBody = JSON.stringify(emptyDoc);
+  for (const [label, fmt, body, headers] of [
+    ['markdown missing digest', 'markdown', mdBody, { 'content-type': 'text/markdown; charset=utf-8' }],
+    ['markdown tampered digest', 'markdown', mdBody, { 'content-type': 'text/markdown; charset=utf-8', 'content-digest': 'sha-256=:AAAA:' }],
+    ['json missing digest', 'json', jsonBody, { 'content-type': 'application/json; charset=utf-8' }],
+    ['json tampered digest', 'json', jsonBody, { 'content-type': 'application/json; charset=utf-8', 'content-digest': 'sha-256=:BBBB:' }],
+  ]) {
+    harness.setFetch(async () => new Response(body, { status: 200, headers }));
+    await assert.rejects(v36.downloadPortfolioExport(fmt), undefined, label);
+  }
+
+  for (const protoKey of ['toString', 'constructor', 'valueOf', '__proto__', 'hasOwnProperty']) {
+    assert.equal(v36.labelReason(protoKey), protoKey);
+    assert.equal(v36.labelDomain(protoKey), protoKey);
+    assert.equal(v36.labelSourceType(protoKey), protoKey);
+  }
+  assert.match(v36.labelReason('license_review_required'), /许可证/);
+  assert.match(v36.labelReason('partial_scan_coverage'), /部分完成/);
+  assert.match(v36.labelReason('ai_assets_review_required'), /AI 资产/);
+
+  const uiStub = {
+    ArrowGlyph: () => null,
+    DownloadGlyph: () => null,
+    SearchGlyph: () => null,
+    Empty: ({ title }) => React.createElement('div', null, title),
+    GlassArrowButton: ({ children }) => React.createElement('button', null, children),
+    Header: ({ title }) => React.createElement('h1', null, title),
+    useNotice: () => () => {},
+  };
+  const { PortfolioOverviewView } = renderModule('pages/PortfolioWorkbench.tsx', { '../components/ui': uiStub });
+  const emptyHtml = renderToStaticMarkup(React.createElement(PortfolioOverviewView, {
+    page: emptyOverview,
+    activeFilters: [],
+    onOpenScan: () => {},
+    onClearFilters: () => {},
+    onNewScan: () => {},
+    onPaginate: () => {},
+  }));
+  assert.ok(emptyHtml.includes('当前账号尚无已完成扫描'));
+  assert.ok(emptyHtml.includes('—'));
 });
 
 test('v3.6 query builders validate inputs before transport and map HTTP error codes cleanly', async () => {

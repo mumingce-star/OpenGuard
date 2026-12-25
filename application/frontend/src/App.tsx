@@ -514,7 +514,7 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
                   {(route.page !== "assessment" || !scan.diagnostics?.length) && <button onClick={reload}>重新查询</button>}
                 </div>
               )}
-              {canReturnToSource && ["resources", "report", "report-v2", "diff"].includes(route.page) &&
+              {canReturnToSource && ["overview", "resources", "report", "report-v2", "diff"].includes(route.page) &&
                 <div className="og-actions"><button type="button" onClick={() => go(sourcePath, true)}>返回来源页面</button></div>}
               {content}
             </main>

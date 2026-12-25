@@ -33,7 +33,7 @@ window.fetch = async (input, init) => {
           readiness_counts: { ready: 0, review_required: 0, blocked: 0 },
           risk_tier_counts: { blocked: 0, high: 0, medium: 0, low: 0 },
           policy_pass_count: 0,
-          policy_pass_rate: 0,
+          policy_pass_rate: null,
           domain_totals: {
             components: 0, conflicts: 0, incompatible: 0, copyleft: 0,
             ai_assets: 0, ai_conflicts: 0, source_header_files: 0, source_header_conflicts: 0,

@@ -1,6 +1,5 @@
 import { accountRequestOptions, AccountError, handleAccountResponse } from "./auth";
 import { ApiError, request } from "./scans";
-import { readWorkbenchAttachment } from "./workbenchAttachment";
 import { workbenchQuery } from "./workbenchQuery";
 import { isCount, isHash, isNullableText, isRecord, isText, isUtc } from "./workbenchWire";
 
@@ -9,7 +8,7 @@ export const portfolioScopes = ["latest", "all"] as const;
 export const portfolioRiskTiers = ["blocked", "high", "medium", "low"] as const;
 export const portfolioDomains = ["software", "ai", "source_headers", "containers"] as const;
 export const portfolioExportFormats = ["json", "markdown"] as const;
-export const policyDecisions = ["PASS", "REVIEW_REQUIRED", "BLOCKED", "UNKNOWN"] as const;
+export const policyDecisions = ["PASS", "WAIVED", "REVIEW_REQUIRED", "BLOCKED", "UNKNOWN"] as const;
 
 export const bundleMemberPaths = [
   "AI_ASSETS_DISCLOSURE.md",
@@ -61,7 +60,10 @@ export const reasonLabels: Record<string, string> = {
   source_header_conflict: "源码文件头 SPDX 冲突",
   source_header_root_incompatible: "源码文件头与根许可冲突",
   policy_review_required: "组织策略要求人工复核",
+  license_review_required: "存在待复核许可证或 Copyleft 义务",
+  partial_scan_coverage: "本次扫描为部分完成覆盖",
   copyleft_review_required: "包含 Copyleft 许可需核对义务",
+  ai_assets_review_required: "AI 资产存在未声明或待核对项",
   ai_review_required: "AI 资产存在未声明或待核对项",
   source_header_review_required: "源码文件头存在未知或缺失项",
   container_review_required: "容器清单存在未固定镜像或再分发提示",
@@ -75,8 +77,22 @@ export const reasonLabels: Record<string, string> = {
   AI_LICENSE_CONFLICT: "AI 资产多源许可冲突",
 };
 
+export const sourceTypeLabels: Record<string, string> = {
+  zip: "ZIP 上传",
+  git: "Git 仓库",
+  local: "本地目录",
+};
+
 export function labelReason(code: string): string {
-  return reasonLabels[code] ?? code;
+  return Object.hasOwn(reasonLabels, code) ? reasonLabels[code] : code;
+}
+
+export function labelDomain(domain: string): string {
+  return Object.hasOwn(domainLabels, domain) ? domainLabels[domain] : domain;
+}
+
+export function labelSourceType(sourceType: string): string {
+  return Object.hasOwn(sourceTypeLabels, sourceType) ? sourceTypeLabels[sourceType] : sourceType;
 }
 
 export type DistributionBundleSummary = {
@@ -183,7 +199,7 @@ export type PortfolioSummary = {
   readiness_counts: { ready: number; review_required: number; blocked: number };
   risk_tier_counts: { blocked: number; high: number; medium: number; low: number };
   policy_pass_count: number;
-  policy_pass_rate: number;
+  policy_pass_rate: number | null;
   domain_totals: PortfolioDomainTotals;
 };
 
@@ -434,15 +450,21 @@ function decodePortfolioBase(raw: unknown, allowPaging: boolean): PortfolioDocum
     ["scans_limit_reached"],
   );
   const s = raw.summary;
+  const totalProjects = s.total_projects;
+  const validPassRate =
+    totalProjects === 0
+      ? s.policy_pass_rate === null
+      : typeof s.policy_pass_rate === "number" &&
+        Number.isFinite(s.policy_pass_rate) &&
+        s.policy_pass_rate >= 0 &&
+        s.policy_pass_rate <= 100;
   ensure(
-    isCount(s.total_projects) &&
+    isCount(totalProjects) &&
       isCount(s.total_scans_considered) &&
       one(s.dedup_mode, ["latest_per_project", "all_scans"]) &&
       isCount(s.policy_pass_count) &&
-      typeof s.policy_pass_rate === "number" &&
-      Number.isFinite(s.policy_pass_rate) &&
-      s.policy_pass_rate >= 0 &&
-      s.policy_pass_rate <= 100 &&
+      (s.policy_pass_count as number) <= (totalProjects as number) &&
+      validPassRate &&
       (s.scans_limit_reached === undefined || typeof s.scans_limit_reached === "boolean"),
   );
   keys(s.readiness_counts, ["ready", "review_required", "blocked"]);
@@ -676,7 +698,31 @@ export async function downloadPortfolioExport(
     params.set("policy_version_id", pid);
   }
   const media = format === "markdown" ? "text/markdown" : "application/json";
-  const blob = await readWorkbenchAttachment("/portfolio/export?" + params, media, signal);
+  const response = await fetch(
+    apiBase + "/portfolio/export?" + params,
+    accountRequestOptions({ method: "GET", cache: "no-store", signal }),
+  );
+  handleAccountResponse(response.status);
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new ApiError(response.status, "项目组合报告导出失败（HTTP " + response.status + "）。", payload?.error?.code);
+  }
+  const actualMedia = response.headers.get("content-type")?.split(";")[0].trim();
+  if (actualMedia !== media) {
+    throw new Error("组合报告响应类型与所选格式不一致，已停止下载。");
+  }
+  const digestHeader = response.headers.get("content-digest");
+  if (!digestHeader) {
+    throw new Error("组合报告响应缺少 Content-Digest 摘要校验头，已停止下载。");
+  }
+  const bytes = await response.arrayBuffer();
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const b64 = btoa(String.fromCharCode(...hash));
+  if (digestHeader !== "sha-256=:" + b64 + ":") {
+    throw new Error("组合报告 SHA-256 完整性校验失败，已停止保存。");
+  }
+  signal?.throwIfAborted();
+  const blob = new Blob([bytes], { type: media });
   const text = await blob.text();
   if (format === "json") {
     decodePortfolioDocument(JSON.parse(text));

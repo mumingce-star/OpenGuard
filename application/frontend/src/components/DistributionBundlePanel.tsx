@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Scan } from "../types/domain";
 import { canExportSbom } from "../services/sbomExport";
 import {
@@ -170,13 +170,20 @@ export function DistributionBundlePanel({ scan }: { scan: Scan }) {
   const [downloading, setDownloading] = useState(false);
   const [lastDigest, setLastDigest] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const downloadAbortRef = useRef<AbortController | null>(null);
 
   const allowed = canExportSbom(scan);
 
+  useEffect(() => () => {
+    downloadAbortRef.current?.abort();
+  }, []);
+
   useEffect(() => {
     if (!allowed) return;
+    downloadAbortRef.current?.abort();
     const controller = new AbortController();
     setState({});
+    setDownloading(false);
     setLastDigest(null);
     setDownloadError(null);
     readDistributionBundlePreview(scan.id, {}, controller.signal).then(
@@ -194,19 +201,24 @@ export function DistributionBundlePanel({ scan }: { scan: Scan }) {
 
   async function handleDownload() {
     if (downloading) return;
+    downloadAbortRef.current?.abort();
+    const controller = new AbortController();
+    downloadAbortRef.current = controller;
     setDownloading(true);
     setDownloadError(null);
     try {
-      const result = await downloadDistributionBundle(scan.id);
+      const result = await downloadDistributionBundle(scan.id, {}, controller.signal);
+      if (controller.signal.aborted) return;
       saveWorkbenchAttachment(result.blob, result.filename);
       setLastDigest(result.sha256);
       notify(`已保存 ${result.filename}（SHA-256 ${result.sha256.slice(0, 12)}…）`, "success");
     } catch (error) {
+      if (controller.signal.aborted) return;
       const message = bundlePortfolioError(error);
       setDownloadError(message);
       notify(message, "error");
     } finally {
-      setDownloading(false);
+      if (!controller.signal.aborted) setDownloading(false);
     }
   }
 

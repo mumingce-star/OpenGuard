@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { portfolioPath, scanPath } from "../hooks/useRoute";
 import {
   bundlePortfolioError,
-  domainLabels,
   downloadPortfolioExport,
+  labelDomain,
   labelReason,
+  labelSourceType,
   portfolioQueryFromSearch,
   portfolioSearch,
   readPortfolioOverview,
@@ -20,12 +21,6 @@ import {
 } from "../services/bundlePortfolio";
 import { saveWorkbenchAttachment } from "../services/workbenchAttachment";
 import { ArrowGlyph, DownloadGlyph, Empty, GlassArrowButton, Header, SearchGlyph, useNotice } from "../components/ui";
-
-const sourceTypeLabels: Record<string, string> = {
-  zip: "ZIP 上传",
-  git: "Git 仓库",
-  local: "本地目录",
-};
 
 function formatTime(value: string | null) {
   if (!value) return "时间未记录";
@@ -95,9 +90,9 @@ export function PortfolioOverviewView({
         </div>
         <div data-portfolio-kpi="policy_pass_rate">
           <dt>策略通过率</dt>
-          <dd>{s.policy_pass_rate.toFixed(1)}%</dd>
+          <dd>{s.policy_pass_rate === null ? "—" : `${s.policy_pass_rate.toFixed(1)}%`}</dd>
           <small>
-            通过 {s.policy_pass_count} / {s.total_projects}
+            {s.total_projects === 0 ? "尚无已纳入项目" : `通过 ${s.policy_pass_count} / ${s.total_projects}`}
           </small>
         </div>
       </section>
@@ -151,7 +146,7 @@ export function PortfolioOverviewView({
                   return (
                     <li key={`${spot.domain}:${spot.code}`}>
                       <div className="og-v36-hotspot-row">
-                        <span className="og-v32-tag">{domainLabels[spot.domain] ?? spot.domain}</span>
+                        <span className="og-v32-tag">{labelDomain(spot.domain)}</span>
                         <strong>{text}</strong>
                         {text !== spot.code && <code>{spot.code}</code>}
                       </div>
@@ -268,7 +263,7 @@ export function PortfolioOverviewView({
                     </span>
                     <span className="og-v32-tag">策略：{project.policy_decision}</span>
                     {project.source_type && (
-                      <span className="og-badge">{sourceTypeLabels[project.source_type] ?? project.source_type}</span>
+                      <span className="og-badge">{labelSourceType(project.source_type)}</span>
                     )}
                   </div>
                   <p className="og-v36-project-meta">
@@ -378,6 +373,11 @@ export function PortfolioWorkbench({
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [exporting, setExporting] = useState<PortfolioExportFormat | null>(null);
+  const exportAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    exportAbortRef.current?.abort();
+  }, []);
 
   const [draft, setDraft] = useState(() => ({
     q: parsed.q ?? "",
@@ -430,22 +430,31 @@ export function PortfolioWorkbench({
 
   async function handleExport(format: PortfolioExportFormat) {
     if (exporting) return;
+    exportAbortRef.current?.abort();
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
     setExporting(format);
     try {
-      const result = await downloadPortfolioExport(format, { scope: parsed.scope });
+      const result = await downloadPortfolioExport(format, { scope: parsed.scope }, controller.signal);
+      if (controller.signal.aborted) return;
       saveWorkbenchAttachment(result.blob, result.filename);
       notify(`已保存 ${result.filename}`, "success");
     } catch (reason) {
-      notify(bundlePortfolioError(reason), "error");
+      if (!controller.signal.aborted) notify(bundlePortfolioError(reason), "error");
     } finally {
-      setExporting(null);
+      if (!controller.signal.aborted) setExporting(null);
     }
+  }
+
+  function resetFilters() {
+    setDraft({ q: "", scope: "latest", risk_tier: "", domain: "" });
+    go(portfolioPath());
   }
 
   const activeFilters = [
     parsed.scope === "all" && "范围：全部历史扫描",
     parsed.risk_tier && `风险等级：${riskTierLabels[parsed.risk_tier]}`,
-    parsed.domain && `合规域：${domainLabels[parsed.domain] ?? parsed.domain}`,
+    parsed.domain && `合规域：${labelDomain(parsed.domain)}`,
     parsed.q && `搜索：${parsed.q}`,
   ].filter(Boolean) as string[];
 
@@ -536,7 +545,7 @@ export function PortfolioWorkbench({
         </label>
 
         <div className="og-actions og-v36-filter-actions">
-          <button type="button" onClick={() => go(portfolioPath())}>
+          <button type="button" onClick={resetFilters}>
             重置筛选
           </button>
           <button type="submit" className="og-primary og-arrow-button">
