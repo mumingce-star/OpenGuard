@@ -1,8 +1,10 @@
 import { aiAssetTypes, aiPolicyTags, aiRiskLevels, isAiLicenseId, type AiPolicyTag } from "./aiCompliance";
+import { containerRiskLevels, containerRiskPolicyTags, sourceHeaderPolicyTags, sourceHeaderStatuses,
+  type ContainerRiskPolicyTag, type SourceHeaderPolicyTag } from "./sourceContainerCompliance";
 import { decodePage, isRecord, type WorkbenchPage } from "./workbenchWire";
 import { readWorkbenchAttachment } from "./workbenchAttachment";
 import { accountRequestOptions, handleAccountResponse } from './auth';
-import { validateDependencyEvidenceScanRef } from './dependencyEvidence';
+import { relativePath, validateDependencyEvidenceScanRef } from './dependencyEvidence';
 import { compatibilityStatuses, ecosystems } from './licenseCompatibility';
 import { ApiError, request } from './scans';
 
@@ -79,9 +81,19 @@ type AiPolicyRule = {
   rule_id: string; action: ReturnType<typeof action>; rationale: string;
   license_ids?: string[]; risk_tags?: AiPolicyTag[];
 };
+type SourceHeaderPolicyRule = {
+  rule_id: string; action: ReturnType<typeof action>; rationale: string;
+  tags?: SourceHeaderPolicyTag[]; licenses?: string[];
+};
+type ContainerPolicyRule = {
+  rule_id: string; action: ReturnType<typeof action>; rationale: string;
+  base_families?: string[]; image_patterns?: string[]; risk_tags?: ContainerRiskPolicyTag[];
+};
 
 const policyRuleId = matches(/^[A-Za-z0-9._-]{1,80}$/);
 const aiRiskTag = one(aiPolicyTags);
+const headerPolicyTag = one(sourceHeaderPolicyTags);
+const containerPolicyTag = one(containerRiskPolicyTags);
 function aiRule(input: unknown): AiPolicyRule {
   ensure(isRecord(input));
   const { license_ids, risk_tags, ...rest } = input;
@@ -96,17 +108,70 @@ function aiRule(input: unknown): AiPolicyRule {
   return { ...fields, ...(licenses ? { license_ids: licenses } : {}), ...(tags ? { risk_tags: tags } : {}) };
 }
 
-export function decodeOrganizationPolicy(input: unknown): ReturnType<typeof softwarePolicy> & { ai_asset_rules?: AiPolicyRule[] } {
-  if (!isRecord(input) || !Object.hasOwn(input, "ai_asset_rules")) return softwarePolicy(input);
-  const { ai_asset_rules, ...rest } = input;
+function sourceHeaderRule(input: unknown): SourceHeaderPolicyRule {
+  ensure(isRecord(input));
+  const { tags, licenses, ...rest } = input;
+  const fields = object({ rule_id: policyRuleId, action, rationale: text })(rest);
+  const decodedTags = Object.hasOwn(input, "tags") ? array(headerPolicyTag, 4)(tags) : undefined;
+  const decodedLicenses = Object.hasOwn(input, "licenses") ? array(text, 50)(licenses) : undefined;
+  ensure(!!fields.rationale.trim() && Array.from(fields.rationale).length <= 500 &&
+    ((decodedTags?.length ?? 0) > 0 || (decodedLicenses?.length ?? 0) > 0));
+  ensure(!decodedTags || new Set(decodedTags).size === decodedTags.length);
+  ensure(!decodedLicenses || new Set(decodedLicenses).size === decodedLicenses.length);
+  return { ...fields, ...(decodedTags ? { tags: decodedTags } : {}), ...(decodedLicenses ? { licenses: decodedLicenses } : {}) };
+}
+
+function containerRule(input: unknown): ContainerPolicyRule {
+  ensure(isRecord(input));
+  const { base_families, image_patterns, risk_tags, ...rest } = input;
+  const fields = object({ rule_id: policyRuleId, action, rationale: text })(rest);
+  const families = Object.hasOwn(input, "base_families") ? array(text, 30)(base_families) : undefined;
+  const patterns = Object.hasOwn(input, "image_patterns") ? array(text, 30)(image_patterns) : undefined;
+  const tags = Object.hasOwn(input, "risk_tags") ? array(containerPolicyTag, 4)(risk_tags) : undefined;
+  ensure(!!fields.rationale.trim() && Array.from(fields.rationale).length <= 500 &&
+    ((families?.length ?? 0) > 0 || (patterns?.length ?? 0) > 0 || (tags?.length ?? 0) > 0));
+  ensure(!families || new Set(families).size === families.length);
+  ensure(!patterns || new Set(patterns).size === patterns.length);
+  ensure(!tags || new Set(tags).size === tags.length);
+  return {
+    ...fields,
+    ...(families ? { base_families: families } : {}),
+    ...(patterns ? { image_patterns: patterns } : {}),
+    ...(tags ? { risk_tags: tags } : {}),
+  };
+}
+
+export function decodeOrganizationPolicy(input: unknown): ReturnType<typeof softwarePolicy> & {
+  ai_asset_rules?: AiPolicyRule[];
+  source_header_rules?: SourceHeaderPolicyRule[];
+  container_rules?: ContainerPolicyRule[];
+} {
+  ensure(isRecord(input));
+  const { ai_asset_rules, source_header_rules, container_rules, ...rest } = input;
   const base = softwarePolicy(rest);
-  const rules = array(aiRule, 100)(ai_asset_rules);
   const ids = new Set([...base.rules.map(rule => rule.rule_id), ...base.package_overrides.map(row => row.override_id)]);
-  for (const rule of rules) {
-    ensure(!ids.has(rule.rule_id));
-    ids.add(rule.rule_id);
+  const register = (id: string) => { ensure(!ids.has(id)); ids.add(id); };
+  const result: ReturnType<typeof softwarePolicy> & {
+    ai_asset_rules?: AiPolicyRule[];
+    source_header_rules?: SourceHeaderPolicyRule[];
+    container_rules?: ContainerPolicyRule[];
+  } = { ...base };
+  if (Object.hasOwn(input, "ai_asset_rules")) {
+    const rules = array(aiRule, 100)(ai_asset_rules);
+    rules.forEach(row => register(row.rule_id));
+    result.ai_asset_rules = rules;
   }
-  return { ...base, ai_asset_rules: rules };
+  if (Object.hasOwn(input, "source_header_rules")) {
+    const rules = array(sourceHeaderRule, 100)(source_header_rules);
+    rules.forEach(row => register(row.rule_id));
+    result.source_header_rules = rules;
+  }
+  if (Object.hasOwn(input, "container_rules")) {
+    const rules = array(containerRule, 100)(container_rules);
+    rules.forEach(row => register(row.rule_id));
+    result.container_rules = rules;
+  }
+  return result;
 }
 
 const policyRef = { policy_id: text, version: text, name: text, policy_sha256: hash };
@@ -185,14 +250,64 @@ function decodeSoftwareEvaluation(input: unknown, scanId: string) {
   })(input);
 }
 
+const sourceHeaderDecision = object({
+  locator: text, status: one(sourceHeaderStatuses), declared_license: nullable(text),
+  decision: one(["PASS", "REVIEW_REQUIRED", "BLOCKED"]),
+  matched_rule_ids: array(policyRuleId, 100), block_codes: array(text, 5), rationale: text, waivable: literal(false),
+});
+function decodeSourceHeaderDecision(input: unknown) {
+  const row = sourceHeaderDecision(input);
+  ensure(relativePath(row.locator) && !!row.rationale.trim()
+    && new Set(row.matched_rule_ids).size === row.matched_rule_ids.length
+    && new Set(row.block_codes).size === row.block_codes.length
+    && (row.decision === "BLOCKED") === (row.block_codes.length > 0));
+  return row;
+}
+const containerDecision = object({
+  image_id: matches(/^cnt_[0-9a-f]{24}$/), manifest_path: text, stage_or_service: text,
+  image_ref: text, base_family: text, baseline_risk: one(containerRiskLevels),
+  decision: one(["PASS", "REVIEW_REQUIRED", "BLOCKED"]),
+  matched_rule_ids: array(policyRuleId, 100), block_codes: array(text, 5), rationale: text, waivable: literal(false),
+});
+function decodeContainerDecision(input: unknown) {
+  const row = containerDecision(input);
+  ensure(relativePath(row.manifest_path) && !!row.rationale.trim()
+    && new Set(row.matched_rule_ids).size === row.matched_rule_ids.length
+    && new Set(row.block_codes).size === row.block_codes.length
+    && (row.decision === "BLOCKED") === (row.block_codes.length > 0));
+  return row;
+}
+
 export function decodePolicyEvaluation(input: unknown, scanId: string):
-  ReturnType<typeof decodeSoftwareEvaluation> & { ai_asset_decisions?: ReturnType<typeof decodeAiDecision>[] } {
-  if (!isRecord(input) || !Object.hasOwn(input, "ai_asset_decisions")) return decodeSoftwareEvaluation(input, scanId);
-  const { ai_asset_decisions, ...rest } = input;
+  ReturnType<typeof decodeSoftwareEvaluation> & {
+    ai_asset_decisions?: ReturnType<typeof decodeAiDecision>[];
+    source_header_decisions?: ReturnType<typeof decodeSourceHeaderDecision>[];
+    container_decisions?: ReturnType<typeof decodeContainerDecision>[];
+  } {
+  ensure(isRecord(input));
+  const { ai_asset_decisions, source_header_decisions, container_decisions, ...rest } = input;
   const base = decodeSoftwareEvaluation(rest, scanId);
-  const ai = array(decodeAiDecision, 4096)(ai_asset_decisions);
-  ensure(new Set(ai.map(row => row.resource_id)).size === ai.length);
-  return { ...base, ai_asset_decisions: ai };
+  const result: ReturnType<typeof decodeSoftwareEvaluation> & {
+    ai_asset_decisions?: ReturnType<typeof decodeAiDecision>[];
+    source_header_decisions?: ReturnType<typeof decodeSourceHeaderDecision>[];
+    container_decisions?: ReturnType<typeof decodeContainerDecision>[];
+  } = { ...base };
+  if (Object.hasOwn(input, "ai_asset_decisions")) {
+    const ai = array(decodeAiDecision, 4096)(ai_asset_decisions);
+    ensure(new Set(ai.map(row => row.resource_id)).size === ai.length);
+    result.ai_asset_decisions = ai;
+  }
+  if (Object.hasOwn(input, "source_header_decisions")) {
+    const headers = array(decodeSourceHeaderDecision, 5000)(source_header_decisions);
+    ensure(new Set(headers.map(row => row.locator)).size === headers.length);
+    result.source_header_decisions = headers;
+  }
+  if (Object.hasOwn(input, "container_decisions")) {
+    const containers = array(decodeContainerDecision, 1000)(container_decisions);
+    ensure(new Set(containers.map(row => row.image_id)).size === containers.length);
+    result.container_decisions = containers;
+  }
+  return result;
 }
 export type PolicyEvaluation = ReturnType<typeof decodePolicyEvaluation>;
 export type PolicyRegistry = ReturnType<typeof decodePolicies>;

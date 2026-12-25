@@ -48,12 +48,20 @@ function properties(value: unknown): value is { name: string; value: string }[] 
 function cdxPart(value: unknown): value is Obj & { 'bom-ref': string } {
   if (!record(value) || !exact(value, ['bom-ref', 'type', 'name', 'properties'], ['version', 'purl', 'group', 'licenses'])
     || !text(value['bom-ref']) || !text(value.name) || typeof value.type !== 'string'
-    || !['application', 'library', 'framework', 'platform', 'machine-learning-model', 'data'].includes(value.type)
+    || !['application', 'library', 'framework', 'platform', 'machine-learning-model', 'data', 'container'].includes(value.type)
     || !properties(value.properties)) return false;
   if (value.type === 'machine-learning-model' || value.type === 'data') {
     const assetKind = value.type === 'data' ? 'dataset' : 'model';
     if (!/^ai-[a-f0-9]{64}$/.test(value['bom-ref']) || Object.hasOwn(value, 'purl') || Object.hasOwn(value, 'group') ||
       value.properties.find(item => item.name === 'openguard:ai:asset_type')?.value !== assetKind) return false;
+  }
+  if (value.type === 'container') {
+    const props = value.properties;
+    const prop = (name: string) => props.find(item => item.name === name)?.value;
+    if (!/^container-[a-f0-9]{64}$/.test(value['bom-ref']) || Object.hasOwn(value, 'purl') || Object.hasOwn(value, 'group')
+      || !text(prop('openguard:container:manifest')) || !text(prop('openguard:container:stage_or_service'))
+      || !text(prop('openguard:container:image_ref')) || !['true', 'false'].includes(prop('openguard:container:pinned') ?? '')
+      || !text(prop('openguard:container:base_family')) || !text(prop('openguard:container:evidence'))) return false;
   }
   if (Object.hasOwn(value, 'version') && !text(value.version) || Object.hasOwn(value, 'group') && !text(value.group)) return false;
   if (Object.hasOwn(value, 'purl') && (!text(value.version) || !text(value.purl) || !packageUrl.test(value.purl))) return false;
@@ -93,13 +101,28 @@ function spdxPart(value: unknown): value is Obj & { SPDXID: string } {
     || value.licenseConcluded !== 'NOASSERTION' || value.copyrightText !== 'NOASSERTION' || !text(value.comment)) return false;
   if (Object.hasOwn(value, 'versionInfo') && !text(value.versionInfo)) return false;
   if (Object.hasOwn(value, 'primaryPackagePurpose')) {
-    if (value.primaryPackagePurpose !== 'OTHER' || !/^SPDXRef-ai-[a-f0-9]{64}$/.test(value.SPDXID) ||
-      Object.hasOwn(value, 'externalRefs')) return false;
-    try {
-      const properties: unknown = JSON.parse(value.comment);
-      return record(properties) && ['model', 'dataset'].some(kind => properties['openguard:ai:asset_type'] === kind)
-        && Object.entries(properties).every(([key, entry]) => key.startsWith('openguard:ai:') && typeof entry === 'string');
-    } catch { return false; }
+    if (value.primaryPackagePurpose === 'OTHER') {
+      if (!/^SPDXRef-ai-[a-f0-9]{64}$/.test(value.SPDXID) || Object.hasOwn(value, 'externalRefs')) return false;
+      try {
+        const properties: unknown = JSON.parse(value.comment);
+        return record(properties) && ['model', 'dataset'].some(kind => properties['openguard:ai:asset_type'] === kind)
+          && Object.entries(properties).every(([key, entry]) => key.startsWith('openguard:ai:') && typeof entry === 'string');
+      } catch { return false; }
+    }
+    if (value.primaryPackagePurpose === 'CONTAINER') {
+      if (!/^SPDXRef-container-[a-f0-9]{64}$/.test(value.SPDXID) || Object.hasOwn(value, 'externalRefs')) return false;
+      try {
+        const properties: unknown = JSON.parse(value.comment);
+        return record(properties) && text(properties['openguard:container:manifest'])
+          && text(properties['openguard:container:stage_or_service'])
+          && text(properties['openguard:container:image_ref'])
+          && ['true', 'false'].includes(String(properties['openguard:container:pinned']))
+          && text(properties['openguard:container:base_family'])
+          && text(properties['openguard:container:evidence'])
+          && Object.entries(properties).every(([key, entry]) => key.startsWith('openguard:container:') && typeof entry === 'string');
+      } catch { return false; }
+    }
+    return false;
   }
   if (!Object.hasOwn(value, 'externalRefs')) return true;
   if (!text(value.versionInfo) || !Array.isArray(value.externalRefs) || value.externalRefs.length !== 1) return false;
