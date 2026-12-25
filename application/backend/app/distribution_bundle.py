@@ -10,12 +10,12 @@ import zipfile
 
 from app.ai_compliance import ASSET_TYPES, build_ai_compliance
 from app.container_compliance import build_container_compliance, has_container_facts
-from app.domain.models import ScanRun
+from app.domain.models import ScanRun, _contains_absolute_path_fragment
 from app.domain.usage import UsageDeclaration
 from app.headless_scan_report import _safe_path, _safe_text
 from app.headless_scan_sarif import render_sarif
 from app.sbom_export import export_sbom
-from app.scan_report_safety import redact_report_credentials
+from app.scan_report_safety import contains_credentials, redact_report_credentials
 from app.source_header_compliance import (
     SOURCE_HEADER_ROOT_CONFLICT,
     build_source_headers_report,
@@ -44,16 +44,31 @@ def _canonical_json_bytes(payload: object) -> bytes:
     return (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
+def _md_cell(value: object) -> str:
+    text = "" if value is None else str(value)
+    text = text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+    text = text.replace("|", "\\|").replace("`", "'")
+    return text.strip() or "-"
+
+
 def _safe_excerpt(raw: bytes) -> str:
+    """Safely render root license files while preserving standard http(s) license URLs."""
     clipped = raw[:_MAX_EMBEDDED_LICENSE_BYTES]
     text = clipped.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
     safe_lines = []
     for line in text.splitlines():
-        if not line.strip():
+        expanded = line.expandtabs(4)
+        if not expanded.strip():
             safe_lines.append("")
             continue
-        cleaned = _safe_text(line)
-        safe_lines.append(cleaned if cleaned is not None else "[redacted-line]")
+        if (
+            not expanded.isprintable()
+            or _contains_absolute_path_fragment(expanded)
+            or contains_credentials(expanded)
+        ):
+            safe_lines.append("[redacted-line]")
+        else:
+            safe_lines.append(expanded)
     body = "\n".join(safe_lines).strip()
     if len(raw) > _MAX_EMBEDDED_LICENSE_BYTES:
         body += "\n\n[原文超出 32 KiB 展示上限，已按有界策略截断，请查阅仓库原件]"
@@ -142,7 +157,10 @@ def compute_release_readiness(
         blocking.append("dependency_version_conflicts")
     if int(scan.get("incompatible_count") or 0) > 0:
         blocking.append("incompatible_licenses")
-    if any(row.get("status") == "spdx_text_conflict" for row in (document.get("root_license_checks") or ())):
+    if any(
+        bool(row.get("spdx_text_conflict")) or row.get("status") == "spdx_text_conflict"
+        for row in (document.get("root_license_checks") or ())
+    ):
         blocking.append("root_license_spdx_conflict")
 
     ai_conflicts = 0
@@ -155,7 +173,13 @@ def compute_release_readiness(
         )
     elif isinstance(ai_doc, dict):
         ai_conflicts = int((ai_doc.get("summary") or {}).get("license_conflicts") or 0)
-        ai_needs_review = bool(ai_doc.get("findings")) or int((ai_doc.get("summary") or {}).get("unknown_license_assets") or 0) > 0
+        ai_sum_doc = ai_doc.get("summary") or {}
+        ai_needs_review = (
+            bool(ai_doc.get("findings"))
+            or int(ai_sum_doc.get("undeclared_licenses") or 0) > 0
+            or int(ai_sum_doc.get("high_risk_assets") or 0) > 0
+            or int(ai_sum_doc.get("lineage_mismatches") or 0) > 0
+        )
     if ai_conflicts > 0:
         blocking.append("ai_license_conflict")
 
@@ -181,7 +205,7 @@ def compute_release_readiness(
     if sh_root_incompat:
         blocking.append("source_header_root_incompatible")
 
-    if policy_eval.get("overall_decision") == "REVIEW_REQUIRED":
+    if policy_eval.get("overall_decision") in {"REVIEW_REQUIRED", "UNKNOWN"}:
         reviews.append("policy_review_required")
     if int(scan.get("review_required_count") or 0) > 0:
         reviews.append("license_review_required")
@@ -195,10 +219,12 @@ def compute_release_readiness(
     ct_src = container_overview if container_overview is not None else ct_doc
     if isinstance(ct_src, dict):
         ct_sum = ct_src.get("summary") or {}
+        ct_high_risk = sum(1 for img in (ct_src.get("images") or ()) if img.get("risk_level") == "high")
         if (
             int(ct_sum.get("unpinned_image_count") or 0) > 0
             or int(ct_sum.get("dynamic_gap_count") or 0) > 0
-            or int(ct_sum.get("high_risk_image_count") or 0) > 0
+            or int(ct_sum.get("unknown_base_image_count") or 0) > 0
+            or ct_high_risk > 0
             or bool(ct_src.get("findings"))
         ):
             reviews.append("container_review_required")
@@ -365,7 +391,8 @@ def _render_third_party_notices(
             )
         lines.append("")
 
-    return "\n".join(lines).rstrip("\n") + "\n", verified_root_files, verified_copyrights
+    final_text = redact_report_credentials("\n".join(lines).rstrip("\n") + "\n")
+    return final_text, verified_root_files, verified_copyrights
 
 
 def _render_ai_disclosure_md(ai_overview: dict | None, document: dict) -> str:
@@ -374,29 +401,38 @@ def _render_ai_disclosure_md(ai_overview: dict | None, document: dict) -> str:
         lines.append("本次扫描未检出 AI 模型或数据集资产。")
         return "\n".join(lines) + "\n"
     s = ai_overview.get("summary") or {}
+    assets = ai_overview.get("assets") or ()
+    model_count = sum(1 for a in assets if a.get("asset_type") == "model")
+    dataset_count = sum(1 for a in assets if a.get("asset_type") == "dataset")
     lines.extend([
-        f"- **检出资产总数**：`{s.get('total_assets', 0)}`（模型 `{s.get('model_assets', 0)}` / 数据集 `{s.get('dataset_assets', 0)}`）",
+        f"- **检出资产总数**：`{s.get('total_assets', len(assets))}`（模型 `{model_count}` / 数据集 `{dataset_count}`）",
         f"- **本地许可冲突数**：`{s.get('license_conflicts', 0)}`",
         f"- **血缘许可待核对数**：`{s.get('lineage_mismatches', 0)}`",
-        f"- **高风险/未知许可数**：高风险 `{s.get('high_risk_assets', 0)}` / 未知 `{s.get('unknown_license_assets', 0)}`",
+        f"- **高风险/未知许可数**：高风险 `{s.get('high_risk_assets', 0)}` / 未知 `{s.get('undeclared_licenses', 0)}`",
         "",
         "## 资产明细",
         "",
         "| 资产类型 | 名称 | 解析许可 | 告警标记 |",
         "| --- | --- | --- | --- |",
     ])
-    for asset in ai_overview.get("assets") or ():
+    for asset in assets:
         alerts = ", ".join(asset.get("alerts") or ()) or "无"
         lines.append(
-            f"| `{asset.get('asset_type')}` | `{asset.get('name')}` | `{asset.get('resolved_license') or 'UNKNOWN'}` | {alerts} |"
+            f"| `{_md_cell(asset.get('asset_type'))}` | `{_md_cell(asset.get('name'))}` | "
+            f"`{_md_cell(asset.get('resolved_license') or 'UNKNOWN')}` | {_md_cell(alerts)} |"
         )
     if ai_overview.get("lineage_mismatches"):
         lines.extend(["", "## 血缘关系待核对项", ""])
         for row in ai_overview["lineage_mismatches"]:
+            rel_kind = _md_cell(row.get("kind") or row.get("relation") or "lineage")
+            target_ref = _md_cell(row.get("target_asset_id") or row.get("target_ref") or "unknown")
+            up_lic = _md_cell(row.get("upstream_license") or "UNKNOWN")
+            down_lic = _md_cell(row.get("downstream_license") or "UNKNOWN")
+            detail = _md_cell(row.get("message") or f"上游 {up_lic} → 下游 {down_lic}，需核对血缘许可兼容性")
             lines.append(
-                f"- `{row.get('source_asset_id')}` → `{row.get('target_ref')}`（`{row.get('relation')}`）：{row.get('message') or '需核对血缘许可兼容性'}"
+                f"- `{_md_cell(row.get('source_asset_id'))}` → `{target_ref}`（`{rel_kind}`）：{detail}"
             )
-    return "\n".join(lines) + "\n"
+    return redact_report_credentials("\n".join(lines) + "\n")
 
 
 def _render_container_audit_md(container_overview: dict | None) -> str:
@@ -405,27 +441,29 @@ def _render_container_audit_md(container_overview: dict | None) -> str:
         lines.append("本次扫描未检出 Dockerfile、Containerfile 或 docker-compose 清单。")
         return "\n".join(lines) + "\n"
     s = container_overview.get("summary") or {}
+    images = container_overview.get("images") or ()
+    high_risk_count = sum(1 for img in images if img.get("risk_level") == "high")
     lines.extend([
-        f"- **规则目录版本**：`{container_overview.get('ruleset_version', 'unknown')}`",
+        f"- **规则目录版本**：`{_md_cell(container_overview.get('ruleset_version', 'unknown'))}`",
         f"- **检出清单数**：`{s.get('total_manifests', 0)}`",
         f"- **外部镜像数 / 未固定摘要镜像数**：`{s.get('external_image_count', 0)}` / `{s.get('unpinned_image_count', 0)}`",
-        f"- **高风险镜像数 / 动态变量解析缺口数**：`{s.get('high_risk_image_count', 0)}` / `{s.get('dynamic_gap_count', 0)}`",
+        f"- **高风险镜像数 / 动态变量解析缺口数**：`{high_risk_count}` / `{s.get('dynamic_gap_count', 0)}`",
         "",
         "## 镜像明细",
         "",
         "| 清单路径 | 阶段/服务 | 镜像引用 | 固定状态 | 风险等级 |",
         "| --- | --- | --- | --- | --- |",
     ])
-    for img in container_overview.get("images") or ():
+    for img in images:
         lines.append(
-            f"| `{img.get('manifest_path')}` | `{img.get('stage_or_service')}` | `{img.get('raw_ref')}` | "
-            f"`{img.get('pinning_status')}` | `{img.get('risk_level')}` |"
+            f"| `{_md_cell(img.get('manifest_path'))}` | `{_md_cell(img.get('stage_or_service'))}` | "
+            f"`{_md_cell(img.get('raw_ref'))}` | `{_md_cell(img.get('pinning_status'))}` | `{_md_cell(img.get('risk_level'))}` |"
         )
     if container_overview.get("findings"):
         lines.extend(["", "## 容器合规发现", ""])
         for f in container_overview["findings"]:
-            lines.append(f"- `{f.get('code')}`（`{f.get('manifest_path')}`）：{f.get('message')}")
-    return "\n".join(lines) + "\n"
+            lines.append(f"- `{_md_cell(f.get('code'))}`（`{_md_cell(f.get('manifest_path'))}`）：{_md_cell(f.get('message'))}")
+    return redact_report_credentials("\n".join(lines) + "\n")
 
 
 def _render_source_headers_md(source_headers_report: dict | None) -> str:
@@ -434,23 +472,27 @@ def _render_source_headers_md(source_headers_report: dict | None) -> str:
         lines.append("本次扫描未提取到源码级 SPDX 或版权头记录。")
         return "\n".join(lines) + "\n"
     s = source_headers_report.get("summary") or {}
+    raw_target = source_headers_report.get("target_license")
+    target_label = (
+        raw_target.get("license") if isinstance(raw_target, dict) else raw_target
+    ) or "UNKNOWN"
     lines.extend([
-        f"- **目标许可证**：`{source_headers_report.get('target_license') or 'UNKNOWN'}`",
+        f"- **目标许可证**：`{_md_cell(target_label)}`",
         f"- **受检源码文件总数**：`{s.get('total_source_files', 0)}`",
         f"- **含 SPDX 声明文件 / 含版权声明文件**：`{s.get('files_with_spdx', 0)}` / `{s.get('files_with_copyright', 0)}`",
         f"- **单文件矛盾双 SPDX 冲突数**：`{s.get('conflict_files', 0)}`",
         f"- **与项目根许可冲突或待复核文件数**：`{s.get('root_conflict_files', 0)}`",
-        f"- **未知表达式文件 / 无头源码文件**：`{s.get('unknown_files', 0)}` / `{s.get('missing_files', 0)}`",
+        f"- **未知表达式文件 / 无头源码文件**：`{s.get('unknown_files', 0)}` / `{s.get('missing_header_files', 0)}`",
         "",
     ])
     findings = source_headers_report.get("findings") or ()
     if findings:
         lines.extend(["## 源码头冲突与待核对发现", ""])
         for row in findings:
-            lines.append(f"- `{row.get('code')}`（`{row.get('locator')}`）：{row.get('message')}")
+            lines.append(f"- `{_md_cell(row.get('code'))}`（`{_md_cell(row.get('locator'))}`）：{_md_cell(row.get('message'))}")
     else:
         lines.append("本次扫描未检出源码头冲突或待核对发现。")
-    return "\n".join(lines) + "\n"
+    return redact_report_credentials("\n".join(lines) + "\n")
 
 
 def _resolve_domain_overviews(

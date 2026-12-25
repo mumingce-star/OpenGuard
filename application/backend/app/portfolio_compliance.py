@@ -58,7 +58,7 @@ def summarize_project_report(
     copyleft_findings = document.get("copyleft_findings") or ()
     strong_copyleft = sum(1 for item in copyleft_findings if item.get("severity") == "strong")
     ai_high_risk = int(ai_sum.get("high_risk_assets") or 0)
-    ct_high_risk = int(ct_sum.get("high_risk_image_count") or 0)
+    ct_high_risk = sum(1 for img in (ct_doc.get("images") or ()) if img.get("risk_level") == "high")
     sh_root_conflicts = int(sh_sum.get("root_conflict_files") or 0)
     ct_unpinned = int(ct_sum.get("unpinned_image_count") or 0)
 
@@ -294,6 +294,13 @@ def aggregate_portfolio(
     })
 
 
+def _md_cell(value: object) -> str:
+    text = "" if value is None else str(value)
+    text = text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+    text = text.replace("|", "\\|").replace("`", "'")
+    return text.strip() or "-"
+
+
 def render_portfolio_markdown(portfolio: dict) -> str:
     """Render deterministic Simplified Chinese Markdown summary for a portfolio."""
     s = portfolio["summary"]
@@ -304,7 +311,7 @@ def render_portfolio_markdown(portfolio: dict) -> str:
     lines = [
         "# OpenGuard 多项目组合合规治理总览",
         "",
-        f"- **纳入项目数 / 考察扫描数**：`{s['total_projects']}` / `{s['total_scans_considered']}`（聚合模式：`{s['dedup_mode']}`）",
+        f"- **纳入项目数 / 考察扫描数**：`{s['total_projects']}` / `{s['total_scans_considered']}`（聚合模式：`{_md_cell(s['dedup_mode'])}`）",
         f"- **发布就绪分布**：就绪 `{rc['ready']}` / 待复核 `{rc['review_required']}` / 阻断 `{rc['blocked']}`",
         f"- **风险等级分布**：阻断 `{rt['blocked']}` / 高风险 `{rt['high']}` / 中风险 `{rt['medium']}` / 低风险 `{rt['low']}`",
         f"- **策略通过率**：`{s['policy_pass_count']}/{s['total_projects']}`（`{rate}`）",
@@ -321,20 +328,20 @@ def render_portfolio_markdown(portfolio: dict) -> str:
         for p in portfolio["projects"]:
             m = p["metrics"]
             lines.append(
-                f"| `{p['project_name']}` | `{p['risk_tier']}` | `{p['release_readiness']}` | "
-                f"`{p['policy_decision']}` | {m['component_count']} | "
+                f"| `{_md_cell(p['project_name'])}` | `{_md_cell(p['risk_tier'])}` | `{_md_cell(p['release_readiness'])}` | "
+                f"`{_md_cell(p['policy_decision'])}` | {m['component_count']} | "
                 f"{m['conflict_count']}/{m['incompatible_count']} | "
                 f"{m['ai_conflict_count']}/{m['source_header_conflict_count']}/{m['container_unpinned_count']} |"
             )
     if portfolio["license_distribution"]:
         lines.extend(["", "## 全局许可证分布（前 15 项）", "", "| 许可证 | 出现次数 | 涉及项目数 |", "| --- | ---: | ---: |"])
         for row in portfolio["license_distribution"][:15]:
-            lines.append(f"| `{row['license_id']}` | {row['count']} | {row['project_count']} |")
+            lines.append(f"| `{_md_cell(row['license_id'])}` | {row['count']} | {row['project_count']} |")
     if portfolio["hotspots"]:
         lines.extend(["", "## 跨项目高频热点", ""])
         for h in portfolio["hotspots"][:10]:
-            lines.append(f"- `{h['domain']}` / `{h['code']}`：涉及 `{h['affected_projects']}` 个项目（共 `{h['total_occurrences']}` 次）")
-    return "\n".join(lines) + "\n"
+            lines.append(f"- `{_md_cell(h['domain'])}` / `{_md_cell(h['code'])}`：涉及 `{h['affected_projects']}` 个项目（共 `{h['total_occurrences']}` 次）")
+    return redact_report_credentials("\n".join(lines) + "\n")
 
 
 def render_portfolio_sarif(

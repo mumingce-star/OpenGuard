@@ -83,13 +83,16 @@ def _query_page(params, *, default_limit: int = 50, max_limit: int = 200) -> tup
     return limit, offset
 
 
-def _read_root_licenses_safe(run, root_license_reader) -> dict[str, bytes]:
+def _read_root_licenses_strict(run, root_license_reader) -> dict[str, bytes]:
+    """Fail-closed root license read: never silently downgrade BLOCKED scans."""
     if root_license_reader is None:
+        if run.project.source_type is SourceType.ZIP:
+            raise workbench_error(503, "policy_source_unavailable", "扫描根许可证证据暂不可用，请稍后重试。")
         return {}
     try:
         files = root_license_reader(run)
     except NoticeSourceStoreError:
-        return {}
+        raise workbench_error(503, "policy_source_unavailable", "扫描根许可证证据暂不可用，请稍后重试。") from None
     return dict(files) if files else {}
 
 
@@ -150,6 +153,8 @@ def _build_account_portfolio(
     dedup_mode = "latest_per_project" if scope == "latest" else "all_scans"
 
     entries: list[dict] = []
+    seen_latest_keys: set[str] = set()
+    considered_completed = 0
     after: str | None = None
     examined = 0
     truncated = False
@@ -166,9 +171,17 @@ def _build_account_portfolio(
                         truncated = True
                         break
                     continue
+                considered_completed += 1
                 source, searchable = public_source(run)
                 pkey, pname = _portfolio_project_key(run, source, searchable)
-                license_files = _read_root_licenses_safe(run, root_license_reader)
+                if dedup_mode == "latest_per_project":
+                    if pkey in seen_latest_keys:
+                        if examined >= MAX_PORTFOLIO_SCANS_EXAMINED:
+                            truncated = True
+                            break
+                        continue
+                    seen_latest_keys.add(pkey)
+                license_files = _read_root_licenses_strict(run, root_license_reader)
                 doc = _project_run_document(
                     run,
                     license_files=license_files,
@@ -198,6 +211,7 @@ def _build_account_portfolio(
         raise workbench_error(503, "portfolio_storage_unavailable", "扫描存储暂不可用，请稍后重试。") from None
 
     portfolio = aggregate_portfolio(entries, dedup_mode=dedup_mode)
+    portfolio["summary"]["total_scans_considered"] = considered_completed
     portfolio["summary"]["scans_limit_reached"] = truncated
     return portfolio
 
@@ -250,7 +264,7 @@ def router(root_license_reader=None):
             raise workbench_error(503, "bundle_export_invalid", "已保存扫描缺少完整摘要，无法生成归档包。")
 
         policy, waivers, now = _policy_inputs(getattr(request.app.state, "policy_service", None), policy_version_id)
-        license_files = _read_root_licenses_safe(run, root_license_reader)
+        license_files = _read_root_licenses_strict(run, root_license_reader)
         document = _project_run_document(
             run,
             license_files=license_files,

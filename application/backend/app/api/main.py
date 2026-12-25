@@ -915,7 +915,7 @@ def create_app(
     app.include_router(sbom_router())
     app.include_router(ai_compliance_router())
     app.include_router(source_container_router(compliance_root_license_reader))
-    app.include_router(bundle_portfolio_router(root_license_reader))
+    app.include_router(bundle_portfolio_router(compliance_root_license_reader))
     app.include_router(sarif_router(compliance_root_license_reader))
     app.include_router(rules_router())
     app.include_router(benchmarks_router())

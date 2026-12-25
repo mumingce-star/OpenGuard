@@ -593,3 +593,130 @@ def test_task98_api_isolation_validation_and_live_asgi_capture(gateway):
     capture_path = os.environ.get("OPENGUARD_TASK98_CAPTURE")
     if capture_path:
         Path(capture_path).write_text(json.dumps(responses, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def test_task98_redteam_regressions_fail_closed_schemas_and_security(tmp_path: Path, gateway):
+    import sqlite3
+
+    # 1. Apache-2.0 LICENSE URLs & tabs preserved; host paths redacted; root_license_spdx_conflict emitted
+    apache_license = (
+        b"Apache License\nVersion 2.0, January 2004\n"
+        b"http://www.apache.org/licenses/LICENSE-2.0\n\n"
+        b"\tTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n"
+    )
+    apache_real = (PROJECT / "LICENSE").read_bytes()
+    conflict_repo = {
+        "LICENSE": apache_real,
+        "package.json": '{"name":"root-spdx-conflict","version":"1.0.0","license":"MIT"}',
+        "src/no_header.py": "print('hello')\n",
+        "models/m1/README.md": "---\nlicense: apache-2.0\n---\n# Model M1\n",
+        "models/m1/config.json": '{"model_type":"bert"}',
+        "datasets/d1/README.md": "---\n---\n# Dataset D1\n",
+        "datasets/d1/dataset_info.json": '{"dataset_name":"d1"}',
+    }
+    run_c, _, dig_c = scanned_run(tmp_path, conflict_repo, name="root-conflict.zip", project_name="root-spdx-conflict")
+    doc_c = build_report(
+        run_c, input_kind="zip", input_name="root-spdx-conflict", input_sha256=dig_c,
+        excluded_dirs=[], usage={}, license_files={"LICENSE": apache_real}, fail_on=(),
+    )
+    z_c, man_c = build_distribution_bundle_zip(
+        run_c, doc_c, tool_version="3.6.0", scan_mode="monorepo", license_files={"LICENSE": apache_real},
+    )
+    members_c, _ = _verify_bundle_zip(z_c)
+    assert man_c["release_readiness"] == "BLOCKED"
+    assert "root_license_spdx_conflict" in man_c["blocking_reasons"]
+    sh_md = members_c["SOURCE_HEADERS_SUMMARY.md"].decode("utf-8")
+    assert "目标许可证**：`UNKNOWN`" in sh_md and "{'license'" not in sh_md
+    assert "无头源码文件**：`0` / `1`" in sh_md
+    ai_md = members_c["AI_ASSETS_DISCLOSURE.md"].decode("utf-8")
+    assert "模型 `1`" in ai_md
+    assert "（`None`）" not in ai_md
+
+    # Verify Apache-2.0 URL + tab preserved intact in THIRD_PARTY_NOTICES.txt
+    apache_repo = {
+        "LICENSE": apache_license,
+        "package.json": '{"name":"apache-ok","version":"1.0.0","license":"Apache-2.0"}',
+    }
+    run_a, _, dig_a = scanned_run(tmp_path, apache_repo, name="apache-ok.zip", project_name="apache-ok")
+    doc_a = build_report(
+        run_a, input_kind="zip", input_name="apache-ok", input_sha256=dig_a,
+        excluded_dirs=[], usage={}, license_files={"LICENSE": apache_license}, fail_on=(),
+    )
+    z_a, _ = build_distribution_bundle_zip(
+        run_a, doc_a, tool_version="3.6.0", scan_mode="monorepo", license_files={"LICENSE": apache_license},
+    )
+    members_a, _ = _verify_bundle_zip(z_a)
+    notices_a = members_a["THIRD_PARTY_NOTICES.txt"].decode("utf-8")
+    assert "http://www.apache.org/licenses/LICENSE-2.0" in notices_a
+    assert "TERMS AND CONDITIONS" in notices_a
+    assert "[redacted-line]" not in notices_a
+
+    # 2. Fail-Closed 503 when notice_source_staged is missing/corrupted in notice_source.db
+    client, gw = gateway
+    csrf = _register(client, "task98-failclosed")
+    scan_id = _upload_zip(client, csrf, {
+        "LICENSE": apache_real,
+        "package.json": '{"name":"fc-app","version":"1.0.0","license":"MIT"}',
+    }, name="fc-app.zip")
+    # Normal state must be BLOCKED with root_license_spdx_conflict
+    pre_ok = client.get(f"/api/v1/scans/{scan_id}/distribution-bundle", params={"format": "preview"})
+    assert pre_ok.status_code == 200 and pre_ok.json()["release_readiness"] == "BLOCKED"
+    assert "root_license_spdx_conflict" in pre_ok.json()["blocking_reasons"]
+
+    # Delete staged root license row directly in account's notice_source.db -> MUST Fail-Closed 503
+    dbs = list(gw.store.accounts_root.rglob("notice_source.db"))
+    assert dbs
+    for db_path in dbs:
+        with sqlite3.connect(str(db_path)) as conn:
+            conn.execute("DELETE FROM notice_source_staged WHERE scan_id = ?", (scan_id,))
+            conn.commit()
+    assert client.get(f"/api/v1/scans/{scan_id}/distribution-bundle", params={"format": "preview"}).status_code == 503
+    assert client.get(f"/api/v1/scans/{scan_id}/distribution-bundle").status_code == 503
+    assert client.get("/api/v1/portfolio/overview").status_code == 503
+
+    # 3. CLI security regressions: manifest `..` traversal, NaN, URL name SARIF preservation, SELFTEST_ROOT env
+    proj_blk = tmp_path / "cli-sec-blk"
+    proj_blk.mkdir()
+    (proj_blk / "package.json").write_text('{"name":"sec-blk","version":"1.0.0","license":"MIT"}', encoding="utf-8")
+    (proj_blk / "bad.py").write_text("# SPDX-License-Identifier: MIT\n# SPDX-License-Identifier: GPL-3.0-only\n", encoding="utf-8")
+
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "OPENGUARD_PACKAGE_SELFTEST_ROOT": "/tmp/outside-not-allowed"}
+    # bundle works cleanly even when OPENGUARD_PACKAGE_SELFTEST_ROOT is set
+    out_z = tmp_path / "sec-out.zip"
+    p_b = subprocess.run(
+        [sys.executable, str(PROJECT / "openguard.py"), "bundle", str(proj_blk), "--output", str(out_z)],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    assert p_b.returncode == 0, p_b.stderr
+
+    # manifest with `..` rejected with exit 2
+    trav_dir = tmp_path / "sub"
+    trav_dir.mkdir()
+    trav_manifest = trav_dir / "trav.json"
+    trav_manifest.write_text(json.dumps({"projects": [{"name": "escape", "path": "../cli-sec-blk"}]}), encoding="utf-8")
+    p_trav = subprocess.run(
+        [sys.executable, str(PROJECT / "openguard.py"), "portfolio", "--manifest", str(trav_manifest)],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    assert p_trav.returncode == 2 and "invalid_portfolio_manifest" in p_trav.stderr
+
+    # manifest with NaN rejected with exit 2
+    nan_manifest = tmp_path / "nan.json"
+    nan_manifest.write_text('{"projects": [{"name": "x", "path": "cli-sec-blk", "extra": NaN}]}', encoding="utf-8")
+    p_nan = subprocess.run(
+        [sys.executable, str(PROJECT / "openguard.py"), "portfolio", "--manifest", str(nan_manifest)],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    assert p_nan.returncode == 2 and "invalid_portfolio_manifest" in p_nan.stderr
+
+    # project name with URL does NOT silently drop SARIF results
+    url_manifest = tmp_path / "url-name.json"
+    url_manifest.write_text(json.dumps({"projects": [{"name": "https://example.com/app", "path": "cli-sec-blk"}]}), encoding="utf-8")
+    p_url = subprocess.run(
+        [sys.executable, str(PROJECT / "openguard.py"), "portfolio", "--manifest", str(url_manifest), "--format", "sarif"],
+        capture_output=True, text=True, env=env, check=False,
+    )
+    assert p_url.returncode == 0, p_url.stderr
+    sarif_url = json.loads(p_url.stdout)
+    assert any(r.get("ruleId") == "SOURCE_HEADER_CONFLICT" for r in sarif_url["runs"][0]["results"])
+

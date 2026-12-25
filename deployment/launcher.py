@@ -27,7 +27,7 @@ import venv
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION = ROOT / 'application'
 RUNTIME = ROOT / 'runtime'
-if sys.argv[1:2] != ['scan'] and os.environ.get('OPENGUARD_PACKAGE_SELFTEST_ROOT'):
+if sys.argv[1:2] not in (['scan'], ['bundle'], ['portfolio']) and os.environ.get('OPENGUARD_PACKAGE_SELFTEST_ROOT'):
     _test_root = Path(os.environ['OPENGUARD_PACKAGE_SELFTEST_ROOT'])
     if not _test_root.is_absolute() or not _test_root.resolve().is_relative_to(RUNTIME / 'self-tests'):
         raise RuntimeError('Self-test storage must be inside this package runtime/self-tests')
@@ -802,19 +802,26 @@ def _run_headless_bundle(args, raw_args):
     return 2
 
 
+def _reject_json_constant(token: str):
+    raise ValueError(f"invalid_json_constant:{token}")
+
+
 def _load_portfolio_manifest(raw: bytes) -> list[dict]:
-    data = json.loads(raw.decode("utf-8"))
+    data = json.loads(raw.decode("utf-8"), parse_constant=_reject_json_constant)
     if not isinstance(data, dict) or not isinstance(data.get("projects"), list) or not data["projects"]:
         raise ValueError("invalid_portfolio_manifest")
     items = []
     for entry in data["projects"]:
         if not isinstance(entry, dict) or not isinstance(entry.get("path"), str) or not entry["path"].strip():
             raise ValueError("invalid_portfolio_manifest")
+        raw_p = entry["path"].strip()
+        if ".." in Path(raw_p).parts or "\\" in raw_p or "\x00" in raw_p:
+            raise ValueError("invalid_portfolio_manifest")
         name = entry.get("name")
         if name is not None and (not isinstance(name, str) or not name.strip()):
             raise ValueError("invalid_portfolio_manifest")
         items.append({
-            "path": entry["path"].strip(),
+            "path": raw_p,
             "name": name.strip() if name else None,
             "target_license": entry.get("target_license"),
         })
@@ -822,7 +829,7 @@ def _load_portfolio_manifest(raw: bytes) -> list[dict]:
 
 
 def _load_portfolio_report_json(raw: bytes) -> dict:
-    data = json.loads(raw.decode("utf-8"))
+    data = json.loads(raw.decode("utf-8"), parse_constant=_reject_json_constant)
     if not isinstance(data, dict) or data.get("schema_version") != "openguard-cli-scan/3":
         raise ValueError("invalid_portfolio_report")
     if not isinstance(data.get("scan"), dict) or not isinstance(data.get("input"), dict):
@@ -923,23 +930,23 @@ def _run_headless_portfolio(args, raw_args):
                 ai_usage=ai_usage_obj,
             )
             pname = spec["name"] or case.name
-            pkey = f"local:{idx}:{pname.casefold()}"
-            entries.append(summarize_project_report(doc, project_key=pkey, project_name=pname, source_type=case.kind))
-            reports_by_key[pkey] = doc
+            pkey = f"local-{idx}"
+            entry = summarize_project_report(doc, project_key=pkey, project_name=pname, source_type=case.kind)
+            entries.append(entry)
+            reports_by_key[entry["project_key"]] = doc
 
         for idx, rpath in enumerate(report_paths, 1):
             doc = _read_scan_document(rpath, MAX_PORTFOLIO_REPORT_BYTES, _load_portfolio_report_json, "invalid_portfolio_report")
             pname = str((doc.get("input") or {}).get("name") or f"report-{idx}")
-            pkey = f"report:{idx}:{pname.casefold()}"
-            entries.append(
-                summarize_project_report(
-                    doc,
-                    project_key=pkey,
-                    project_name=pname,
-                    source_type=str((doc.get("input") or {}).get("kind") or "report"),
-                )
+            pkey = f"report-{idx}"
+            entry = summarize_project_report(
+                doc,
+                project_key=pkey,
+                project_name=pname,
+                source_type=str((doc.get("input") or {}).get("kind") or "report"),
             )
-            reports_by_key[pkey] = doc
+            entries.append(entry)
+            reports_by_key[entry["project_key"]] = doc
 
         portfolio = aggregate_portfolio(entries, dedup_mode="all_scans", fail_on=fail_on)
         if args.format == "markdown":
