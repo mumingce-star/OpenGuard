@@ -68,8 +68,27 @@ class PolicyService:
             except AiRulesUnavailable:
                 raise ApiError(status_code=503, code="ai_rules_unavailable",
                                message="AI 许可目录暂时无法读取。", reason="ai_rules_unavailable") from None
+        source_header_files = ()
+        from app.source_header_compliance import build_source_headers_report, has_source_header_facts
+        if has_source_header_facts(run):
+            sh_report = build_source_headers_report(
+                run, usage=usage, target_license=target, root_license_checks=checks,
+            )
+            if (document is not None and document.source_header_rules) or sh_report["summary"]["conflict_files"]:
+                source_header_files = sh_report["files"]
+        container_images = ()
+        if document is not None and document.container_rules:
+            from app.container_compliance import build_container_compliance, has_container_facts
+            from app.container_rules import ContainerRulesUnavailable
+            if has_container_facts(run):
+                try:
+                    container_images = build_container_compliance(run, usage=usage)["images"]
+                except ContainerRulesUnavailable:
+                    raise ApiError(status_code=503, code="container_rules_unavailable",
+                                   message="容器合规规则目录暂时无法读取。", reason="container_rules_unavailable") from None
         overlay = evaluate_policy(
             compat, policy=document, waivers=waivers, root_license_checks=checks,
-            diagnostics=run.errors, policy_version_id=policy.version_id if policy else None, now=now, ai_assets=ai_assets,
+            diagnostics=run.errors, policy_version_id=policy.version_id if policy else None, now=now,
+            ai_assets=ai_assets, source_header_files=source_header_files, container_images=container_images,
         )
         return PolicyEvaluationResponse(scan_ref=scans._scan_ref(stored), **overlay)

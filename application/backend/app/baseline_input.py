@@ -168,6 +168,8 @@ class _Baseline(P1Model):
     baseline_diff: dict | None = None
     context_warnings: list[dict] | None = None
     ai_compliance: _AiReport | None = None
+    source_headers: dict | None = None
+    container_compliance: dict | None = None
 
 
 def _unique(pairs):
@@ -213,7 +215,10 @@ def _check_values(value, depth=0, name="", owner=None):
             _check_values(item, depth + 1, name, owner)
     elif isinstance(value, str):
         if name == "locator":
-            safe = _safe_locator((owner or {}).get("file_path"), value) == value
+            if owner is not None and "file_path" in owner:
+                safe = _safe_locator(owner.get("file_path"), value) == value
+            else:
+                safe = _safe_path(value) == value
         elif name in _PATH_FIELDS or name == "excluded_dirs":
             safe = (name == "root_dir" and not value) or _safe_path(value) == value
         else:

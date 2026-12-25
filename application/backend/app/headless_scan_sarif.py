@@ -34,6 +34,14 @@ _RULES = {
     "AI_LICENSE_HIGH_RISK": ("AiLicenseHighRisk", "AI 资产用途需优先核对", "warning", "ai-license"),
     "AI_LICENSE_UNDECLARED": ("AiLicenseUndeclared", "AI 资产许可依据待核对", "warning", "ai-license"),
     "AI_ASSET_POLICY_DENY": ("AiAssetPolicyDeny", "组织策略阻断 AI 资产", "error", "ai-license"),
+    "SOURCE_HEADER_CONFLICT": ("SourceHeaderConflict", "单文件源码头 SPDX 声明冲突", "error", "source-header"),
+    "SOURCE_HEADER_ROOT_CONFLICT": ("SourceHeaderRootConflict", "源码头许可与项目根目标许可冲突或待复核", "error", "source-header"),
+    "SOURCE_HEADER_UNKNOWN": ("SourceHeaderUnknown", "源码头 SPDX 表达式待核验", "warning", "source-header"),
+    "SOURCE_HEADER_POLICY_DENY": ("SourceHeaderPolicyDeny", "组织策略阻断源码头声明", "error", "source-header"),
+    "CONTAINER_IMAGE_UNPINNED": ("ContainerImageUnpinned", "容器基础镜像未固定不可变摘要", "warning", "container"),
+    "CONTAINER_BASE_REDISTRIBUTION_NOTICE": ("ContainerBaseRedistributionNotice", "容器基础层或系统包分发核验提醒", "note", "container"),
+    "CONTAINER_DYNAMIC_SOURCE_GAP": ("ContainerDynamicSourceGap", "容器清单存在动态变量或静态解析缺口", "warning", "container"),
+    "CONTAINER_POLICY_DENY": ("ContainerPolicyDeny", "组织策略阻断容器镜像配置", "error", "container"),
     "OG-SCAN-DIAGNOSTIC": ("ScanDiagnostic", "扫描诊断", "warning", "scan"),
 }
 # SemVer numeric identifiers may not have leading zeroes, except in build metadata.
@@ -268,6 +276,82 @@ def _collect_findings(document: dict):
             add("AI_ASSET_POLICY_DENY",row["rationale"],ids=[x["evidence_id"] for x in locations],
                 properties={"asset_id":row["resource_id"],"asset_type":row["asset_type"],"asset_name":row["name"],
                             "license_id":row["declared_license"],"policy_rules":row["matched_rule_ids"]})
+
+    source_findings = (document.get("source_headers") or {}).get("findings", ())
+    for row in source_findings:
+        uri = record_file(row.get("locator"), row.get("sha256"))
+        start, end = row.get("start_line"), row.get("end_line")
+        for eid in row.get("evidence_ids", ()):
+            record_file(row.get("locator"), row.get("sha256"), eid)
+            if uri and type(start) is int and type(end) is int and 1 <= start <= end:
+                regions[eid, uri].add((start, end))
+        level = "warning" if row["code"] == "SOURCE_HEADER_ROOT_CONFLICT" and row.get("compatibility_status") == "REVIEW_REQUIRED" else None
+        add(
+            row["code"],
+            row["message"],
+            ids=row.get("evidence_ids", ()),
+            paths=[row.get("locator")],
+            level=level,
+            properties={
+                "locator": row.get("locator"),
+                "resolved_license": row.get("resolved_license"),
+                "target_license": row.get("target_license"),
+                "compatibility_status": row.get("compatibility_status"),
+                "rule_id": row.get("rule_id"),
+            },
+        )
+    for row in evaluation.get("source_header_decisions") or ():
+        if row["decision"] == "BLOCKED" and "SOURCE_HEADER_POLICY_DENY" in row["block_codes"]:
+            add(
+                "SOURCE_HEADER_POLICY_DENY",
+                row["rationale"],
+                paths=[row.get("locator")],
+                properties={
+                    "locator": row.get("locator"),
+                    "status": row.get("status"),
+                    "declared_license": row.get("declared_license"),
+                    "policy_rules": row.get("matched_rule_ids"),
+                },
+            )
+
+    container_findings = (document.get("container_compliance") or {}).get("findings", ())
+    for row in container_findings:
+        uri = record_file(row.get("manifest_path"), row.get("sha256"))
+        start, end = row.get("start_line"), row.get("end_line")
+        for eid in row.get("evidence_ids", ()):
+            record_file(row.get("manifest_path"), row.get("sha256"), eid)
+            if uri and type(start) is int and type(end) is int and 1 <= start <= end:
+                regions[eid, uri].add((start, end))
+        add(
+            row["code"],
+            row["message"],
+            ids=row.get("evidence_ids", ()),
+            paths=[row.get("manifest_path")],
+            properties={
+                "manifest_path": row.get("manifest_path"),
+                "manifest_type": row.get("manifest_type"),
+                "stage_or_service": row.get("stage_or_service"),
+                "image_ref": row.get("image_ref"),
+                "base_family": row.get("base_family"),
+                "package": row.get("package"),
+                "gap_code": row.get("gap_code"),
+            },
+        )
+    for row in evaluation.get("container_decisions") or ():
+        if row["decision"] == "BLOCKED" and "CONTAINER_POLICY_DENY" in row["block_codes"]:
+            add(
+                "CONTAINER_POLICY_DENY",
+                row["rationale"],
+                paths=[row.get("manifest_path")],
+                properties={
+                    "image_id": row.get("image_id"),
+                    "manifest_path": row.get("manifest_path"),
+                    "stage_or_service": row.get("stage_or_service"),
+                    "image_ref": row.get("image_ref"),
+                    "base_family": row.get("base_family"),
+                    "policy_rules": row.get("matched_rule_ids"),
+                },
+            )
     return results, file_hashes
 
 

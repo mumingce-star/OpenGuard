@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 from app.ai_asset_facts import BOM_PRODUCER
 from app.ai_bom import LICENSE, LINEAGE, TYPE
+from app.container_bom import IMAGE_REF as CONTAINER_IMAGE_REF
 from app.scan_report_safety import public_workbench_text
 from app.domain.models import (
     AIAsset, Component, DetectionMethod, Evidence, EvidenceKind, HashValue,
@@ -228,6 +229,7 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
     components, evidence, gaps, identities = [], [], list(result.gaps), {}
     ai_assets = []
     ai_nodes = {node.instance_id for node in result.nodes if TYPE in dict(node.metadata)}
+    container_nodes = {node.instance_id for node in result.nodes if CONTAINER_IMAGE_REF in dict(node.metadata)}
     kind = result.format.split("/", 1)[0]
     source_kind = ("sbom" if result.format.startswith(("cyclonedx-", "spdx-"))
                    else "manifest" if kind in MANIFEST_FORMATS else "lock")
@@ -240,6 +242,8 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
     for node in result.nodes:
         if len(node.name) > 200 or node.version is not None and len(node.version) > 200 or len(node.locator) > 2048:
             gaps.append(Gap("component_contract_limit", node.locator)); continue
+        if node.instance_id in container_nodes:
+            continue
         if node.instance_id in ai_nodes:
             metadata = dict(node.metadata)
             name = public_workbench_text(node.name, "BOM AI 资产")
@@ -292,7 +296,7 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
         ))
     edges = []
     for edge in result.edges:
-        if edge.parent in ai_nodes or edge.child in ai_nodes:
+        if edge.parent in ai_nodes or edge.child in ai_nodes or edge.parent in container_nodes or edge.child in container_nodes:
             continue
         if edge.child not in identities or edge.parent not in identities and edge.parent not in importers:
             gaps.append(Gap("mapped_edge_endpoint_missing", edge.locator))

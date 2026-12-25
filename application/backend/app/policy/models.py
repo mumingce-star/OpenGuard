@@ -41,6 +41,7 @@ MAX_WAIVER_TTL_DAYS = 365
 NON_WAIVABLE_RULES = frozenset({
     "SPDX_TEXT_CONFLICT",
     "AI_LICENSE_CONFLICT",
+    "SOURCE_HEADER_CONFLICT",
     "UNSAFE_ARCHIVE_OR_PARTIAL_ERROR",
     "root_spdx_text_conflict",
 })
@@ -130,7 +131,7 @@ def is_non_waivable_rule(rule_id: str) -> bool:
     upper = rule_id.strip().upper()
     return (
         rule_id in NON_WAIVABLE_RULES
-        or upper == "AI_LICENSE_CONFLICT"
+        or upper in {"AI_LICENSE_CONFLICT", "SOURCE_HEADER_CONFLICT"}
         or "SPDX_TEXT_CONFLICT" in upper
         or "UNSAFE_ARCHIVE" in upper
         or upper.startswith("ARCHIVE_")
@@ -207,6 +208,98 @@ AiAssetRiskTag = Literal["non_commercial", "research_only", "use_restriction", "
 _AI_ASSET_RISK_TAGS = ("non_commercial", "research_only", "use_restriction", "undeclared_license",
                        "ai_license_conflict", "ai_lineage_license_mismatch")
 
+SourceHeaderRuleTag = Literal[
+    "source_header_conflict", "source_header_root_conflict", "source_header_unknown", "source_header_missing",
+]
+_SOURCE_HEADER_RULE_TAGS = (
+    "source_header_conflict", "source_header_root_conflict", "source_header_unknown", "source_header_missing",
+)
+
+ContainerRiskTag = Literal[
+    "unpinned_image", "dynamic_source_gap", "redistribution_notice", "unknown_base_image",
+]
+_CONTAINER_RISK_TAGS = (
+    "unpinned_image", "dynamic_source_gap", "redistribution_notice", "unknown_base_image",
+)
+
+
+class SourceHeaderPolicyRule(P1Model):
+    rule_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9._-]{1,80}$")]
+    action: PolicyAction
+    tags: list[SourceHeaderRuleTag] = Field(default_factory=list, max_length=4)
+    licenses: list[str] = Field(default_factory=list, max_length=50)
+    rationale: Annotated[str, Field(min_length=1, max_length=500)]
+
+    @field_validator("rationale")
+    @classmethod
+    def _validate_rationale(cls, value: str) -> str:
+        return validate_safe_text(value, max_length=500, field_name="rationale")
+
+    @field_validator("licenses")
+    @classmethod
+    def _validate_licenses(cls, values: list[str]) -> list[str]:
+        normalized: list[str] = []
+        seen: set[str] = set()
+        for raw in values:
+            if not isinstance(raw, str) or not raw.strip():
+                raise ValueError("invalid_source_header_policy_license")
+            parsed = parse_license_expression(raw.strip())
+            if not parsed.supported or not parsed.tree:
+                raise ValueError("unsupported_source_header_policy_license")
+            canonical = canonicalize_compatibility_expression(raw.strip())
+            if canonical not in seen:
+                seen.add(canonical)
+                normalized.append(canonical)
+        return normalized
+
+    @model_validator(mode="after")
+    def _validate_selectors(self):
+        if not self.tags and not self.licenses or len(set(self.tags)) != len(self.tags):
+            raise ValueError("invalid_source_header_policy_selectors")
+        return self
+
+
+class ContainerPolicyRule(P1Model):
+    rule_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9._-]{1,80}$")]
+    action: PolicyAction
+    base_families: list[str] = Field(default_factory=list, max_length=32)
+    image_patterns: list[str] = Field(default_factory=list, max_length=32)
+    risk_tags: list[ContainerRiskTag] = Field(default_factory=list, max_length=4)
+    rationale: Annotated[str, Field(min_length=1, max_length=500)]
+
+    @field_validator("rationale")
+    @classmethod
+    def _validate_rationale(cls, value: str) -> str:
+        return validate_safe_text(value, max_length=500, field_name="rationale")
+
+    @field_validator("image_patterns")
+    @classmethod
+    def _validate_image_patterns(cls, values: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for raw in values:
+            text = validate_safe_text(raw, max_length=180, field_name="image_pattern").strip()
+            if not text or any(ch.isspace() for ch in text):
+                raise ValueError("invalid_container_image_pattern")
+            if text not in seen:
+                seen.add(text)
+                cleaned.append(text)
+        return cleaned
+
+    @model_validator(mode="after")
+    def _validate_selectors(self):
+        from app.container_rules import supported_base_families
+
+        allowed = supported_base_families() | {"UNKNOWN"}
+        if (
+            not (self.base_families or self.image_patterns or self.risk_tags)
+            or len(set(self.base_families)) != len(self.base_families)
+            or len(set(self.risk_tags)) != len(self.risk_tags)
+            or any(f not in allowed for f in self.base_families)
+        ):
+            raise ValueError("invalid_container_policy_selectors")
+        return self
+
 
 class AiAssetPolicyRule(P1Model):
     rule_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9._-]{1,80}$")]
@@ -242,6 +335,8 @@ class OrganizationPolicyDocument(P1Model):
     rules: list[PolicyLicenseRule] = Field(default_factory=list, max_length=200)
     package_overrides: list[PolicyPackageOverride] = Field(default_factory=list, max_length=200)
     ai_asset_rules: list[AiAssetPolicyRule] | None = Field(default=None, max_length=100, exclude_if=lambda rules: rules is None)
+    source_header_rules: list[SourceHeaderPolicyRule] | None = Field(default=None, max_length=100, exclude_if=lambda rules: rules is None)
+    container_rules: list[ContainerPolicyRule] | None = Field(default=None, max_length=100, exclude_if=lambda rules: rules is None)
 
     @field_validator("name")
     @classmethod
@@ -275,8 +370,14 @@ class OrganizationPolicyDocument(P1Model):
         ai_ids = [item.rule_id for item in self.ai_asset_rules or ()]
         if len(ai_ids) != len(set(ai_ids)) or set(rule_ids).intersection(ai_ids):
             raise ValueError("duplicate_ai_asset_rule_id")
+        sh_ids = [item.rule_id for item in self.source_header_rules or ()]
+        if len(sh_ids) != len(set(sh_ids)) or set(rule_ids + ai_ids).intersection(sh_ids):
+            raise ValueError("duplicate_source_header_rule_id")
+        cnt_ids = [item.rule_id for item in self.container_rules or ()]
+        if len(cnt_ids) != len(set(cnt_ids)) or set(rule_ids + ai_ids + sh_ids).intersection(cnt_ids):
+            raise ValueError("duplicate_container_rule_id")
         override_ids = [item.override_id for item in self.package_overrides]
-        if len(override_ids) != len(set(override_ids)) or set(rule_ids + ai_ids).intersection(override_ids):
+        if len(override_ids) != len(set(override_ids)) or set(rule_ids + ai_ids + sh_ids + cnt_ids).intersection(override_ids):
             raise ValueError("duplicate_override_id")
         return self
 
@@ -610,8 +711,39 @@ class AiAssetPolicyDecision(P1Model):
     waivable: Literal[False] = False
 
 
+class SourceHeaderPolicyDecision(P1Model):
+    locator: str
+    status: Literal["ok", "conflict", "root_conflict", "unknown", "missing"]
+    declared_license: str | None = None
+    decision: Literal["PASS", "REVIEW_REQUIRED", "BLOCKED"]
+    matched_rule_ids: list[str] = Field(max_length=100)
+    block_codes: list[str] = Field(max_length=5)
+    rationale: str
+    waivable: Literal[False] = False
+
+
+class ContainerPolicyDecision(P1Model):
+    image_id: str
+    manifest_path: str
+    stage_or_service: str
+    image_ref: str
+    base_family: str
+    baseline_risk: Literal["low", "medium", "high", "review_required"]
+    decision: Literal["PASS", "REVIEW_REQUIRED", "BLOCKED"]
+    matched_rule_ids: list[str] = Field(max_length=100)
+    block_codes: list[str] = Field(max_length=5)
+    rationale: str
+    waivable: Literal[False] = False
+
+
 class PolicyLiveEvaluationSummary(PolicyEvaluationSummary):
     ai_asset_decisions: list[AiAssetPolicyDecision] | None = Field(
+        default=None, max_length=4096, exclude_if=lambda rows: rows is None,
+    )
+    source_header_decisions: list[SourceHeaderPolicyDecision] | None = Field(
+        default=None, max_length=5000, exclude_if=lambda rows: rows is None,
+    )
+    container_decisions: list[ContainerPolicyDecision] | None = Field(
         default=None, max_length=4096, exclude_if=lambda rows: rows is None,
     )
 
@@ -679,6 +811,44 @@ POLICY_DOCUMENT_JSON_SCHEMA: dict[str, Any] = {
                                     "items": {"type": "string", "minLength": 1, "maxLength": 100}},
                     "risk_tags": {"type": "array", "maxItems": 6, "uniqueItems": True,
                                   "items": {"enum": list(_AI_ASSET_RISK_TAGS)}},
+                },
+            },
+        },
+        "source_header_rules": {
+            "type": ["array", "null"],
+            "maxItems": 100,
+            "items": {
+                "type": "object",
+                "required": ["rule_id", "action", "rationale"],
+                "additionalProperties": False,
+                "properties": {
+                    "rule_id": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,80}$"},
+                    "action": {"enum": ["allow", "review_required", "deny"]},
+                    "rationale": {"type": "string", "minLength": 1, "maxLength": 500},
+                    "tags": {"type": "array", "maxItems": 4, "uniqueItems": True,
+                             "items": {"enum": list(_SOURCE_HEADER_RULE_TAGS)}},
+                    "licenses": {"type": "array", "maxItems": 50, "uniqueItems": True,
+                                 "items": {"type": "string", "minLength": 1, "maxLength": 200}},
+                },
+            },
+        },
+        "container_rules": {
+            "type": ["array", "null"],
+            "maxItems": 100,
+            "items": {
+                "type": "object",
+                "required": ["rule_id", "action", "rationale"],
+                "additionalProperties": False,
+                "properties": {
+                    "rule_id": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,80}$"},
+                    "action": {"enum": ["allow", "review_required", "deny"]},
+                    "rationale": {"type": "string", "minLength": 1, "maxLength": 500},
+                    "base_families": {"type": "array", "maxItems": 32, "uniqueItems": True,
+                                      "items": {"type": "string", "minLength": 1, "maxLength": 80}},
+                    "image_patterns": {"type": "array", "maxItems": 32, "uniqueItems": True,
+                                       "items": {"type": "string", "minLength": 1, "maxLength": 180}},
+                    "risk_tags": {"type": "array", "maxItems": 4, "uniqueItems": True,
+                                  "items": {"enum": list(_CONTAINER_RISK_TAGS)}},
                 },
             },
         },

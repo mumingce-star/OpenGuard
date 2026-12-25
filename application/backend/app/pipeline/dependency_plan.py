@@ -48,6 +48,8 @@ from app.scanners.lock_graph import LOCK_EDGE_PRODUCER, saved_lock_graph
 from app.scanners.monorepo_discovery import DiscoveryScope, PRODUCER as DISCOVERY_PRODUCER, ROOT_INVENTORY_PRODUCER
 from app.scan_report_safety import public_workbench_text
 from app.scan_mode import SINGLE_ROOT_PRODUCER, is_single_root
+from app.scanners.container_manifests import ContainerManifestScan
+from app.scanners.source_headers import SourceHeaderScan
 from app.scanners.ecosystem_coordinates import (
     LOCK_FORMATS, LOCK_PRODUCER, MANIFEST_FORMATS, MANIFEST_PRODUCER, MULTI_ECOSYSTEMS, observation_version,
 )
@@ -71,6 +73,8 @@ class DependencyConsumerResult:
     dependency_observations: tuple[ObservationMapping, ...] = ()
     rejected_manifest_licenses: tuple[ManifestLicenseRejection, ...] = ()
     discovery: DiscoveryScope | None = None
+    source_header_scan: SourceHeaderScan | None = None
+    container_scan: ContainerManifestScan | None = None
 
 
 @dataclass
@@ -300,7 +304,13 @@ def build_dependency_plan(
         mappings = [*(lane.mapping for lane in lanes if lane.mapping is not None), *observations]
         discovery = state.consumer_result.discovery
         omitted = discovery.omitted if discovery is not None else ()
-        if not mappings and not omitted and not (state.consumer_result.ai_scan and state.consumer_result.ai_scan.assets):
+        source_header_scan = state.consumer_result.source_header_scan
+        container_scan = state.consumer_result.container_scan
+        has_v35_facts = bool(
+            (source_header_scan and source_header_scan.evidence)
+            or (container_scan and container_scan.evidence)
+        )
+        if not mappings and not omitted and not (state.consumer_result.ai_scan and state.consumer_result.ai_scan.assets) and not has_v35_facts:
             fail("dependency_scan_failed", "Dependency scanning failed.")
         components = _deduplicate([item for mapping in mappings for item in mapping.components])
         evidence = _deduplicate([item for mapping in mappings for item in mapping.evidence])
@@ -356,12 +366,16 @@ def build_dependency_plan(
         assets = list(ai_scan.assets) if ai_scan else []
         if ai_scan:
             evidence = _deduplicate(evidence + list(ai_scan.evidence))
+        if source_header_scan and source_header_scan.evidence:
+            evidence = _deduplicate(evidence + list(source_header_scan.evidence))
+        if container_scan and container_scan.evidence:
+            evidence = _deduplicate(evidence + list(container_scan.evidence))
         if state.external is not None:
             components = merge_external_components(components, state.external.components)
             evidence = _deduplicate(evidence + state.external.evidence)
         components.sort(key=lambda item: (item.ecosystem.encode(), item.name.encode(), (item.version or "").encode(), item.id))
         evidence.sort(key=lambda item: (item.locator.encode(), item.id))
-        if not (components or assets or new_gaps or omitted) or not evidence:
+        if not (components or assets or new_gaps or omitted or has_v35_facts) or not evidence:
             fail("dependency_manifest_not_found", "No dependency manifest was found.")
 
         if discovery is not None:
@@ -379,6 +393,10 @@ def build_dependency_plan(
 
         if ai_scan:
             errors.extend(ai_scan.errors)
+        if source_header_scan and source_header_scan.errors:
+            errors.extend(source_header_scan.errors)
+        if container_scan and container_scan.errors:
+            errors.extend(container_scan.errors)
         for lane in lanes:
             mapping = lane.mapping
             title = "Python" if lane.name == "python" else "JavaScript"

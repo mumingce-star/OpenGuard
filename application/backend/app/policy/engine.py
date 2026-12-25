@@ -200,10 +200,106 @@ def _asset_decisions(policy, assets):
     return result
 
 
+def _source_header_decisions(policy, source_header_files):
+    from app.source_header_compliance import SOURCE_HEADER_CONFLICT, SOURCE_HEADER_POLICY_DENY
+
+    rules = policy.source_header_rules if policy is not None else None
+    if not rules or not source_header_files:
+        return None
+    ranks = {"allow": 0, "review_required": 1, "deny": 2}
+    presentation = {"allow": "PASS", "review_required": "REVIEW_REQUIRED", "deny": "BLOCKED"}
+    status_tag = {
+        "conflict": "source_header_conflict",
+        "root_conflict": "source_header_root_conflict",
+        "unknown": "source_header_unknown",
+        "missing": "source_header_missing",
+    }
+    result = []
+    for row in source_header_files:
+        tag = status_tag.get(row["status"])
+        expr = row.get("resolved_license")
+        matched = [
+            rule for rule in rules
+            if (not rule.tags or (tag is not None and tag in rule.tags))
+            and (not rule.licenses or (expr is not None and expr in rule.licenses))
+        ]
+        if not matched and row["status"] != "conflict":
+            continue
+        choice = max(matched, key=lambda rule: (ranks[rule.action], rule.rule_id), default=None)
+        codes = []
+        if row["status"] == "conflict":
+            decision = "BLOCKED"
+            codes = [SOURCE_HEADER_CONFLICT]
+            reason = "单文件源码头存在互相冲突的 SPDX 许可声明，属于不可豁免阻断项。请逐行核对原文件。"
+        else:
+            decision = presentation[choice.action]
+            reason = choice.rationale
+            if decision == "BLOCKED":
+                codes = [SOURCE_HEADER_POLICY_DENY]
+        result.append({
+            "locator": row["locator"],
+            "status": row["status"],
+            "declared_license": expr,
+            "decision": decision,
+            "matched_rule_ids": sorted(rule.rule_id for rule in matched),
+            "block_codes": codes,
+            "rationale": reason,
+            "waivable": False,
+        })
+    return result or None
+
+
+def _container_decisions(policy, container_images):
+    import fnmatch
+    from app.container_compliance import CONTAINER_POLICY_DENY
+
+    rules = policy.container_rules if policy is not None else None
+    if not rules or not container_images:
+        return None
+    ranks = {"allow": 0, "review_required": 1, "deny": 2}
+    presentation = {"allow": "PASS", "review_required": "REVIEW_REQUIRED", "deny": "BLOCKED"}
+    result = []
+    for img in container_images:
+        tags = set(img.get("risk_tags") or ())
+        family = img["base_family"]
+        raw_ref = img["raw_ref"]
+        image_name = img.get("image_name") or raw_ref
+        matched = [
+            rule for rule in rules
+            if (not rule.base_families or family in rule.base_families)
+            and (not rule.risk_tags or tags.intersection(rule.risk_tags))
+            and (not rule.image_patterns or any(
+                fnmatch.fnmatchcase(raw_ref.casefold(), pat.casefold())
+                or fnmatch.fnmatchcase(image_name.casefold(), pat.casefold())
+                for pat in rule.image_patterns
+            ))
+        ]
+        if not matched:
+            continue
+        choice = max(matched, key=lambda rule: (ranks[rule.action], rule.rule_id))
+        decision = presentation[choice.action]
+        codes = [CONTAINER_POLICY_DENY] if decision == "BLOCKED" else []
+        result.append({
+            "image_id": img["image_id"],
+            "manifest_path": img["manifest_path"],
+            "stage_or_service": img["stage_or_service"],
+            "image_ref": raw_ref,
+            "base_family": family,
+            "baseline_risk": img["risk_level"],
+            "decision": decision,
+            "matched_rule_ids": sorted(rule.rule_id for rule in matched),
+            "block_codes": codes,
+            "rationale": choice.rationale,
+            "waivable": False,
+        })
+    return result or None
+
+
 def evaluate_policy(compatibility: dict, *, policy: OrganizationPolicyDocument | None = None,
                     waivers: WaiverExportBundle | None = None, root_license_checks=(),
                     diagnostics=(), skipped_entries: int = 0, policy_version_id: str | None = None,
-                    now: datetime | None = None, ai_assets=()) -> dict:
+                    now: datetime | None = None, ai_assets=(), source_header_files=(),
+                    container_images=()) -> dict:
     """Keep all original verdicts intact, then apply exact, unexpired approvals."""
     usage = compatibility["usage"]
     active_time = (now or datetime.now(timezone.utc)) if waivers is not None else None
@@ -211,6 +307,13 @@ def evaluate_policy(compatibility: dict, *, policy: OrganizationPolicyDocument |
         raise ValueError("policy_clock_requires_timezone")
     rules, overrides = _indexes(policy, usage)
     blocks = _hard_blocks(root_license_checks, diagnostics, skipped_entries)
+    for row in source_header_files:
+        if row.get("status") == "conflict":
+            blocks.append({
+                "code": "SOURCE_HEADER_CONFLICT",
+                "file_path": row.get("locator"),
+                "rationale": "单文件源码头存在互相冲突的 SPDX 许可声明，属于不可豁免阻断项。",
+            })
     active, ignored = _active_waivers(waivers, active_time)
     used = set()
     components, pairs = [], []
@@ -252,6 +355,14 @@ def evaluate_policy(compatibility: dict, *, policy: OrganizationPolicyDocument |
     if ai_decisions:
         for row in ai_decisions:
             counts[row["decision"]] += 1
+    sh_decisions = _source_header_decisions(policy, source_header_files)
+    if sh_decisions:
+        for row in sh_decisions:
+            counts[row["decision"]] += 1
+    cnt_decisions = _container_decisions(policy, container_images)
+    if cnt_decisions:
+        for row in cnt_decisions:
+            counts[row["decision"]] += 1
     overall = max((d for d in counts if counts[d]), key=_RANK.get,
                   default=_BASE[compatibility["summary"]["overall_status"]])
     modes = {(False, False): "none", (True, False): "policy_only",
@@ -261,6 +372,8 @@ def evaluate_policy(compatibility: dict, *, policy: OrganizationPolicyDocument |
         evaluated_at=format_utc_iso(active_time) if active_time is not None else None,
         usage=usage, overall_decision=overall, counts=counts, component_decisions=components,
         ai_asset_decisions=ai_decisions,
+        source_header_decisions=sh_decisions,
+        container_decisions=cnt_decisions,
         pairwise_decisions=pairs, non_waivable_blocks=blocks,
         ignored_waivers=sorted(ignored, key=lambda row: row["waiver_id"]),
         policy_ref={"version_id": policy_version_id, "policy_id": policy.policy_id, "name": policy.name,
