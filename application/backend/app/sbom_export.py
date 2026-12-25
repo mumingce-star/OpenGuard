@@ -26,6 +26,16 @@ from app.scanners.ecosystem_coordinates import MULTI_ECOSYSTEMS, coordinate_key,
 from app.scanners.javascript_manifest import _name as valid_npm_name
 from app.ai_bom import CDX_TYPES, CLAIMS, EVIDENCE, LICENSE, LINEAGE, TYPE, validate_properties
 from app.ai_compliance import ASSET_TYPES, build_ai_compliance
+from app.container_bom import (
+    BASE_FAMILY as CONTAINER_BASE_FAMILY,
+    EVIDENCE as CONTAINER_EVIDENCE,
+    IMAGE_REF as CONTAINER_IMAGE_REF,
+    MANIFEST as CONTAINER_MANIFEST,
+    PINNED as CONTAINER_PINNED,
+    STAGE as CONTAINER_STAGE,
+    validate_container_properties,
+)
+from app.container_compliance import build_container_compliance, has_container_facts
 from app.scanners.monorepo_discovery import application_manifest_paths, scoped_root_paths
 from app.scanners.lock_graph import saved_lock_graph
 from app.scanners.modern_dependency_sources import modern_format
@@ -373,7 +383,59 @@ def _ai_packages(run, format):
     return packages,sorted(edges),expected
 
 
-def _verify_roundtrip(document, raw, format, edges, expected_ai=None):
+def _container_packages(run, format, root_refs):
+    if not has_container_facts(run):
+        return {}, [], {}
+    compliance = build_container_compliance(run)
+    if not compliance["images"]:
+        return {}, [], {}
+    packages, edges, expected = {}, set(), {}
+    for img in compliance["images"]:
+        if img["has_dynamic_gap"]:
+            continue
+        raw_ref = "container-" + sha256(
+            _json([img["manifest_path"], img["stage_or_service"], img["raw_ref"]]).encode("utf-8")
+        ).hexdigest()
+        wire_ref = "SPDXRef-" + raw_ref if format == "spdx" else raw_ref
+        props = {
+            CONTAINER_MANIFEST: img["manifest_path"],
+            CONTAINER_STAGE: img["stage_or_service"],
+            CONTAINER_IMAGE_REF: img["raw_ref"],
+            CONTAINER_PINNED: "true" if img["pinned"] else "false",
+            CONTAINER_BASE_FAMILY: img["base_family"],
+        }
+        if img["evidence_ids"] and _safe_path(img["manifest_path"]) is not None:
+            evd_rows = [{"id": eid, "locator": img["manifest_path"], "sha256": img["sha256"]}
+                        for eid in img["evidence_ids"]]
+            props[CONTAINER_EVIDENCE] = _json(evd_rows)
+        try:
+            expected[wire_ref] = validate_container_properties(props)
+        except ValueError:
+            raise SbomExportError("sbom_export_invalid") from None
+        name = _safe_label(
+            f"{img['registry']}/{img['image_name']}" if img["registry"] else img["image_name"],
+            "container-image",
+        )
+        version = _safe_label(img["digest"] or img["tag"])
+        if format == "cyclonedx":
+            values = {"bom-ref": wire_ref, "type": "container", "name": name, "properties": _cdx_properties(props)}
+            if version is not None:
+                values["version"] = version
+        else:
+            values = {
+                "SPDXID": wire_ref, "name": name, "downloadLocation": _UNAVAILABLE, "filesAnalyzed": False,
+                "licenseDeclared": _UNAVAILABLE, "licenseConcluded": _UNAVAILABLE,
+                "copyrightText": _UNAVAILABLE, "primaryPackagePurpose": "CONTAINER", "comment": _json(props),
+            }
+            if version is not None:
+                values["versionInfo"] = version
+        packages[wire_ref] = values
+        for parent_ref in root_refs:
+            edges.add((parent_ref, raw_ref))
+    return packages, sorted(edges), expected
+
+
+def _verify_roundtrip(document, raw, format, edges, expected_ai=None, expected_containers=None):
     if len(raw) > MAX_BYTES:
         raise SbomExportError(LIMIT_ERROR)
     if format == "cyclonedx":
@@ -395,14 +457,17 @@ def _verify_roundtrip(document, raw, format, edges, expected_ai=None):
         if str(exc) in {"input_limit_exceeded", "graph_limit_exceeded", "structure_limit_exceeded"}:
             raise SbomExportError(LIMIT_ERROR) from None
         raise SbomExportError("sbom_export_invalid") from None
+    expected_meta = {**(expected_ai or {}), **(expected_containers or {})}
     if (
         len(observed.nodes) != len(packages)
         or {n.instance_id: (n.name, n.version, n.purl) for n in observed.nodes} != expected
         or [(e.parent, e.child) for e in observed.edges] != edges
         or any(g.code not in _INFORMATIONAL_GAPS for g in observed.gaps)
-        or {n.instance_id:n.metadata for n in observed.nodes if n.metadata} != (expected_ai or {})
+        or {n.instance_id: n.metadata for n in observed.nodes if n.metadata} != expected_meta
         or (format == "spdx" and any(p.get("primaryPackagePurpose") != "OTHER"
                                     for p in packages if p["SPDXID"] in (expected_ai or {})))
+        or (format == "spdx" and any(p.get("primaryPackagePurpose") != "CONTAINER"
+                                    for p in packages if p["SPDXID"] in (expected_containers or {})))
     ):
         raise SbomExportError("sbom_export_invalid")
 
@@ -430,9 +495,15 @@ def export_sbom(run: ScanRun, format: SbomFormat, *, tool_version: str, scan_mod
         facts["openguard:root_digest"] = run.project.root_digest.value
     stamp = timestamp.isoformat().replace("+00:00", "Z")
     ai_packages, ai_edges, expected_ai = _ai_packages(run, format)
+    root_part_refs = [part.ref for part in parts if part.root]
+    container_packages, container_edges, expected_containers = _container_packages(
+        run, format, root_part_refs if len(root_part_refs) == 1 else [],
+    )
     signature = [facts, name, stamp, version, [_cdx_part(part) for part in parts], edges]
     if ai_packages:
         signature.append([list(ai_packages.values()), ai_edges])
+    if container_packages:
+        signature.append(["containers", list(container_packages.values()), container_edges])
     identity = sha256(_json(signature).encode()).hexdigest()
     if format == "cyclonedx":
         document = _cyclonedx(parts, edges, version, name, stamp, facts, identity)
@@ -441,27 +512,33 @@ def export_sbom(run: ScanRun, format: SbomFormat, *, tool_version: str, scan_mod
             raise SbomExportError(LIMIT_ERROR)
         spdx_time = timestamp.isoformat(timespec="seconds").replace("+00:00", "Z")
         document = _spdx(parts, edges, version, name, spdx_time, facts, identity)
-    if ai_packages:
-        if len(parts) + len(ai_packages) > MAX_NODES:
+    if container_packages and format == "cyclonedx" and not container_edges:
+        root_bom_ref = document["metadata"]["component"]["bom-ref"]
+        container_edges = [(root_bom_ref, ref) for ref in container_packages]
+    extra_packages = {**ai_packages, **container_packages}
+    extra_edges = sorted(set(ai_edges) | set(container_edges))
+    if extra_packages:
+        if len(parts) + len(extra_packages) > MAX_NODES:
             raise SbomExportError(LIMIT_ERROR)
         if format == "cyclonedx":
-            document["components"].extend(ai_packages.values())
-            dependencies = {row["ref"]:row["dependsOn"] for row in document["dependencies"]}
-            dependencies.update({ref:[] for ref in ai_packages})
-            for parent,child in ai_edges:
-                dependencies[parent].append(child)
-            document["dependencies"] = [{"ref":ref,"dependsOn":sorted(children)}
-                                        for ref,children in sorted(dependencies.items())]
+            document["components"].extend(extra_packages.values())
+            dependencies = {row["ref"]: row["dependsOn"] for row in document["dependencies"]}
+            dependencies.update({ref: [] for ref in extra_packages})
+            for parent, child in extra_edges:
+                if parent in dependencies:
+                    dependencies[parent].append(child)
+            document["dependencies"] = [{"ref": ref, "dependsOn": sorted(set(children))}
+                                        for ref, children in sorted(dependencies.items())]
         else:
-            document["packages"].extend(ai_packages.values())
-            document["documentDescribes"].extend(ai_packages)
-            document["relationships"].extend({"spdxElementId":_DOCUMENT,"relationshipType":"DESCRIBES",
-                                               "relatedSpdxElement":ref} for ref in ai_packages)
-            document["relationships"].extend({"spdxElementId":"SPDXRef-"+parent,"relationshipType":"DEPENDS_ON",
-                                               "relatedSpdxElement":"SPDXRef-"+child} for parent,child in ai_edges)
+            document["packages"].extend(extra_packages.values())
+            document["documentDescribes"].extend(extra_packages)
+            document["relationships"].extend({"spdxElementId": _DOCUMENT, "relationshipType": "DESCRIBES",
+                                               "relatedSpdxElement": ref} for ref in extra_packages)
+            document["relationships"].extend({"spdxElementId": "SPDXRef-" + parent, "relationshipType": "DEPENDS_ON",
+                                               "relatedSpdxElement": "SPDXRef-" + child} for parent, child in extra_edges)
             if len(document["relationships"]) > MAX_EDGES:
                 raise SbomExportError(LIMIT_ERROR)
-        edges = sorted(set(edges) | set(ai_edges))
+        edges = sorted(set(edges) | set(extra_edges))
     raw = (_json(document) + "\n").encode()
-    _verify_roundtrip(document, raw, format, edges, expected_ai)
+    _verify_roundtrip(document, raw, format, edges, expected_ai, expected_containers)
     return raw

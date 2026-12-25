@@ -1,10 +1,18 @@
-# OpenGuard v3.4.0
+# OpenGuard v3.5.0
 
 OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作台。它从项目输入中发现资源和依赖，关联许可证、声明用途和原文证据，并将研判及报告固定为可复核的版本。
 
 本包提供本机 `TEST_ONLY` 运行环境。版本和产品树见 [VERSION.json](VERSION.json)，文件校验见 [FILE_HASHES.json](FILE_HASHES.json)，实测范围见 [VALIDATION.md](VALIDATION.md)。这是本地里程碑，远程发布状态以 `VERSION.json` 为准。
 
-## v3.4.0 本地冻结
+## v3.5.0 本地冻结
+
+OpenGuard v3.5.0 的工程提交（`74ddec02c3ace6bfa2a599db7b7bc8612d7238c5`）已通过官方 OpenGuard CI（[Run 51732608466](https://github.com/mumingce-star/OpenGuard/actions/runs/51732608466) 首轮 4/4）。八份预构建 Web 产物共 1,644,178 B，独立终验状态见版本元数据。 [验证记录](VALIDATION.md)
+
+- **有界源码文件头 SPDX 与版权合规引擎。** 覆盖 16 类源码扩展名、19 类噪声目录过滤；单文件仅读前 `4,096 B` / 60 行，全局上限 `5,000` 文件 / `20 MiB` 并保留可观测截断诊断；复用递归下降 SPDX 解析器，单文件多声明冲突以不可豁免的 `SOURCE_HEADER_CONFLICT` 阻断，并对照项目根许可输出 `SOURCE_HEADER_ROOT_CONFLICT` 与 `SOURCE_HEADER_UNKNOWN`；缺失文件头仅记覆盖率不默认阻断。
+- **离线 Dockerfile 与 Docker Compose 静态合规引擎。** 内置版本化规则库 `application/rules/container-compliance-rules.yaml`（`2026.12.22-container.1`，13 组官方基础镜像家族与 13 项高关注系统包提醒）；支持多阶段 `Dockerfile`/`Containerfile`（`ARG` 展开、内部阶段引用、静态 `RUN` 系统包提取）及安全有界缩进 YAML Compose 解析（拒绝锚点/别名/合并键/非标标签），不拉取远端镜像层。
+- **原生容器 SBOM、策略规则、SARIF 与工作台。** 新增 3 个账号隔离只读接口（`/source-headers`、`/container-compliance`、`/rules/container-compliance`）；纯软件与 AI 项目 SBOM 保持原字节不变，含容器项目原生导出 CycloneDX 1.5 `type: "container"` 与 SPDX 2.3 `primaryPackagePurpose: "CONTAINER"` 并通过双向回环校验；组织策略新增可选 `source_header_rules` 与 `container_rules`；SARIF 2.1.0 增量注册 8 条相对路径规则；工作台资源清单、规则中心、策略编排与扫描概览同步升级并在 Google Chrome 159（`1440×900` / `320×900`）实测通过。
+
+## v3.4.0 历史里程碑
 
 OpenGuard v3.4.0 的工程提交（含全站 Forest-Sage 审阅工作台设计系统统一重构）已通过官方 CI。八份预构建 Web 产物共 1,590,686 B。独立终验状态见版本元数据。 [验证记录](VALIDATION.md)
 
@@ -48,7 +56,7 @@ python3.12 openguard.py self-test
 python3.12 openguard.py start
 ```
 
-`verify_package.py` 核对清单中 1,086 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
+`verify_package.py` 核对清单中 1,102 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
 
 `self-test` 启动临时回环服务，使用隔离的 `TEST_ONLY` 账户与数据验证 `material-claims/4`、补材引起的 r1→r2 变化、历史 Result 的原字节和评估包下载。本版已复验 37 项自检。自检证据保存在该包的 `runtime/self-tests/`，服务在命令退出前停止。
 

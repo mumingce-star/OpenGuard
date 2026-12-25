@@ -135,6 +135,38 @@ export function PolicyEvaluationView({ report, onApply, busy, openEvidence }: {
         {row.matched_rule_ids.length > 0 && <p>命中规则 {row.matched_rule_ids.map(id => <code key={id}>{id}{" "}</code>)}</p>}
       </li>)}</ul>
     </section>}
+    {!!report.source_header_decisions?.length && <section className="og-v34-policy-data" aria-label="源码文件头策略判定">
+      <h4>源码文件头策略判定</h4>
+      <ul className="og-policy-list">{report.source_header_decisions.map(row => <li key={row.locator}
+        data-source-header-policy-locator={row.locator} data-source-header-policy-decision={row.decision}>
+        <div className="og-policy-heading"><strong><code>{row.locator}</code> · {row.status}</strong>
+          <Badge value={row.decision} /></div>
+        <p>解析许可 <code>{row.declared_license ?? "未解析"}</code></p>
+        <p>{row.rationale}</p>
+        {row.block_codes.length > 0 && <ul className="og-policy-blocks" aria-label="源码文件头策略阻断原因">
+          {row.block_codes.map(code => <li key={code}><code>{code}</code>
+            {code === "SOURCE_HEADER_CONFLICT" ? " · 不可豁免" : code === "SOURCE_HEADER_POLICY_DENY" ? " · 组织策略阻断" : ""}
+          </li>)}
+        </ul>}
+        {row.matched_rule_ids.length > 0 && <p>命中规则 {row.matched_rule_ids.map(id => <code key={id}>{id}{" "}</code>)}</p>}
+      </li>)}</ul>
+    </section>}
+    {!!report.container_decisions?.length && <section className="og-v34-policy-data" aria-label="容器合规策略判定">
+      <h4>容器合规策略判定</h4>
+      <ul className="og-policy-list">{report.container_decisions.map(row => <li key={row.image_id}
+        data-container-policy-image={row.image_id} data-container-policy-decision={row.decision}>
+        <div className="og-policy-heading"><strong><code>{row.image_ref}</code> · {row.manifest_path}（{row.stage_or_service}）</strong>
+          <Badge value={row.decision} /></div>
+        <p>基础镜像家族 <code>{row.base_family}</code> · 原始风险 <code>{row.baseline_risk}</code></p>
+        <p>{row.rationale}</p>
+        {row.block_codes.length > 0 && <ul className="og-policy-blocks" aria-label="容器策略阻断原因">
+          {row.block_codes.map(code => <li key={code}><code>{code}</code>
+            {code === "CONTAINER_POLICY_DENY" ? " · 组织策略阻断" : ""}
+          </li>)}
+        </ul>}
+        {row.matched_rule_ids.length > 0 && <p>命中规则 {row.matched_rule_ids.map(id => <code key={id}>{id}{" "}</code>)}</p>}
+      </li>)}</ul>
+    </section>}
     {report.component_decisions.length ? <ul className="og-policy-list">
       {report.component_decisions.map(row => {
         const scope = waiverScopeFor(row, report.usage);

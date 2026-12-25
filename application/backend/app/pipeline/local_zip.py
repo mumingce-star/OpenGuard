@@ -36,8 +36,10 @@ from app.scanners import (
     parse_javascript_manifests,
     parse_python_manifests,
 )
+from app.scanners.container_manifests import collect_container_manifests
 from app.scanners.dependency_observation_mapper import collect_dependency_observations
 from app.scanners.monorepo_discovery import discover
+from app.scanners.source_headers import collect_source_headers
 
 
 class _DigestingReader:
@@ -131,6 +133,8 @@ def _consume_dependencies(session: ReadOnlyScanSession, clock: Callable[[], date
         root_licenses.extend(bindings)
     ai_scan = collect_local_ai_assets(session, ai_scan, observation_time, single_root=single_root,
                                       notice_reserve=notice_reserve)
+    container_scan = collect_container_manifests(session, observation_time, notice_reserve=notice_reserve)
+    source_header_scan = collect_source_headers(session, observation_time, notice_reserve=notice_reserve)
     imported_assets = tuple(a for observation in dependency_observations for a in observation.ai_assets)
     if imported_assets:
         ai_scan = AIAssetScan((*ai_scan.assets,*imported_assets),ai_scan.evidence,ai_scan.errors)
@@ -141,6 +145,8 @@ def _consume_dependencies(session: ReadOnlyScanSession, clock: Callable[[], date
         ai_scan=ai_scan,
         dependency_observations=tuple(dependency_observations),
         discovery=scope,
+        source_header_scan=source_header_scan,
+        container_scan=container_scan,
     )
 
 

@@ -96,11 +96,15 @@ def test_backend_ast_contains_no_unregistered_visible_copy():
         matches.extend(_hits(relative, tree, exempt))
     assert disclaimers == set(EXACT_DISCLAIMERS)
     assert registered == set(EXACT_ASSIGNMENTS)
-    # The AI catalog is data rather than an AST. Its visible strings use the
-    # same guard as the projection and resolver above.
+    # The AI and container catalogs are data rather than ASTs. Their visible
+    # strings use the same guard as the projection and resolver above.
     from app.ai_asset_rules import rule_directory
+    from app.container_rules import container_rule_directory
     catalog_text = json.dumps(rule_directory(), ensure_ascii=False)
     assert not FORBIDDEN.search(catalog_text)
+    container_catalog_text = json.dumps(container_rule_directory(), ensure_ascii=False)
+    assert not FORBIDDEN.search(container_catalog_text)
+    assert not UNJUSTIFIED_VERDICT.search(container_catalog_text)
     assert not matches, matches
 
 

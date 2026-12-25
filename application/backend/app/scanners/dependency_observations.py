@@ -17,6 +17,7 @@ from urllib.parse import quote, unquote, urlsplit
 from packaging.version import InvalidVersion, Version
 
 from app.ai_bom import cdx_properties, spdx_properties, validate_lineage
+from app.container_bom import cdx_container_properties, spdx_container_properties
 
 from .ecosystem_coordinates import MULTI_ECOSYSTEMS, coordinate_key, exact_purl, sbom_name
 
@@ -312,8 +313,14 @@ def _cyclonedx(data, path, digest, format):
             gaps.append(Gap("nested_components_unsupported", loc + "/components"))
         if item.get("evidence") or item.get("properties"):
             gaps.append(Gap("component_locations_not_verified", loc))
-        nodes.append(Node(ref, name, version, purl, loc, "sbom",
-                          metadata=cdx_properties(item) if format == "cyclonedx-json/1.5" else ()))
+        node_meta = ()
+        if format == "cyclonedx-json/1.5":
+            ai_meta = cdx_properties(item)
+            cnt_meta = cdx_container_properties(item)
+            if ai_meta and cnt_meta:
+                raise ValueError("invalid_mixed_bom_properties")
+            node_meta = ai_meta or cnt_meta
+        nodes.append(Node(ref, name, version, purl, loc, "sbom", metadata=node_meta))
     seen = set()
     for i, item in enumerate(dependencies):
         loc = f"{path}:/dependencies/{i}"
@@ -544,7 +551,11 @@ def _spdx(data, path, digest, fmt, positions=None):
             raise ValueError("duplicate_spdx_id")
         node_locs[ident] = loc
         if fmt == "spdx-json/2.3":
-            metadata[ident] = spdx_properties(item)
+            ai_meta = spdx_properties(item)
+            cnt_meta = spdx_container_properties(item)
+            if ai_meta and cnt_meta:
+                raise ValueError("invalid_mixed_bom_properties")
+            metadata[ident] = ai_meta or cnt_meta
         external = item.get("externalRefs", [])
         if type(external) is not list:
             raise ValueError("spdx_external_refs_invalid")

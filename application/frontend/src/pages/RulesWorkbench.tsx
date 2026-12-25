@@ -1,4 +1,5 @@
 import { AiLicenseWorkbench } from "./AiLicenseWorkbench";
+import { ContainerRulesWorkbench } from "./ContainerRulesWorkbench";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { SpdxSyntaxTree } from "../components/SpdxSyntaxTree";
 import { Header, LoadingDots, ReadFailure } from "../components/ui";
@@ -192,13 +193,14 @@ function SoftwareRulesWorkbench() {
 }
 
 export function RulesWorkbench() {
-  const [ai, setAi] = useState(false);
+  const [tab, setTab] = useState<"software" | "ai" | "container">("software");
   return <div className="og-v32-workbench">
-    <Header title="规则与 SPDX" description="查阅软件义务规则、AI 许可条款并试算当前用途。" />
+    <Header title="规则与 SPDX" description="查阅软件义务规则、AI 许可条款与容器基础镜像规则，并试算当前用途。" />
     <nav className="og-tabs" aria-label="许可规则目录">
-      <button type="button" aria-pressed={!ai} onClick={() => setAi(false)}>软件规则与 SPDX</button>
-      <button type="button" aria-pressed={ai} onClick={() => setAi(true)}>AI 模型与数据集许可</button>
+      <button type="button" aria-pressed={tab === "software"} onClick={() => setTab("software")}>软件规则与 SPDX</button>
+      <button type="button" aria-pressed={tab === "ai"} onClick={() => setTab("ai")}>AI 模型与数据集许可</button>
+      <button type="button" aria-pressed={tab === "container"} onClick={() => setTab("container")}>容器基础镜像与系统包规则</button>
     </nav>
-    {ai ? <AiLicenseWorkbench /> : <SoftwareRulesWorkbench />}
+    {tab === "ai" ? <AiLicenseWorkbench /> : tab === "container" ? <ContainerRulesWorkbench /> : <SoftwareRulesWorkbench />}
   </div>;
 }

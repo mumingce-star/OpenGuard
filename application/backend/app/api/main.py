@@ -769,6 +769,12 @@ def create_app(
     from app.api.compliance_diff import API_PATH as compliance_diff_path, router as compliance_diff_router
     from app.api.sbom import API_PATH as sbom_path, router as sbom_router
     from app.api.ai_compliance import AI_CATALOG_PATH, AI_COMPLIANCE_PATH, router as ai_compliance_router
+    from app.api.source_container_compliance import (
+        CONTAINER_COMPLIANCE_PATH,
+        CONTAINER_RULES_PATH,
+        SOURCE_HEADERS_PATH,
+        router as source_container_router,
+    )
     from app.api.sarif import API_PATH as sarif_path, router as sarif_router
     from app.api.report_v2 import INDEX_PATH as report_v2_index_path
     from app.api.rules_workbench import CATALOG_PATH as rules_path, router as rules_router
@@ -782,11 +788,14 @@ def create_app(
         request.state.request_id = f"req_{uuid4()}"
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
-        if request.method == "GET" and getattr(request.scope.get("route"), "path", None) in {compliance_diff_path, sbom_path, sarif_path, AI_COMPLIANCE_PATH}:
+        if request.method == "GET" and getattr(request.scope.get("route"), "path", None) in {
+            compliance_diff_path, sbom_path, sarif_path, AI_COMPLIANCE_PATH, SOURCE_HEADERS_PATH, CONTAINER_COMPLIANCE_PATH,
+        }:
             response.headers["Cache-Control"] = "private, no-store"
         elif (request.url.path.startswith(("/api/v1/policies", "/api/v1/waivers"))
                 or request.url.path in {"/api/v1/policy-audit-events", report_v2_index_path, rules_path,
-                                        EXPRESSION_EVALUATION_PATH, benchmarks_path, AI_LICENSE_RESOLVE_PATH, AI_CATALOG_PATH}
+                                        EXPRESSION_EVALUATION_PATH, benchmarks_path, AI_LICENSE_RESOLVE_PATH,
+                                        AI_CATALOG_PATH, CONTAINER_RULES_PATH}
                 or request.url.path.endswith("/policy-evaluation")):
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -898,6 +907,7 @@ def create_app(
     app.include_router(compliance_diff_router(compliance_root_license_reader))
     app.include_router(sbom_router())
     app.include_router(ai_compliance_router())
+    app.include_router(source_container_router(compliance_root_license_reader))
     app.include_router(sarif_router(compliance_root_license_reader))
     app.include_router(rules_router())
     app.include_router(benchmarks_router())

@@ -12,6 +12,13 @@ import json
 from urllib.parse import quote, unquote
 
 from app.ai_compliance import ASSET_TYPES, AI_LICENSE_CONFLICT, RULE_MESSAGES, build_ai_compliance
+from app.container_compliance import build_container_compliance, has_container_facts
+from app.source_header_compliance import (
+    SOURCE_HEADER_CONFLICT,
+    SOURCE_HEADER_ROOT_CONFLICT,
+    build_source_headers_report,
+    has_source_header_facts,
+)
 from app.domain.usage import UsageDeclaration
 from app.domain.models import (
     ComponentType, EvidenceKind, ScanRun, ScanStatus, _contains_absolute_path_fragment,
@@ -245,18 +252,44 @@ def build_report(
     if any(a.asset_type in ASSET_TYPES for a in run.ai_assets):
         ai_usage = ai_usage or run.project.usage or UsageDeclaration()
         ai_overview = build_ai_compliance(run, usage=ai_usage)
+    source_header_overview = None
+    if has_source_header_facts(run):
+        source_header_overview = build_source_headers_report(
+            run,
+            usage=usage,
+            target_license=compatibility["target"]["license"],
+            root_license_checks=root_checks,
+        )
+    container_overview = None
+    if has_container_facts(run):
+        container_overview = build_container_compliance(run, usage=ai_usage or usage)
     evaluation = evaluate_policy(
         policy_compatibility, policy=organization_policy, waivers=waivers,
         root_license_checks=root_checks, diagnostics=diagnostics, skipped_entries=skipped_entries,
-        policy_version_id=policy_version_id, now=policy_now, ai_assets=ai_overview["assets"] if ai_overview else (),
+        policy_version_id=policy_version_id, now=policy_now,
+        ai_assets=ai_overview["assets"] if ai_overview else (),
+        source_header_files=source_header_overview["files"] if source_header_overview else (),
+        container_images=container_overview["images"] if container_overview else (),
     )
     policy_counts = evaluation["counts"]
+    source_header_conflict = bool(source_header_overview and source_header_overview["summary"]["conflict_files"])
+    source_header_incompatible = bool(
+        source_header_overview
+        and any(
+            row["code"] == SOURCE_HEADER_ROOT_CONFLICT and row.get("compatibility_status") == "INCOMPATIBLE"
+            for row in source_header_overview["findings"]
+        )
+    )
     matches = {
         "policy": evaluation["overall_decision"] == "BLOCKED",
-        "conflict": conflict_count > 0 or bool(ai_overview and ai_overview["summary"]["license_conflicts"]),
+        "conflict": (
+            conflict_count > 0
+            or bool(ai_overview and ai_overview["summary"]["license_conflicts"])
+            or source_header_conflict
+        ),
         "copyleft": bool(findings),
         "partial": partial,
-        "incompatible": incompatible_count > 0,
+        "incompatible": incompatible_count > 0 or source_header_incompatible,
     }
     triggered = [rule for rule in sorted(set(fail_on)) if matches[rule]]
     show_mode = single_root or any("root_dir" in row for row in root_packages) or any(
@@ -288,6 +321,43 @@ def build_report(
     }
     if ai_overview is not None:
         document["ai_compliance"] = _ai_report(ai_overview, ai_usage)
+    if source_header_overview is not None and (
+        source_header_overview["summary"]["files_with_spdx"] > 0
+        or source_header_overview["findings"]
+        or source_header_overview["summary"]["diagnostics"]
+        or evaluation.get("source_header_decisions")
+    ):
+        document["source_headers"] = {
+            "schema_version": source_header_overview["schema_version"],
+            "target_license": source_header_overview["target_license"],
+            "summary": source_header_overview["summary"],
+            "findings": source_header_overview["findings"],
+        }
+    if container_overview is not None:
+        blocked_cnt = sum(
+            1 for row in (evaluation.get("container_decisions") or ()) if row["decision"] == "BLOCKED"
+        )
+        document["container_compliance"] = {
+            "schema_version": container_overview["schema_version"],
+            "ruleset_version": container_overview["ruleset_version"],
+            "summary": {**container_overview["summary"], "policy_blocked_count": blocked_cnt},
+            "images": [
+                {
+                    "image_id": img["image_id"],
+                    "manifest_path": img["manifest_path"],
+                    "manifest_type": img["manifest_type"],
+                    "stage_or_service": img["stage_or_service"],
+                    "raw_ref": img["raw_ref"],
+                    "base_family": img["base_family"],
+                    "base_os_family": img["base_os_family"],
+                    "pinned": img["pinned"],
+                    "pinning_status": img["pinning_status"],
+                    "risk_level": img["risk_level"],
+                }
+                for img in container_overview["images"]
+            ],
+            "findings": container_overview["findings"],
+        }
     return redact_report_credentials(document)
 
 
@@ -316,7 +386,17 @@ def _summary(document: dict) -> list[tuple[str, object]]:
         ("Exit code", policy["exit_code"]),
     ] + ([("AI assets", document["ai_compliance"]["summary"]["total_assets"]),
           ("AI license conflicts", document["ai_compliance"]["summary"]["license_conflicts"])]
-         if "ai_compliance" in document else [])
+         if "ai_compliance" in document else []) + (
+        [("Source files scanned", document["source_headers"]["summary"]["total_source_files"]),
+         ("Source header conflicts", document["source_headers"]["summary"]["conflict_files"]),
+         ("Source header root conflicts", document["source_headers"]["summary"]["root_conflict_files"])]
+        if "source_headers" in document else []
+    ) + (
+        [("Container manifests", document["container_compliance"]["summary"]["total_manifests"]),
+         ("Container external images", document["container_compliance"]["summary"]["external_image_count"]),
+         ("Container unpinned images", document["container_compliance"]["summary"]["unpinned_image_count"])]
+        if "container_compliance" in document else []
+    )
 
 
 def _sections(document: dict) -> list[tuple[str, tuple[str, ...], list[tuple]]]:

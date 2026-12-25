@@ -334,15 +334,37 @@ def incremental_gate(base, target, delta):
     compat_before, compat_after = (r["license_compatibility"]["summary"]["incompatible_count"] for r in (base, target))
     previous_ai = {row["resource_id"] for row in (base["policy_evaluation"].get("ai_asset_decisions") or ()) if row["decision"] == "BLOCKED"}
     blocked_ai = {row["resource_id"] for row in (target["policy_evaluation"].get("ai_asset_decisions") or ()) if row["decision"] == "BLOCKED"}
+    previous_sh = {row["locator"] for row in (base["policy_evaluation"].get("source_header_decisions") or ()) if row["decision"] == "BLOCKED"}
+    blocked_sh = {row["locator"] for row in (target["policy_evaluation"].get("source_header_decisions") or ()) if row["decision"] == "BLOCKED"}
+    previous_cnt = {row["image_id"] for row in (base["policy_evaluation"].get("container_decisions") or ()) if row["decision"] == "BLOCKED"}
+    blocked_cnt = {row["image_id"] for row in (target["policy_evaluation"].get("container_decisions") or ()) if row["decision"] == "BLOCKED"}
     def ai_conflicts(document):
         return {row["asset_id"] for row in (document.get("ai_compliance") or {}).get("findings", ())
                 if row["code"] == "AI_LICENSE_CONFLICT"}
+    def sh_conflicts(document):
+        return {row["locator"] for row in (document.get("source_headers") or {}).get("findings", ())
+                if row["code"] == "SOURCE_HEADER_CONFLICT"}
+    def sh_incompat(document):
+        return {row["locator"] for row in (document.get("source_headers") or {}).get("findings", ())
+                if row["code"] == "SOURCE_HEADER_ROOT_CONFLICT" and row.get("compatibility_status") == "INCOMPATIBLE"}
     matches = {
-        "policy": counts["new_blocked"] > 0 or bool(blocked_ai - previous_ai),
-        "incompatible": counts["new_incompatible"] > 0 or compat_after > compat_before,
+        "policy": (
+            counts["new_blocked"] > 0
+            or bool(blocked_ai - previous_ai)
+            or bool(blocked_sh - previous_sh)
+            or bool(blocked_cnt - previous_cnt)
+        ),
+        "incompatible": (
+            counts["new_incompatible"] > 0
+            or compat_after > compat_before
+            or bool(sh_incompat(target) - sh_incompat(base))
+        ),
         "copyleft": counts["new_copyleft"] > 0,
-        "conflict": any(row["status"] == "confirmed" for row in _escalations(delta["conflicts"]))
-                    or bool(ai_conflicts(target) - ai_conflicts(base)),
+        "conflict": (
+            any(row["status"] == "confirmed" for row in _escalations(delta["conflicts"]))
+            or bool(ai_conflicts(target) - ai_conflicts(base))
+            or bool(sh_conflicts(target) - sh_conflicts(base))
+        ),
         "partial": delta["coverage"]["status_regression"] or bool(delta["diagnostics"]["new"]),
     }
     full = target["policy"]

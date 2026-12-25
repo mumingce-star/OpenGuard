@@ -9,6 +9,7 @@ import { OverviewDecision } from "../components/DecisionBrief";
 import { p2WorkbenchEnabled } from "../services/p2";
 import { AutomaticOverview } from "../components/AutomaticProjectAssessment";
 import { readAiCompliance } from "../services/aiCompliance";
+import { readContainerCompliance, readSourceHeaders } from "../services/sourceContainerCompliance";
 import { AiSummaryFacts } from "../components/AiComplianceDetails";
 import { readPolicyEvaluation } from "../services/policyGovernance";
 import { readLicenseCompatibility, targetSourceLabels } from "../services/licenseCompatibility";
@@ -94,6 +95,8 @@ export function OverviewScanSummary({ scan, go }: {
 }
 
 const readAiSummary = (scanId: string, signal: AbortSignal) => readAiCompliance(scanId, { limit: 1 }, signal);
+const readSourceHeaderSummary = (scanId: string, signal: AbortSignal) => readSourceHeaders(scanId, { limit: 1 }, signal);
+const readContainerSummary = (scanId: string, signal: AbortSignal) => readContainerCompliance(scanId, { limit: 1 }, signal);
 
 export function OverviewAiComplianceSummary({ scan, go }: {
   scan: Scan; go: (page: string, query?: string) => void;
@@ -105,6 +108,38 @@ export function OverviewAiComplianceSummary({ scan, go }: {
         <AiSummaryFacts summary={page.summary} entries={["total_assets", "license_conflicts", "lineage_mismatches", "undeclared_licenses", "high_risk_assets"]} />
         {page.summary.total_assets === 0 && <p>本次扫描未记录模型或数据集资产。</p>}
         <button type="button" onClick={() => go("resources", "resource_view=ai-compliance")}>查看 AI 资产合规</button>
+      </>}
+    </SummaryRead>
+  </section>;
+}
+
+export function OverviewSourceContainerSummary({ scan, go }: {
+  scan: Scan; go: (page: string, query?: string) => void;
+}) {
+  if (!canExportSbom(scan)) return null;
+  return <section className="og-v34-shell og-v34-summary og-v34-license-layout" aria-label="源码文件头与容器合规摘要">
+    <SummaryRead key={scan.id + ":source-headers"} scanId={scan.id} read={readSourceHeaderSummary} title="源码文件头摘要">
+      {page => <>
+        <dl className="og-v34-counts">
+          <div><dt>源码文件</dt><dd>{page.summary.total_source_files}</dd></div>
+          <div><dt>SPDX 覆盖率</dt><dd>{Math.round(page.summary.spdx_coverage_ratio * 100)}%</dd></div>
+          <div data-v35-count="conflict_files"><dt>文件内冲突</dt><dd>{page.summary.conflict_files}</dd></div>
+          <div data-v35-count="root_conflict_files"><dt>根许可冲突</dt><dd>{page.summary.root_conflict_files}</dd></div>
+        </dl>
+        {page.summary.total_source_files === 0 && <p>本次扫描未记录受支持扩展名的源码文件。</p>}
+        <button type="button" onClick={() => go("resources", "resource_view=source-headers")}>查看源码文件头</button>
+      </>}
+    </SummaryRead>
+    <SummaryRead key={scan.id + ":container"} scanId={scan.id} read={readContainerSummary} title="容器合规摘要">
+      {page => <>
+        <dl className="og-v34-counts">
+          <div><dt>容器清单</dt><dd>{page.summary.total_manifests}</dd></div>
+          <div><dt>外部镜像</dt><dd>{page.summary.external_image_count}</dd></div>
+          <div data-v35-count="unpinned_image_count"><dt>未固定摘要</dt><dd>{page.summary.unpinned_image_count}</dd></div>
+          <div><dt>动态来源缺口</dt><dd>{page.summary.dynamic_gap_count}</dd></div>
+        </dl>
+        {page.summary.total_manifests === 0 && <p>本次扫描未发现 Dockerfile 或 Docker Compose 清单。</p>}
+        <button type="button" onClick={() => go("resources", "resource_view=container-compliance")}>查看容器合规</button>
       </>}
     </SummaryRead>
   </section>;
@@ -151,6 +186,7 @@ export function Overview({
     {scan.mode==='api'&&p2WorkbenchEnabled&&<details className="og-v3-assessment-summary"><summary>查看项目用途与材料评估摘要</summary><AutomaticOverview scan={scan} go={go}/></details>}
     {canExportSbom(scan) && <OverviewScanSummary scan={scan} go={go} />}
     {canExportSbom(scan) && <OverviewAiComplianceSummary scan={scan} go={go} />}
+    {canExportSbom(scan) && <OverviewSourceContainerSummary scan={scan} go={go} />}
     {scan.mode === "api" && <OverviewDistributions scan={scan}
       onRoot={path => go("resources", new URLSearchParams({ resource_view: "all", root: path }).toString())} />}
     {scan.mode === "api" && <SourceFormatOverview scan={scan} />}

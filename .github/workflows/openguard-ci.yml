@@ -75,7 +75,8 @@ jobs:
             tests/unit/test_task86_workbench_backend.py \
             tests/unit/test_task89_lockfiles_and_dogfooding.py \
             tests/unit/test_task89b_copy_clarity.py \
-            tests/unit/test_task92_ai_asset_compliance.py
+            tests/unit/test_task92_ai_asset_compliance.py \
+            tests/unit/test_task95_source_and_container_compliance.py
       - name: Smoke-test the offline headless scan
         run: |
           scan=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json)
@@ -165,6 +166,15 @@ jobs:
         run: |
           npm install --global --ignore-scripts pnpm@10.20.0
           pnpm install --frozen-lockfile
+      - name: Generate TASK95 source-header and container compliance workbench evidence
+        id: task95_capture
+        env:
+          OPENGUARD_TASK95_CAPTURE: ${{ runner.temp }}/task95-source-container-capture.json
+          PYTHONPATH: application/backend:application
+          GIT_ALLOW_PROTOCOL: file
+        run: |
+          python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task95_source_and_container_compliance.py
+          python -B -c 'import hashlib, os, pathlib; raw = pathlib.Path(os.environ["OPENGUARD_TASK95_CAPTURE"]).read_bytes(); print("sha256=" + hashlib.sha256(raw).hexdigest())' >> "$GITHUB_OUTPUT"
       - name: TypeScript and frontend Node tests
         working-directory: application/frontend
         env:
@@ -179,6 +189,9 @@ jobs:
           OPENGUARD_V34_CAPTURE: ${{ runner.temp }}/task92-ai-compliance-capture.json
           OPENGUARD_V34_CAPTURE_MODE: live
           OPENGUARD_V34_CAPTURE_SHA256: ${{ steps.task92_capture.outputs.sha256 }}
+          OPENGUARD_V35_CAPTURE: ${{ runner.temp }}/task95-source-container-capture.json
+          OPENGUARD_V35_CAPTURE_MODE: live
+          OPENGUARD_V35_CAPTURE_SHA256: ${{ steps.task95_capture.outputs.sha256 }}
         run: |
           pnpm exec tsc --noEmit --pretty false
           pnpm test
@@ -207,6 +220,7 @@ jobs:
           OPENGUARD_PLAYWRIGHT_MODULE="$navigation_tools/node_modules/playwright-core/index.mjs" \
             OPENGUARD_CHROME_EXECUTABLE="$chrome_executable" \
             node tests/workspace-navigation/run.mjs
+          node --test tests/v35-source-container-workbench.test.mjs
       - name: Scanner and deployment configuration tests
         working-directory: application
         run: |
