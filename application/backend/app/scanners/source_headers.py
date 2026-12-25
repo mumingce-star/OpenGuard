@@ -32,7 +32,6 @@ _SPDX_COPYRIGHT_RE = re.compile(r"(?i)\bSPDX-FileCopyrightText\s*:\s*(.+)")
 _COPYRIGHT_RE = re.compile(
     r"(?i)^\s*(?:Copyright\b(?:\s*(?:\(c\)|©))?\s*(.+)|©\s*(.+))"
 )
-_LEADING_COMMENT_RE = re.compile(r"^\s*(?:#!.*|(?:/\*+|//+|#+|\*+|\"\"\"|''')\s*)+")
 _TRAILING_COMMENT_RE = re.compile(r"\s*(?:\*/+|\"\"\"|''')\s*$")
 
 

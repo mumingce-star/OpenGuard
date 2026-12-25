@@ -176,3 +176,38 @@ test('CI binds live TASK92 evidence and runs the v3.4 AI compliance gates', () =
     .find(step => step.name === 'Run the core Python gates');
   assert.match(core.run, /tests\/unit\/test_task92_ai_asset_compliance\.py\b/);
 });
+
+test('CI binds live TASK95 evidence and runs the v3.5 source-header and container compliance gates', () => {
+  const workflow = parse(read('.github/workflows/openguard-ci.yml'));
+  const frontend = workflow.jobs['frontend-node-and-build'];
+  const {steps} = frontend;
+  const setup = steps.find(step => step.name === 'Set up pnpm and install the frozen frontend dependencies');
+  const producer = steps.find(step => step.id === 'task95_capture');
+  const consumer = steps.find(step => step.name === 'TypeScript and frontend Node tests');
+  const capture = '${{ runner.temp }}/task95-source-container-capture.json';
+  const captureKeys = ['OPENGUARD_TASK95_CAPTURE', 'OPENGUARD_V35_CAPTURE',
+    'OPENGUARD_V35_CAPTURE_MODE', 'OPENGUARD_V35_CAPTURE_SHA256'];
+
+  for (const scope of [workflow, ...Object.values(workflow.jobs)]) {
+    for (const key of captureKeys) assert.ok(!Object.hasOwn(scope.env ?? {}, key), key);
+  }
+  assert.ok(setup && producer && consumer);
+  assert.equal(steps.indexOf(producer), steps.indexOf(setup) + 1);
+  assert.ok(steps.indexOf(producer) < steps.indexOf(consumer));
+  assert.equal(producer.name, 'Generate TASK95 source-header and container compliance workbench evidence');
+  assert.deepEqual(producer.env, {
+    OPENGUARD_TASK95_CAPTURE: capture,
+    PYTHONPATH: 'application/backend:application',
+    GIT_ALLOW_PROTOCOL: 'file',
+  });
+  assert.match(producer.run, /^python -B -m pytest -q -p no:cacheprovider application\/tests\/unit\/test_task95_source_and_container_compliance\.py$/m);
+  assert.match(producer.run, /os\.environ\["OPENGUARD_TASK95_CAPTURE"\].*print\("sha256=" \+ hashlib\.sha256\(raw\)\.hexdigest\(\)\).*>> "\$GITHUB_OUTPUT"/);
+  assert.equal(consumer.env.OPENGUARD_V35_CAPTURE, capture);
+  assert.equal(consumer.env.OPENGUARD_V35_CAPTURE_MODE, 'live');
+  assert.equal(consumer.env.OPENGUARD_V35_CAPTURE_SHA256, '${{ steps.task95_capture.outputs.sha256 }}');
+  assert.match(consumer.run, /^node --test tests\/v35-source-container-workbench\.test\.mjs$/m);
+
+  const core = workflow.jobs['cross-platform-python-and-selftest'].steps
+    .find(step => step.name === 'Run the core Python gates');
+  assert.match(core.run, /tests\/unit\/test_task95_source_and_container_compliance\.py\b/);
+});

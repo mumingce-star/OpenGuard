@@ -71,8 +71,9 @@ class PolicyService:
         source_header_files = ()
         from app.source_header_compliance import build_source_headers_report, has_source_header_facts
         if has_source_header_facts(run):
+            effective_target = target or (compat.get("target") or {}).get("license")
             sh_report = build_source_headers_report(
-                run, usage=usage, target_license=target, root_license_checks=checks,
+                run, usage=usage, target_license=effective_target, root_license_checks=checks,
             )
             if (document is not None and document.source_header_rules) or sh_report["summary"]["conflict_files"]:
                 source_header_files = sh_report["files"]
