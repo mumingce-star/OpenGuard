@@ -278,3 +278,33 @@ test('CI runs v3.7 offline gates and binds the workbench to its own producer', (
     assert.ok(smoke.run.includes(token), token);
   }
 });
+
+test('CI binds TASK103 snapshots to the v3.8 workbench and both Python hosts', () => {
+  const workflow = parse(read('.github/workflows/openguard-ci.yml'));
+  const steps = workflow.jobs['frontend-node-and-build'].steps;
+  const generate = steps.find(step => step.id === 'task103_capture');
+  const consume = steps.find(step => step.name === 'TypeScript and frontend Node tests');
+  for (const scope of [workflow, ...Object.values(workflow.jobs)]) {
+    for (const name of Object.keys(scope.env ?? {})) assert.doesNotMatch(name, /TASK103_CAPTURE|V38_CAPTURE/);
+  }
+  const capture = '$' + '{{ runner.temp }}/task103-modern-capture.json';
+  assert.ok(steps.indexOf(generate) < steps.indexOf(consume));
+  assert.deepEqual(generate.env, {
+    OPENGUARD_TASK103_CAPTURE: capture, PYTHONPATH: 'application/backend:application', GIT_ALLOW_PROTOCOL: 'file',
+  });
+  assert.match(generate.run, /application\/backend\/tests\/test_task103_modern_ecosystems\.py::test_task103_live_capture/);
+  assert.match(generate.run, /os\.environ\["OPENGUARD_TASK103_CAPTURE"\].*hashlib\.sha256\(raw\)\.hexdigest\(\).*>> "\$GITHUB_OUTPUT"/);
+  assert.equal(consume.env.OPENGUARD_V38_CAPTURE, capture);
+  assert.equal(consume.env.OPENGUARD_V38_CAPTURE_MODE, 'live');
+  assert.equal(consume.env.OPENGUARD_V38_CAPTURE_SHA256, '$' + '{{ steps.task103_capture.outputs.sha256 }}');
+  assert.match(consume.run, /^node --test tests\/v38-modern-ecosystems-workbench\.test\.mjs$/m);
+  const python = workflow.jobs['cross-platform-python-and-selftest'];
+  assert.deepEqual(python.strategy.matrix.os, ['ubuntu-latest', 'macos-latest']);
+  const core = python.steps.find(step => step.name === 'Run the core Python gates');
+  assert.match(core.run, /backend\/tests\/test_task103_modern_ecosystems\.py/);
+  const smoke = python.steps.find(step => step.name === 'Smoke-test the offline headless scan');
+  for (const sample of ['uv.lock', 'poetry.lock', 'Pipfile.lock', 'composer.json', 'composer.lock',
+    'packages.lock.json', 'vcpkg.json', 'pkg:composer/', 'pkg:nuget/', 'pkg:generic/', 'verify-bundle']) {
+    assert.ok(smoke.run.includes(sample), sample);
+  }
+});
