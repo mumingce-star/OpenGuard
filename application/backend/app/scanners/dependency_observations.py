@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import tomllib
 import xml.etree.ElementTree as ET
@@ -19,7 +20,7 @@ from packaging.version import InvalidVersion, Version
 from app.ai_bom import cdx_properties, spdx_properties, validate_lineage
 from app.container_bom import cdx_container_properties, spdx_container_properties
 
-from .ecosystem_coordinates import MULTI_ECOSYSTEMS, coordinate_key, exact_purl, sbom_name
+from .ecosystem_coordinates import EXTENDED_TYPES, MULTI_ECOSYSTEMS, coordinate_key, exact_purl, extension_identity, sbom_name
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_NODES = 4096
@@ -43,6 +44,8 @@ class Node:
     source_kind: str
     excerpt: str | None = None
     metadata: tuple[tuple[str, str], ...] = ()
+    occurrences: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = ()
+    declared_license: str | None = None
 
 
 @dataclass(frozen=True, order=True)
@@ -61,7 +64,7 @@ class Importer:
 @dataclass(frozen=True)
 class RootObservation:
     name: str
-    version: str
+    version: str | None
     purl: str
     fields: tuple[tuple[str, str | dict[str, str]], ...]
     license: tuple[str, str] | None = None
@@ -99,7 +102,7 @@ def _text(value: object) -> bool:
 
 
 def _python_version(value: object) -> str | None:
-    if not _text(value):
+    if not _text(value) or len(value) > 200 or value != value.strip():
         return None
     try:
         Version(value)
@@ -118,10 +121,12 @@ def _bounded(value: object) -> None:
             raise ValueError("structure_limit_exceeded")
         if isinstance(item, dict):
             stack.extend((v, depth + 1) for v in item.values())
-            if any(not _text(k) for k in item):
+            if any(not _text(k) or any(0xD800 <= ord(c) <= 0xDFFF for c in k) for k in item):
                 raise ValueError("invalid_key")
         elif isinstance(item, list):
             stack.extend((v, depth + 1) for v in item)
+        elif isinstance(item, float) and not math.isfinite(item):
+            raise ValueError("invalid_number")
         elif isinstance(item, str) and (len(item) > 8192 or any(0xD800 <= ord(c) <= 0xDFFF for c in item)):
             raise ValueError("invalid_string")
 
@@ -141,6 +146,11 @@ def _load(raw: bytes, path: str, *, toml: bool = False) -> tuple[dict, str]:
         raise ValueError("input_limit_exceeded")
     try:
         text = raw.decode("utf-8")
+        # Prevent quadratic work on extremely long dotted input before TOML
+        # table expansion. Common lockfile records are far below these limits.
+        if toml and any(len(line) > 262144 or line.partition("=")[0].count(".") > 128
+                        for line in text.splitlines() if not line.lstrip().startswith("#")):
+            raise ValueError("structure_limit_exceeded")
         data = tomllib.loads(text) if toml else json.loads(
             text, object_pairs_hook=_pairs,
             parse_constant=lambda _: (_ for _ in ()).throw(ValueError("invalid_json_number")),
@@ -148,7 +158,7 @@ def _load(raw: bytes, path: str, *, toml: bool = False) -> tuple[dict, str]:
         if type(data) is not dict:
             raise ValueError("document_not_object")
         _bounded(data)
-    except (UnicodeError, RecursionError, tomllib.TOMLDecodeError, json.JSONDecodeError) as exc:
+    except (UnicodeError, RecursionError, OverflowError, tomllib.TOMLDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid_document") from exc
     return data, hashlib.sha256(raw).hexdigest()
 
@@ -195,12 +205,12 @@ def parse_uv_lock(raw: bytes, *, path: str = "uv.lock") -> DependencyObservation
         if version is None:
             gaps.append(Gap("version_missing", loc + "/version"))
         source = item.get("source")
-        if type(source) is not dict or len(source) != 1 or next(iter(source), None) not in {"registry", "git", "url", "editable", "virtual", "directory"}:
+        if type(source) is not dict or len(source) != 1 or next(iter(source), None) not in {"registry", "git", "url", "editable", "virtual", "directory", "path"}:
             gaps.append(Gap("source_invalid", loc + "/source")); continue
         kind, value = next(iter(source.items()))
         if not _text(value):
             gaps.append(Gap("source_invalid", loc + "/source")); continue
-        if kind in {"editable", "virtual", "directory"}:
+        if kind in {"editable", "virtual", "directory", "path"}:
             try:
                 if value != ".":
                     relative_path(value)
@@ -209,15 +219,23 @@ def parse_uv_lock(raw: bytes, *, path: str = "uv.lock") -> DependencyObservation
         else:
             try:
                 parsed = urlsplit(value)
-                if parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.username or parsed.password or parsed.query:
+                if (parsed.scheme not in ({"https", "http", "git+https"} if kind == "git" else {"https", "http"})
+                        or not parsed.hostname or parsed.username or parsed.password or parsed.query and kind != "git"):
                     raise ValueError()
             except ValueError:
                 gaps.append(Gap("source_url_unsupported", loc + "/source")); continue
         identity = f"uv:{index}"
         purl = f"pkg:pypi/{quote(name, safe='')}@{quote(version, safe='')}" if version else None
-        nodes.append(Node(identity, name, version, purl, loc, kind))
+        if kind not in {"virtual", "registry"}:
+            gaps.append(Gap("uv_non_registry_source", loc + "/source"))
+        nodes.append(Node(identity, name, version, purl, loc, kind, metadata=(("source", kind), ("virtual_path", value))
+                          if kind == "virtual" else (("source", kind),)))
         entries.append((identity, item, loc))
-        names.setdefault(name, []).append((identity, version, source))
+        # Index forks once so thousands of ambiguous references cannot
+        # repeatedly walk every record with the same normalized name.
+        for key_version in {None, version}:
+            for key_source in (None, (kind, value)):
+                names.setdefault((name, key_version, key_source), []).append(identity)
         if item.get("optional-dependencies") or item.get("dev-dependencies"):
             gaps.append(Gap("optional_or_dev_edges_not_extracted", loc))
     ref_count = 0
@@ -233,13 +251,18 @@ def parse_uv_lock(raw: bytes, *, path: str = "uv.lock") -> DependencyObservation
             if type(dep) is not dict or not _text(dep.get("name")):
                 gaps.append(Gap("dependency_invalid", position)); continue
             name = re.sub(r"[-_.]+", "-", dep["name"]).lower()
-            choices = [entry for entry in names.get(name, [])
-                       if ("version" not in dep or dep["version"] == entry[1])
-                       and ("source" not in dep or dep["source"] == entry[2])]
+            if ("version" in dep and _python_version(dep["version"]) is None) or (
+                "source" in dep and (not isinstance(dep["source"], dict) or len(dep["source"]) != 1
+                                     or not _text(next(iter(dep["source"].values()))))
+            ):
+                gaps.append(Gap("dependency_invalid", position))
+                continue
+            key_source = next(iter(dep["source"].items())) if "source" in dep else None
+            choices = names.get((name, dep.get("version"), key_source), ())
             if len(choices) != 1:
                 gaps.append(Gap("dependency_ambiguous" if choices else "dependency_unresolved", position))
             else:
-                edges.append(Edge(identity, choices[0][0], position))
+                edges.append(Edge(identity, choices[0], position))
             if "marker" in dep:
                 gaps.append(Gap("conditional_edge_not_evaluated", position))
             if len(edges) > MAX_EDGES:
@@ -283,7 +306,15 @@ def _cyclonedx(data, path, digest, format):
             gaps.append(Gap("version_missing", loc + "/version"))
         name = item["name"]
         purl = item.get("purl")
-        if isinstance(purl, str) and purl.partition("/")[0].removeprefix("pkg:") in MULTI_ECOSYSTEMS:
+        kind = purl.partition("/")[0].removeprefix("pkg:") if isinstance(purl, str) else None
+        if kind in EXTENDED_TYPES:
+            if item.get("group") and kind == "composer" and "/" not in name:
+                name = f"{item['group']}/{name}"
+            if (item.get("group") and (kind != "composer" or item["group"] != name.partition("/")[0])
+                    or extension_identity(purl, name, version) != kind):
+                gaps.append(Gap("purl_identity_conflict", loc + "/purl"))
+                purl = None
+        elif kind in MULTI_ECOSYSTEMS:
             coordinate = exact_purl(purl)
             if coordinate is None:
                 gaps.append(Gap("purl_unsupported", loc + "/purl"))
@@ -414,62 +445,132 @@ def parse_cyclonedx_xml(raw: bytes, *, path: str = "bom.xml") -> DependencyObser
     return _cyclonedx(projected, path, hashlib.sha256(raw).hexdigest(), "cyclonedx-xml/1.5")
 
 
-def parse_python_lock(raw: bytes, *, format: str, path: str) -> DependencyObservations:
-    """Selected Poetry 2.1, PDM 4.5 and Pipfile 6 schema observations.
+def _hashes(item, loc, gaps):
+    values = item.get("hashes", [])
+    if not isinstance(values, list) or len(values) > MAX_NODES:
+        raise ValueError("invalid_pipfile_hashes")
+    if any(not isinstance(h, str) or not re.fullmatch(r"sha256:[A-Fa-f0-9]{64}|sha512:[A-Fa-f0-9]{128}", h) for h in values):
+        gaps.append(Gap("pipfile_hash_invalid", loc + "/hashes"))
+        return {}
+    if not values:
+        return {}
+    values = sorted(values)
+    # An excerpt has a fixed budget. Never drop the full-set digest or
+    # present a partial list as if it were complete.
+    return {"hashes_sha256": hashlib.sha256("\n".join(values).encode()).hexdigest(),
+            "hash_count": str(len(values)), "first_hash": values[0]}
 
-    Dependency constraints are deliberately not solved. This first adapter
-    extracts instances, keeps source locators and reports unextracted graphs.
-    """
+
+def _poetry_edges(entries, choices, gaps):
+    edges, visited = [], 0
+    for parent, loc, dependencies in entries:
+        if not isinstance(dependencies, dict):
+            gaps.append(Gap("dependency_invalid", loc + "/dependencies"))
+            continue
+        for token, selector in sorted(dependencies.items()):
+            visited += 1
+            if visited > MAX_EDGES:
+                raise ValueError("graph_limit_exceeded")
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}", token):
+                gaps.append(Gap("dependency_invalid", loc + "/dependencies"))
+                continue
+            position = loc + "/dependencies/" + token
+            name = re.sub(r"[-_.]+", "-", token).lower()
+            if isinstance(selector, dict):
+                if set(selector) - {"version"}:
+                    gaps.append(Gap("conditional_edge_not_evaluated", position))
+                selector = selector.get("version")
+            if not isinstance(selector, str) or not selector.strip():
+                gaps.append(Gap("dependency_invalid", position))
+                continue
+            # Exact pins can choose between forks; never solve ranges, markers
+            # or extras here. Other links require exactly one named target.
+            expected = _python_version(selector.removeprefix("=="))
+            matches = choices.get((name, expected), ())
+            if len(matches) != 1 or not matches[0].version:
+                gaps.append(Gap("dependency_ambiguous" if matches else "dependency_unresolved", position))
+                continue
+            edges.append(Edge(parent, matches[0].instance_id, position))
+    return edges
+
+
+def parse_python_lock(raw: bytes, *, format: str, path: str) -> DependencyObservations:
+    """Observe native lock records; retain source and scope, do not run a resolver."""
     if format == "uv":
         return parse_uv_lock(raw, path=path)
     if format not in {"poetry", "pdm", "pipfile"}:
         raise ValueError("unsupported_format")
     data, digest = _load(raw, path, toml=format != "pipfile")
-    nodes, gaps = [], []
+    nodes, gaps, entries = [], [], []
     if format == "pipfile":
         meta = data.get("_meta")
         if not isinstance(meta, dict) or type(meta.get("pipfile-spec")) is not int or meta["pipfile-spec"] != 6:
             raise ValueError("unsupported_pipfile_version")
-        entries = []
+        if not any(key in data for key in ("default", "develop")):
+            raise ValueError("invalid_pipfile_group")
         for group in ("default", "develop"):
-            values = data.get(group)
+            values = data.get(group, {})
             if not isinstance(values, dict):
                 raise ValueError("invalid_pipfile_group")
-            for name, item in values.items():
+            if len(values) + len(entries) > MAX_NODES:
+                raise ValueError("graph_limit_exceeded")
+            for name, item in sorted(values.items()):
                 if not isinstance(item, dict):
                     raise ValueError("invalid_pipfile_entry")
-                entries.append(({**item, "name": name}, f"{path}:/{group}/{name}"))
+                entries.append(({**item, "name": name}, f"{path}:/{group}/{name}", group))
         fmt = "pipfile/6"
     else:
         metadata = data.get("metadata")
-        key, expected = ("lock-version", "2.1") if format == "poetry" else ("lock_version", "4.5")
-        if not isinstance(metadata, dict) or metadata.get(key) != expected:
+        key = "lock-version" if format == "poetry" else "lock_version"
+        revision = metadata.get(key) if isinstance(metadata, dict) else None
+        if not isinstance(revision, str) or not (
+            format == "poetry" and re.fullmatch(r"[12]\.[0-9]{1,2}", revision)
+            or format == "pdm" and revision == "4.5"
+        ):
             raise ValueError(f"unsupported_{format}_version")
         packages = data.get("package")
-        if not isinstance(packages, list):
+        if not isinstance(packages, list) or len(packages) > MAX_NODES:
             raise ValueError("invalid_python_packages")
-        entries = [(item, f"{path}:/package/{i}") for i, item in enumerate(packages)]
-        fmt = f"{format}/{expected}"
-    if len(entries) > MAX_NODES:
-        raise ValueError("graph_limit_exceeded")
-    for index, (item, loc) in enumerate(entries):
+        entries = [(item, f"{path}:/package/{i}", "") for i, item in enumerate(packages)]
+        fmt = f"{format}/{revision}"
+    requests, choices = [], {}
+    for index, (item, loc, group) in enumerate(entries):
         if not isinstance(item, dict) or not _text(item.get("name")) or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", item["name"]):
-            gaps.append(Gap("package_name_invalid", loc)); continue
+            gaps.append(Gap("package_name_invalid", path)); continue
         name = re.sub(r"[-_.]+", "-", item["name"]).lower()
         version = item.get("version")
+        fields = {}
         if format == "pipfile":
-            version = version[2:] if isinstance(version, str) and version.startswith("==") and "*" not in version else None
+            external = any(field in item for field in ("git", "path", "file", "url", "ref", "hg", "svn", "bzr")) or item.get("editable", False) is not False
+            version = version[2:] if not external and isinstance(version, str) and version.startswith("==") else None
+            fields = {"group": group, **_hashes(item, loc, gaps)}
+            if external:
+                gaps.append(Gap("pipfile_version_not_locked", loc))
+        if format == "poetry":
+            groups = item.get("groups", [item["category"]] if "category" in item else [])
+            if (not isinstance(groups, list) or len(groups) > 32 or
+                    any(not isinstance(g, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", g) for g in groups)):
+                gaps.append(Gap("poetry_groups_invalid", loc))
+            elif groups:
+                fields["groups"] = ",".join(sorted(set(groups)))
         version = _python_version(version)
         if version is None:
             gaps.append(Gap("version_missing", loc + "/version"))
         purl = f"pkg:pypi/{quote(name, safe='')}@{quote(version, safe='')}" if version else None
-        nodes.append(Node(f"{format}:{index}", name, version, purl, loc, "lock"))
-        if any(field in item for field in ("source", "git", "path", "file", "url", "editable", "index")):
+        node = Node(f"{format}:{index}", name, version, purl, loc, "lock", metadata=tuple(sorted(fields.items())))
+        nodes.append(node)
+        for key_version in {None, version}:
+            choices.setdefault((name, key_version), []).append(node)
+        if format == "poetry" and "dependencies" in item:
+            requests.append((node.instance_id, loc, item["dependencies"]))
+        if any(field in item for field in ("source", "git", "path", "file", "url", "index")) or item.get("editable"):
             gaps.append(Gap("package_source_not_bound", loc))
         if item.get("markers") or item.get("marker"):
             gaps.append(Gap("package_condition_not_evaluated", loc))
-    gaps.append(Gap("dependency_graph_not_extracted", path))
-    return _result(fmt, path, digest, nodes, [], gaps)
+    edges = _poetry_edges(requests, choices, gaps) if format == "poetry" else []
+    if format == "pdm" or (format == "poetry" and not requests and any(len(v) > 1 for v in choices.values())):
+        gaps.append(Gap("dependency_graph_not_extracted", path))
+    return _result(fmt, path, digest, nodes, edges, gaps)
 
 
 def parse_npm_lock_v1(raw: bytes, *, path: str = "package-lock.json") -> DependencyObservations:
@@ -675,7 +776,11 @@ def read_dependency_observations(session, path: str, *, format: str, allow_neste
                "spdx-json": parse_spdx_json, "spdx-tag-value": parse_spdx_tag_value, "npm-v1": parse_npm_lock_v1}
     for kind in ("poetry", "pdm", "pipfile"):
         readers[kind] = lambda raw, path, kind=kind: parse_python_lock(raw, format=kind, path=path)
-    if format == "pnpm":
+    if format in {"composer-lock", "composer-json", "nuget-lock", "vcpkg"}:
+        from .modern_packages import parse_composer_lock, parse_composer_json, parse_nuget_lock, parse_vcpkg
+        readers.update({"composer-lock": parse_composer_lock, "composer-json": parse_composer_json,
+                        "nuget-lock": parse_nuget_lock, "vcpkg": parse_vcpkg})
+    elif format == "pnpm":
         from .pnpm_lock import parse_pnpm_lock
         readers["pnpm"] = parse_pnpm_lock
     elif format == "yarn":

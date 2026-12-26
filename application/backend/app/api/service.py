@@ -62,6 +62,7 @@ from app.api.dependency_queries import (
     formatted_items, matches_query, search_query, validate_root_path,
 )
 from app.scanners.lock_graph import saved_lock_graph
+from app.scanners.ecosystem_coordinates import component_family
 from app.p1.models import P1Model, P1ScanRef
 from app.p1.notice_source_store import NoticeSourceStoreError
 from app.persistence import SQLiteScanRunRegistry, ScanRegistryError, StoredScanRun
@@ -392,8 +393,11 @@ class ScanApiService:
     def resources(
         self, scan_id: str, filters: ResourceFilters, *, root_path: str | None = None,
         q: str | None = None, limit: int | None = None, offset: int | None = None,
+        source_format: str | None = None,
     ) -> ResourcesResponse | ResourcePage:
         try:
+            if source_format is not None and source_format not in SOURCE_FORMATS:
+                raise ValueError("invalid_source_format")
             root_path = validate_root_path(root_path)
             query = search_query(q)
         except ValueError:
@@ -402,7 +406,7 @@ class ScanApiService:
         items: list[ResourceView] = []
         if filters.kind in {None, "component"} and filters.provider is None and filters.verification_status is None:
             for component in run.components:
-                if filters.ecosystem is None or component.ecosystem == filters.ecosystem:
+                if filters.ecosystem is None or component_family(component) == filters.ecosystem:
                     items.append(ResourceView(kind="component", resource=component))
         if filters.kind in {None, "ai_asset"} and filters.ecosystem is None:
             for asset in run.ai_assets:
@@ -414,7 +418,7 @@ class ScanApiService:
         items.sort(key=lambda item: (item.kind, item.resource.id))
         roots, root_map, complete = project_root_coverage(run)
         base = dict(filters=filters, project_roots=roots, resource_root_map=root_map, project_root_inventory_complete=complete)
-        if all(value is None for value in (root_path, query, limit, offset)):
+        if all(value is None for value in (root_path, query, limit, offset, source_format)):
             return ResourcesResponse(items=items, total=len(items), **base)
         paths = dependency_paths(run)
         owners = saved_lock_graph(run.components, run.evidence, run.project.root_digest).owners() if root_path is not None else {}
@@ -422,6 +426,7 @@ class ScanApiService:
             item for item in items
             if (root_path is None or root_map.get(item.resource.id) == root_path
                 or ("" if root_path == "." else root_path) in owners.get(item.resource.id, ()))
+            and (source_format is None or source_format in formats_for(item.resource, paths))
             and matches_query(item.resource, paths, query)
         ]
         page_size, start = limit or 50, offset or 0

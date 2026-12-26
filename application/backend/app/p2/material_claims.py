@@ -7,7 +7,7 @@ from packaging.version import Version
 from app.p2b._resource_roles import assess_resource_roles
 from app.p2b.candidates import EXACT_VERSION
 from app.p2b.material_claims import parse_claim_material
-from app.scanners.ecosystem_coordinates import exact_purl
+from app.scanners.ecosystem_coordinates import component_family, exact_purl
 from app.scanners.monorepo_discovery import safe_manifest_path, uses_scoped_projection
 from .contract import P2Error, digest, strict_json
 from .material_claims_contract import COPYLEFT_TEXT_LICENSES, MATERIAL_TEXT_LICENSES, MaterialClaims, RULE_VERSION, SCHEMA_VERSION
@@ -48,6 +48,8 @@ _COPYLEFT_DECLARATION_FAMILIES = {
 }
 _ROOT_MANIFESTS = {
     'npm': {'package.json:'},
+    'composer': {'composer.json:'},
+    'generic': {'vcpkg.json:'},
     'pypi': {'pyproject.toml:/project', 'pyproject.toml:/tool/poetry'},
     'cargo': {'Cargo.toml:/package'},
     'maven': {'pom.xml:/project'},
@@ -155,7 +157,7 @@ def root_package_evidence_ids(resource, evidence_by_id, *, allow_nested=False) -
     kind = getattr(resource, 'component_type', None)
     if getattr(kind, 'value', kind) != 'application':
         return []
-    ecosystem = resource.ecosystem
+    ecosystem = component_family(resource)
     locations = _ROOT_MANIFESTS.get(ecosystem)
     if locations is None:
         return []
@@ -172,6 +174,8 @@ def root_package_evidence_ids(resource, evidence_by_id, *, allow_nested=False) -
             resource.purl != f"pkg:npm/{resource.name.replace('@', '%40', 1)}@{resource.version}"):
         return []
     fields = {'name': resource.name, 'version': resource.version}
+    if ecosystem in {'composer', 'generic'} and resource.version is None:
+        del fields['version']
     if ecosystem == 'maven':
         group, _, artifact = resource.name.partition(':')
         fields = {'groupId': group, 'artifactId': artifact, 'version': resource.version}
@@ -183,6 +187,8 @@ def root_package_evidence_ids(resource, evidence_by_id, *, allow_nested=False) -
                 or evidence.producer.name != 'openguard.root-package-manifest' or evidence.producer.version != '1'):
             continue
         location, _, field = evidence.locator.rpartition('/')
+        if ecosystem == 'generic' and field in {'version-string', 'version-semver', 'version-date'}:
+            field = 'version'
         canonical_location = location
         if allow_nested:
             path, _, selector = location.partition(':')

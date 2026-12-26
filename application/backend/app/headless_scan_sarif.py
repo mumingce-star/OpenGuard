@@ -181,7 +181,9 @@ def _collect_findings(document: dict):
         results[result_key] = item
 
     def coordinates(row):
-        return {"component": row.get("name"), "version": row.get("version"),
+        observed = components.get(row.get("resource_id"), row)
+        extra = {"package_type": observed["package_type"]} if "package_type" in observed else {}
+        return {**extra, "component": row.get("name"), "version": row.get("version"),
                 "ecosystem": row.get("ecosystem"), "declared_license": row.get("declared_license")}
 
     def refs(component):
@@ -252,6 +254,8 @@ def _collect_findings(document: dict):
             ids=[entry["evidence_id"] for entry in entries], paths=[entry.get("file_path") for entry in entries],
             level="error" if conflict["status"] == "confirmed" else "warning",
             properties={"component": conflict["name"], "ecosystem": conflict["ecosystem"], "status": conflict["status"],
+                        **{key: value for key, value in components.get(declared.get("resource_id"), {}).items()
+                           if key == "package_type"},
                         "declaration_version": declared.get("version"), "lock_version": locked.get("version")})
     for diagnostic in document["diagnostics"]:
         add("OG-SCAN-DIAGNOSTIC", diagnostic["message"], ids=diagnostic["evidence_ids"],

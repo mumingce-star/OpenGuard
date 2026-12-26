@@ -3,6 +3,7 @@
 from collections import defaultdict, deque
 from dataclasses import dataclass, replace
 import json
+import re
 
 from app.domain.models import Evidence, HashValue, ProducerRef, VerificationStatus
 from app.scan_report_safety import public_workbench_text
@@ -44,9 +45,29 @@ def scoped_pnpm(result, scope):
                    edges=tuple(edge for edge in edges if edge.parent in seen and edge.child in seen)), imports
 
 
+_GRAPH_FIELDS = {
+    "uv": re.compile(r"package/[0-9]+(?:/dependencies/[0-9]+)?"),
+    "poetry": re.compile(r"package/[0-9]+(?:/dependencies/[A-Za-z0-9_.-]+)?"),
+    "composer-lock": re.compile(r"packages(?:-dev)?/[0-9]+(?:/require/[a-z0-9_.-]+~1[a-z0-9_.-]+)?"),
+    "nuget-lock": re.compile(r"dependencies/[A-Za-z0-9._+,=~ -]+/[A-Za-z0-9_.-]+(?:/dependencies/[A-Za-z0-9_.-]+)?"),
+}
+
+
+def _graph_location(locator):
+    line = modern_line_location(locator)
+    if line is not None:
+        return line if modern_format(line[0].rpartition("/")[2]) in {"pnpm", "yarn"} and public_workbench_text(locator) else None
+    path, separator, pointer = locator.partition(":/")
+    kind = modern_format(path.rpartition("/")[2])
+    if (separator and kind in _GRAPH_FIELDS and _GRAPH_FIELDS[kind].fullmatch(pointer)
+            and is_discovery_path(path) and public_workbench_text(path) and public_workbench_text(pointer)):
+        return path, None, None
+    return None
+
+
 def make_lock_edge(identifier, locator, result, parent, child, directory, root, observed_at):
-    position = modern_line_location(locator)
-    if position is None or position[0] != result.source_path or public_workbench_text(locator) is None:
+    position = _graph_location(locator)
+    if position is None or position[0] != result.source_path or len(locator) > 2048:
         return None
     encoded = json.dumps([parent, child, directory], ensure_ascii=False, separators=(",", ":"))
     if len(encoded) > 1000 or public_workbench_text(encoded) is None:
@@ -93,7 +114,7 @@ def saved_lock_graph(components, evidence, root) -> LockGraph:
     if root is None:
         return graph
     for component in components:
-        if component.ecosystem != "npm":
+        if component.ecosystem not in {"npm", "unknown", "pypi"}:
             continue
         for identifier in component.evidence_ids:
             entry = by_id.get(identifier)
@@ -103,8 +124,8 @@ def saved_lock_graph(components, evidence, root) -> LockGraph:
                     or entry.content_hash.algorithm != "sha256" or entry.producer.type != "parser"
                     or entry.kind != "manifest_field" or entry.detected_by != "manifest_parser"):
                 continue
-            position = modern_line_location(entry.locator)
-            if position and modern_format(position[0].rpartition("/")[2]) in {"pnpm", "yarn"}:
+            position = _graph_location(entry.locator)
+            if position and (entry.start_line, entry.end_line) == position[1:]:
                 by_document[position[0], entry.content_hash.value].add(component.id)
                 graph.nodes.add(component.id)
     for entry in evidence:
@@ -114,7 +135,7 @@ def saved_lock_graph(components, evidence, root) -> LockGraph:
                 or entry.detected_by != "manifest_parser" or entry.verification_status is not VerificationStatus.PENDING
                 or not entry.excerpt or entry.content_hash is None or entry.content_hash.algorithm != "sha256"):
             continue
-        position = modern_line_location(entry.locator)
+        position = _graph_location(entry.locator)
         if not position or (entry.start_line, entry.end_line) != position[1:]:
             continue
         path = position[0]
@@ -136,6 +157,8 @@ def saved_lock_graph(components, evidence, root) -> LockGraph:
                     relative_path(directory)
                     if basedir and not directory.startswith(basedir + "/"):
                         continue
+                if position[1] is None and (directory != basedir or path.rpartition("/")[2] != "uv.lock"):
+                    continue
                 root_path = f"{directory}/package.json" if directory else "package.json"
                 if is_discovery_path(root_path) and public_workbench_text(root_path) is not None:
                     graph.direct.add((directory, child))

@@ -174,6 +174,7 @@ def _affected(paths, changed):
 
 
 def _dep_rows(doc, delta, changed):
+    from app.scanners.ecosystem_coordinates import report_family
     by_id = {c["id"]: c for c in doc["components"]}
     if delta is None:
         candidates = [row for row in by_id.values() if _affected(evidence_paths(row), changed)]
@@ -189,7 +190,7 @@ def _dep_rows(doc, delta, changed):
             continue
         paths = evidence_paths(row)
         result.append({
-            "ecosystem": row["ecosystem"], "name": safe_value(row["name"]),
+            "ecosystem": report_family(row), "name": safe_value(row["name"]),
             "version": safe_value(row["version"]) if row.get("version") else None,
             "declared_license": safe_value(row.get("declared_license"), "UNKNOWN"),
             "paths": list(paths), "changed_paths": _linked(paths, changed),

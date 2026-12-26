@@ -87,3 +87,24 @@
 .og-v33-scan-scope fieldset { min-inline-size: 0; }
 .og-v33-scan-scope label { min-inline-size: 0; }
 .og-v33-scan-scope label > span { white-space: normal; overflow-wrap: anywhere; }
+
+.og-package-sources {
+  margin-block-start: 12px;
+  border-top: 1px solid var(--ds-border, #d9e2e7);
+  padding-block-start: 10px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.og-package-sources summary { cursor: pointer; font-weight: 600; color: var(--ds-accent, #22735c); }
+.og-package-sources dl { margin: 8px 0 0; }
+.og-package-sources dl > div {
+  display: grid;
+  grid-template-columns: minmax(105px, 26%) minmax(0, 1fr);
+  gap: 4px 12px;
+  padding-block: 5px;
+}
+.og-package-sources dt { font-weight: 600; }
+.og-package-sources dd { margin: 0; color: var(--ds-muted, #46576c); overflow-wrap: anywhere; }
+@media (max-width: 540px) {
+  .og-package-sources dl > div { grid-template-columns: minmax(0, 1fr); }
+}

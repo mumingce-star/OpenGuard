@@ -1,3 +1,4 @@
+import { familyLabel, packageFamily } from "../services/sourceFormats";
 import { foldedWorkbenchText } from "../services/workbenchQuery";
 import { EvidenceIds, ScanEvidenceDrawer } from "./ScanEvidenceDrawer";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -59,7 +60,8 @@ function StatusPill({ status }: { status: CompatibilityStatus }) {
   </span>;
 }
 
-function AssessmentRow({ item, expanded, onToggle, openEvidence }: {
+function AssessmentRow({ item, expanded, onToggle, openEvidence, family }: {
+  family?: string;
   item: TargetAssessment;
   expanded: boolean;
   onToggle: () => void;
@@ -77,7 +79,7 @@ function AssessmentRow({ item, expanded, onToggle, openEvidence }: {
     >
       <span className="og-compat-identity">
         <strong>{item.name}</strong>
-        <small>{item.version ?? "版本未提供"} · {item.ecosystem}</small>
+        <small>{item.version ?? "版本未提供"} · {family ?? familyLabel(item.ecosystem)}</small>
       </span>
       <span className="og-compat-license">
         <code>{item.declared_license ?? "未声明"}</code>
@@ -191,6 +193,7 @@ export function LicenseCompatibilityView({
   supportedTargets = defaultTargets,
   usageSource,
   subprojectRoots = [],
+  resourceFamilies,
   loading,
   error,
   targetChoice,
@@ -204,6 +207,7 @@ export function LicenseCompatibilityView({
   supportedTargets?: string[];
   usageSource?: UsageSource;
   subprojectRoots?: Scan["projectRoots"];
+  resourceFamilies?: ReadonlyMap<string, string>;
   loading: boolean;
   error: string | null;
   targetChoice: string;
@@ -236,7 +240,8 @@ export function LicenseCompatibilityView({
   const filteredRows = report?.target_assessments.filter(item =>
     (!statusFilter || item.status === statusFilter) &&
     (!needsReview || item.status !== "COMPATIBLE") &&
-    matches([item.name, item.version, item.ecosystem, item.declared_license, item.rule_id, item.resource_id]) &&
+    matches([item.name, item.version, item.ecosystem, resourceFamilies?.get(item.resource_id) ?? null,
+      item.declared_license, item.rule_id, item.resource_id]) &&
     (!pair || item.declared_license === pair.left || item.declared_license === pair.right || pairResources.has(item.resource_id))) ?? [];
   function resetPages() {
     setExpandedId(null);
@@ -394,6 +399,7 @@ export function LicenseCompatibilityView({
               {filteredRows.slice(componentOffset, componentOffset + compatibilityPageSize).map(item => (
                 <AssessmentRow
                   key={item.resource_id}
+                  family={resourceFamilies?.get(item.resource_id)}
                   item={item}
                   expanded={expandedId === item.resource_id}
                   onToggle={() => setExpandedId(cur => cur === item.resource_id ? null : item.resource_id)}
@@ -462,6 +468,7 @@ function LiveLicenseCompatibilityPanel({ scan, usageSource, subprojectRoots }: {
   return <><LicenseCompatibilityView
     usageSource={usageSource}
     subprojectRoots={subprojectRoots}
+    resourceFamilies={new Map(scan.resources.map(row => [row.id, familyLabel(packageFamily(row), row.sourceFormats)]))}
     report={panelState.report}
     supportedTargets={panelState.supportedTargets}
     loading={panelState.loading}

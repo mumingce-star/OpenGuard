@@ -22,7 +22,7 @@ from app.p1.dependency_evidence import _fact, _source
 from app.scanners.dependency_observations import (
     MAX_BYTES, MAX_EDGES, MAX_NODES, parse_cyclonedx_json, parse_spdx_json,
 )
-from app.scanners.ecosystem_coordinates import MULTI_ECOSYSTEMS, coordinate_key, exact_purl, sbom_name
+from app.scanners.ecosystem_coordinates import MULTI_ECOSYSTEMS, component_family, coordinate_key, exact_purl, extension_identity, sbom_name
 from app.scanners.javascript_manifest import _name as valid_npm_name
 from app.ai_bom import CDX_TYPES, CLAIMS, EVIDENCE, LICENSE, LINEAGE, TYPE, validate_properties
 from app.ai_compliance import ASSET_TYPES, build_ai_compliance
@@ -114,6 +114,8 @@ def _license(declaration):
 def _purl(component, name, version):
     recorded = _safe_label(component.purl)
     ecosystem = component.ecosystem
+    if ecosystem == "unknown" and extension_identity(recorded, name, version):
+        return recorded
     if version is None or recorded is None or ecosystem == "unknown":
         return None
     if ecosystem in MULTI_ECOSYSTEMS:
@@ -190,9 +192,10 @@ def _parts(run, graph):
         name = _safe_label(component.name, "Redacted component")
         version = _safe_label(component.version)
         declaration, expression = _license(licenses.get(component.license_expression_id))
-        coordinate = [component.id, component.ecosystem, component.component_type, name, version, scopes]
+        family = component_family(component)
+        coordinate = [component.id, family, component.component_type, name, version, scopes]
         ref = "component-" + sha256(_json(coordinate).encode()).hexdigest()
-        part = _Part(ref, name, version, _purl(component, name, version), component.ecosystem, component.component_type,
+        part = _Part(ref, name, version, _purl(component, name, version), family, component.component_type,
                      scopes, manifests, sources, declaration, expression, formats)
         result.append((component.id, part))
     return dict(sorted(result, key=lambda row: (

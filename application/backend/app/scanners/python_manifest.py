@@ -377,6 +377,47 @@ def parse_requirements_observations(raw: bytes, *, path: str):
     return _result(format, path, digest, nodes, [], gaps)
 
 
+def _poetry_declarations(poetry, path, sha256, parsed, diagnostics):
+    """Bind keys in legacy Poetry tables without translating a range to a pin."""
+    from .dependency_observations import _python_version
+
+    tables = [("dependencies", None, poetry.get("dependencies", {})),
+              ("dev-dependencies", "dev", poetry.get("dev-dependencies", {}))]
+    groups = poetry.get("group", {})
+    if not isinstance(groups, dict):
+        diagnostics.append(_diag("manifest_field_invalid", path, "tool", severity="error"))
+    else:
+        for group, entry in sorted(groups.items()):
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", group) or not isinstance(entry, dict):
+                diagnostics.append(_diag("manifest_field_invalid", path, "tool", severity="error"))
+                continue
+            tables.append((f"group.{group}.dependencies", canonicalize_name(group), entry.get("dependencies", {})))
+    for field, group, values in tables:
+        if not isinstance(values, dict):
+            diagnostics.append(_diag("manifest_field_invalid", path, "tool", severity="error"))
+            continue
+        for name, value in sorted(values.items()):
+            if name.lower() == "python":
+                continue
+            if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,198}[A-Za-z0-9])?", name):
+                diagnostics.append(_diag("manifest_field_invalid", path, "tool", severity="error"))
+                continue
+            if isinstance(value, dict) and set(value) == {"version"}:
+                value = value["version"]
+            exact = _python_version(value.removeprefix("==")) if isinstance(value, str) else None
+            if exact is None:
+                diagnostics.append(_diag("pyproject_tool_table_unsupported", path, "tool"))
+            scope = DependencyScope.DEVELOPMENT if group else DependencyScope.RUNTIME
+            declaration, diagnostic = _parse_requirement(
+                name + ("==" + exact if exact else ""), path=path, locator=f"tool.poetry.{field}.{name}",
+                start=None, end=None, sha256=sha256, scope=scope, group=group,
+            )
+            if diagnostic:
+                diagnostics.append(diagnostic)
+            elif declaration:
+                parsed.append(declaration)
+
+
 def _pyproject(text: str, path: str, sha256: str) -> tuple[list[PythonDependencyDeclaration], list[ParserDiagnostic]]:
     try:
         document = tomllib.loads(text)
@@ -438,7 +479,13 @@ def _pyproject(text: str, path: str, sha256: str) -> tuple[list[PythonDependency
                 if diagnostic: diagnostics.append(diagnostic)
                 elif declaration: parsed.append(declaration)
     hatch = tool.get("hatch", {}) if isinstance(tool, dict) else {}
-    if isinstance(tool, dict) and (any(key in tool for key in ("poetry", "pdm")) or (isinstance(hatch, dict) and "envs" in hatch)):
+    if isinstance(tool, dict) and "poetry" in tool:
+        poetry = tool["poetry"]
+        if isinstance(poetry, dict):
+            _poetry_declarations(poetry, path, sha256, parsed, diagnostics)
+        else:
+            diagnostics.append(_diag("manifest_field_invalid", path, "tool", severity="error"))
+    if isinstance(tool, dict) and ("pdm" in tool or (isinstance(hatch, dict) and "envs" in hatch)):
         diagnostics.append(_diag("pyproject_tool_table_unsupported", path, "tool"))
     for values, scope, group, field in fields:
         if not isinstance(values, list) or any(not isinstance(item, str) for item in values):
@@ -468,11 +515,15 @@ def _identity_sort_key(item: PythonDependencyDeclaration) -> tuple[bytes, ...]:
     return tuple(encoded)
 
 
-def _merge(dependencies: Iterable[PythonDependencyDeclaration], diagnostics: list[ParserDiagnostic]) -> tuple[PythonDependencyDeclaration, ...]:
+def _merge(dependencies: Iterable[PythonDependencyDeclaration], diagnostics: list[ParserDiagnostic], *, separate_roots=False) -> tuple[PythonDependencyDeclaration, ...]:
     merged: dict[tuple[object, ...], PythonDependencyDeclaration] = {}
-    scoped: dict[tuple[str, DependencyScope, str | None], list[PythonDependencyDeclaration]] = {}
+    scoped: dict[tuple[str, str, DependencyScope, str | None], list[PythonDependencyDeclaration]] = {}
+
+    def scope(item):
+        return item.source_manifest.rpartition("/")[0] if separate_roots else ""
+
     for item in dependencies:
-        key = _identity(item)
+        key = scope(item), *_identity(item)
         existing = merged.get(key)
         if existing is None:
             merged[key] = item
@@ -480,7 +531,8 @@ def _merge(dependencies: Iterable[PythonDependencyDeclaration], diagnostics: lis
             evidence = tuple(sorted((*existing.evidence, *item.evidence), key=lambda value: (value.manifest_path.encode("utf-8"), (value.field_locator or "").encode("utf-8"), value.start_line if value.start_line is not None else -1, value.end_line if value.end_line is not None else -1, value.content_sha256)))
             merged[key] = PythonDependencyDeclaration(**{**existing.__dict__, "declared_name": min(existing.declared_name, item.declared_name, key=lambda v: v.encode("utf-8")), "source_manifest": min(existing.source_manifest, item.source_manifest, key=lambda v: v.encode("utf-8")), "evidence": evidence})
             diagnostics.append(_diag("dependency_duplicate", item.source_manifest, item.evidence[0].field_locator, item.evidence[0].start_line, item.evidence[0].end_line))
-    for item in merged.values(): scoped.setdefault((item.normalized_name, item.scope, item.group), []).append(item)
+    for item in merged.values():
+        scoped.setdefault((scope(item), item.normalized_name, item.scope, item.group), []).append(item)
     for values in scoped.values():
         if len(values) < 2: continue
         direct_or_pins = {value.direct_reference for value in values if value.direct_reference} | {value.version_specifier for value in values if value.version_specifier and value.version_specifier.startswith("==")}
@@ -491,7 +543,7 @@ def _merge(dependencies: Iterable[PythonDependencyDeclaration], diagnostics: lis
     return tuple(sorted(merged.values(), key=_identity_sort_key))
 
 
-def parse_python_manifests(session: ReadOnlyScanSession, *, discovery_scope=None) -> PythonManifestParseResult:
+def parse_python_manifests(session: ReadOnlyScanSession, *, discovery_scope=None, separate_roots=False) -> PythonManifestParseResult:
     """Parse only sealed manifest bytes and return immutable, deterministic DTOs."""
     try:
         if _packaging_version != "26.3" or Requirement is None or canonicalize_name is None:
@@ -516,7 +568,7 @@ def parse_python_manifests(session: ReadOnlyScanSession, *, discovery_scope=None
             manifests.append(ParsedManifest(path, kind, size, sha256, ParseStatus.PARTIAL if file_diagnostics else ParseStatus.COMPLETE))
         if len(dependencies) > _MAX_DECLARATIONS:
             raise _failure("python_manifest_limit_exceeded")
-        merged = _merge(dependencies, diagnostics)
+        merged = _merge(dependencies, diagnostics, separate_roots=separate_roots)
         diagnostics.sort(key=lambda value: ((value.manifest_path or "").encode("utf-8"), value.start_line or 0, (value.field_locator or "").encode("utf-8"), value.code, value.severity))
         manifests.sort(key=lambda value: value.relative_path.encode("utf-8"))
         return PythonManifestParseResult("b1-python-manifest/v1", ParseStatus.PARTIAL if diagnostics else ParseStatus.COMPLETE, tuple(manifests), merged, tuple(diagnostics))

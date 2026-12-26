@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from app.ai_asset_facts import BOM_PRODUCER
 from app.ai_bom import LICENSE, LINEAGE, TYPE
 from app.container_bom import IMAGE_REF as CONTAINER_IMAGE_REF
-from app.scan_report_safety import public_workbench_text
+from app.scan_report_safety import contains_credentials, public_workbench_text
 from app.domain.models import (
     AIAsset, Component, DetectionMethod, Evidence, EvidenceKind, HashValue,
     ProducerRef, ProducerType, VerificationStatus,
@@ -24,7 +24,7 @@ from app.ingestion import ReadOnlyScanSession
 from app.ingestion.inventory import Inventory, InventoryEntry
 from .dependency_observations import MAX_BYTES, Edge, Gap, RootObservation, read_dependency_observations, relative_path
 from .ecosystem_coordinates import MANIFEST_FORMATS, MULTI_ECOSYSTEMS, exact_purl
-from .modern_dependency_sources import modern_format, modern_line_location
+from .modern_dependency_sources import PYTHON_LOCKS, modern_format, modern_line_location
 from .lock_graph import make_lock_edge, scoped_pnpm
 
 _NAMESPACE = uuid.UUID("1e91b3a5-47bb-45aa-aeb1-b06f837f92ef")
@@ -64,6 +64,7 @@ class ObservationMapping:
     source_sha256: str = ""
     root: RootObservation | None = None
     ai_assets: tuple[AIAsset, ...] = ()
+    license_fields: tuple[tuple[str, str, Evidence], ...] = ()
 
 
 _GO_SUBJECT_SOURCES = {
@@ -144,15 +145,19 @@ def collect_dependency_observations(
     remaining_budget: int,
     reserve_for_existing_root: int = 0,
     discovery_scope=None,
+    skipped: list[ObservationMapping] | None = None,
 ) -> tuple[ObservationMapping, ...]:
-    """Read recognized documents after the existing dependency lanes."""
+    """Keep unread entries out of the returned Python lock observations."""
     available = min(remaining_budget, session.remaining_read_bytes)
     inventory = session.inventory
     selected: list[tuple[InventoryEntry, str]] = []
     mappings = []
     rejected_count = 0
-    entries = sorted(inventory.entries, key=lambda item: (
-        (_extended(item.relative_path.rsplit("/", 1)[-1])), item.relative_path))
+    def priority(entry):
+        name = entry.relative_path.rsplit("/", 1)[-1]
+        return name not in PYTHON_LOCKS and _extended(name), entry.relative_path
+
+    entries = sorted(inventory.entries, key=priority)
     for entry in entries:
         if discovery_scope is not None and not discovery_scope.contains(entry.relative_path):
             continue
@@ -171,9 +176,10 @@ def collect_dependency_observations(
         new_format = _extended(name)
         budget = available - reserve_for_existing_root if new_format else available
         if not 0 < entry.size_bytes <= min(MAX_BYTES, budget):
-            if new_format and rejected_count < 64:
+            diagnostics = skipped if name in PYTHON_LOCKS else mappings
+            if new_format and diagnostics is not None and rejected_count < 64:
                 reason = "input_limit_exceeded" if not 0 < entry.size_bytes <= MAX_BYTES else "read_budget_exhausted"
-                mappings.append(_rejected_mapping(entry, format, inventory.root_digest, observed_at, reason))
+                diagnostics.append(_rejected_mapping(entry, format, inventory.root_digest, observed_at, reason))
                 rejected_count += 1
             continue
         selected.append((entry, format))
@@ -231,6 +237,8 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
     ai_nodes = {node.instance_id for node in result.nodes if TYPE in dict(node.metadata)}
     container_nodes = {node.instance_id for node in result.nodes if CONTAINER_IMAGE_REF in dict(node.metadata)}
     kind = result.format.split("/", 1)[0]
+    license_fields = []
+    virtual = {n.instance_id for n in result.nodes if kind == "uv" and n.source_kind == "virtual"}
     source_kind = ("sbom" if result.format.startswith(("cyclonedx-", "spdx-"))
                    else "manifest" if kind in MANIFEST_FORMATS else "lock")
     format_ecosystems = {
@@ -240,6 +248,12 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
         "maven-pom": "maven", "gradle-lock": "maven", "gradle-build": "maven",
     }
     for node in result.nodes:
+        if kind in {"uv", "poetry", "pipfile", "composer-json", "composer-lock", "nuget-lock", "vcpkg"} and (
+            not public_workbench_text(node.name) or node.version and not public_workbench_text(node.version)
+            or contains_credentials(node.locator)
+        ):
+            gaps.append(Gap("coordinate_withheld", path))
+            continue
         if len(node.name) > 200 or node.version is not None and len(node.version) > 200 or len(node.locator) > 2048:
             gaps.append(Gap("component_contract_limit", node.locator)); continue
         if node.instance_id in container_nodes:
@@ -270,13 +284,14 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
                                      evidence_ids=ids,detected_by=["manifest_parser"],confidence=0.8))
             continue
         component_id, evidence_id = identifier("cmp", node.instance_id), identifier("evd", node.locator)
-        identities[node.instance_id] = component_id
         line = int(node.locator.rsplit("#L", 1)[1]) if result.format.startswith("spdx-tag-value/") else None
         modern_line = modern_line_location(node.locator)
         purl_type = node.purl.partition("/")[0].removeprefix("pkg:") if node.purl else "unknown"
         ecosystem = format_ecosystems.get(kind, purl_type if purl_type in MULTI_ECOSYSTEMS | {"pypi", "npm"} else "unknown")
         excerpt = json.dumps(node.excerpt, ensure_ascii=False) if node.excerpt is not None else None
-        if excerpt and (len(excerpt) > 1000 or re.search(r"(?i)(?:api[_-]?key|secret|token|password)\s*[=:]", excerpt)):
+        if node.metadata and node.instance_id not in virtual and (kind != "uv" or discovery_scope is not None):
+            excerpt = json.dumps(dict(node.metadata), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        if excerpt and (len(excerpt) > 1000 or contains_credentials(excerpt) or re.search(r"(?i)(?:api[_-]?key|secret|token|password)\s*[=:]", excerpt)):
             gaps.append(Gap("selector_excerpt_withheld", node.locator))
             excerpt = None
         evidence.append(Evidence(
@@ -289,14 +304,45 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
                                  version="b58/1", config_digest=HashValue(algorithm="sha256", value=root)),
             observed_at=observed_at, verification_status=VerificationStatus.PENDING,
         ))
+        # A uv virtual workspace member is an importer, never a library.
+        if node.instance_id in virtual:
+            if dict(node.metadata).get("virtual_path") == ".":
+                importers[node.instance_id] = path.rpartition("/")[0]
+            else:
+                gaps.append(Gap("uv_workspace_scope_unbound", node.locator))
+            continue
+        identities[node.instance_id] = component_id
+        base_evidence = evidence[-1]
+        ids = [evidence_id]
+        for locator, fields in node.occurrences:
+            if len(locator) > 2048 or contains_credentials(locator):
+                gaps.append(Gap("component_contract_limit", path))
+                continue
+            extra_id = identifier("evd", locator)
+            metadata = json.dumps(dict(fields), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+            if len(metadata) > 1000 or contains_credentials(metadata):
+                gaps.append(Gap("selector_excerpt_withheld", locator))
+                metadata = None
+            evidence.append(Evidence.model_validate({**base_evidence.model_dump(), "id": extra_id,
+                                                     "locator": locator, "excerpt": metadata}))
+            ids.append(extra_id)
+        if node.declared_license is not None and kind == "composer-lock":
+            locator = node.locator + "/license"
+            value = json.dumps(node.declared_license, ensure_ascii=False)
+            license_fields.append((component_id, node.declared_license, Evidence.model_validate({
+                **base_evidence.model_dump(), "id": identifier("evd", locator), "locator": locator,
+                "excerpt": value if len(value) <= 1000 else None,
+            })))
         components.append(Component(
             id=component_id, name=node.name, version=node.version, ecosystem=ecosystem,
-            purl=node.purl, evidence_ids=[evidence_id], detected_by=[DetectionMethod.MANIFEST_PARSER],
+            purl=node.purl, evidence_ids=ids, detected_by=[DetectionMethod.MANIFEST_PARSER],
             confidence=1.0,  # Exact parsed field, not authorization or runtime confidence.
         ))
     edges = []
     for edge in result.edges:
         if edge.parent in ai_nodes or edge.child in ai_nodes or edge.parent in container_nodes or edge.child in container_nodes:
+            continue
+        if edge.child in virtual or edge.parent in virtual and edge.parent not in importers:
             continue
         if edge.child not in identities or edge.parent not in identities and edge.parent not in importers:
             gaps.append(Gap("mapped_edge_endpoint_missing", edge.locator))
@@ -305,7 +351,9 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
             child = identities[edge.child]
             if parent is not None:
                 edges.append(Edge(parent, child, edge.locator))
-            if kind in {"pnpm", "yarn"}:
+            if kind in {"pnpm", "yarn"} or (discovery_scope is not None and kind in {
+                "uv", "poetry", "composer-lock", "nuget-lock",
+            }):
                 sealed = make_lock_edge(
                     identifier("evd", [edge.parent, edge.child, edge.locator]), edge.locator, result,
                     parent, child, importers.get(edge.parent), root, observed_at,
@@ -314,6 +362,10 @@ def map_sealed_dependency_document(session, path: str, *, format: str,
                     evidence.append(sealed)
                 else:
                     gaps.append(Gap("lock_edge_location_unverified", path))
+    if (not components and result.root is None and not gaps and
+            kind in {"uv", "pipfile", "poetry", "nuget-lock", "composer-lock", "composer-json", "vcpkg"}):
+        gaps.append(Gap("no_external_dependency_recorded", path))
     return ObservationMapping(tuple(components), tuple(evidence), tuple(edges),
                               tuple(sorted(set(gaps))), "partial" if gaps else "complete",
-                              format, result.source_path, result.source_sha256, result.root, tuple(ai_assets))
+                              format, result.source_path, result.source_sha256, result.root, tuple(ai_assets),
+                              tuple(license_fields))

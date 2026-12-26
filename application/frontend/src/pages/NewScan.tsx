@@ -282,6 +282,16 @@ export function NewScan({
           <p>{scanScope === "monorepo"
             ? "自动发现最多 4 层、16 个子项目根，排除常见构建与依赖缓存目录。"
             : "只读取输入顶层的依赖清单和锁文件。嵌套项目的依赖不纳入扫描。"}</p>
+          <details className="og-package-sources">
+            <summary>支持哪些依赖文件？</summary>
+            <dl>
+              <div><dt>Python</dt><dd>pyproject.toml、uv.lock、poetry.lock、Pipfile.lock 及 requirements、constraints 文件</dd></div>
+              <div><dt>PHP · Composer</dt><dd>composer.json 和 composer.lock，按同目录比对版本与许可声明</dd></div>
+              <div><dt>.NET · NuGet</dt><dd>packages.lock.json，保留不同目标框架中的包记录</dd></div>
+              <div><dt>C/C++ · vcpkg</dt><dd>vcpkg.json，区分固定覆盖版本、版本下限和基线</dd></div>
+              <div><dt>其他生态</dt><dd>npm、pnpm、Yarn、Go、Cargo、Maven 与 Gradle</dd></div>
+            </dl>
+          </details>
         </section>}
         {mode === "api" && <section className="og-scan-usage-step" aria-label="扫描前用途"><h2 className="og-v3-panel-title">2. 项目预期用途声明（7 项）</h2><p className="og-usage-intro">用途信息可选；未回答的事实保持未知，可稍后补充。</p><UsageForm matrix compact value={usage} disabled={busy} onChange={value => { setUsage(value); changed(); }} /></section>}
         </section>

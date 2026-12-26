@@ -13,7 +13,7 @@ import {
 } from "../services/dependencyEvidence";
 import { ApiError } from "../services/scans";
 import { useDebouncedText } from "../hooks/useDebouncedText";
-import { constraintScopeNote, gradleScopeNote, sourceFormatFromPath, sourceFormatLabels, sourceGapLabels,
+import { constraintScopeNote, gradleScopeNote, familyFromFormats, familyLabel, sourceFormatFromPath, sourceFormatLabels, sourceGapLabels,
   type SourceFormat, type SourceFormatFilter } from "../services/sourceFormats";
 import { EvidenceReader, dependencyEvidenceSourceLabels } from "./EvidenceReader";
 import { Dialog, Empty, Panel } from "./ui";
@@ -45,10 +45,14 @@ const gapLabels: Record<string, string> = {
   conflict_side_evidence_limit_exceeded: "一侧证据超过返回上限",
 };
 
+function label(labels: Record<string, string>, key: string, fallback = key) {
+  return Object.hasOwn(labels, key) ? labels[key] : fallback;
+}
+
 function Gaps({ gaps }: { gaps: readonly string[] }) {
   if (!gaps.length) return null;
   return <ul className="og-dependency-gaps" aria-label="证据缺口">
-    {gaps.map(gap => <li key={gap} data-gap={gap} title={gap}>{sourceGapLabels[gap] ?? gapLabels[gap] ?? gap}</li>)}
+    {gaps.map(gap => <li key={gap} data-gap={gap} title={gap}>{label(sourceGapLabels, gap, label(gapLabels, gap))}</li>)}
   </ul>;
 }
 
@@ -64,7 +68,7 @@ function ConflictSide({ title, side, compactHash }: { title: string; side: Depen
 
 function ConflictDetails({ conflict, compactHash }: { conflict: DependencyVersionConflict; compactHash: boolean }) {
   return <section className="og-dependency-conflict" data-conflict-status={conflict.status}>
-    <h4>{conflictLabels[conflict.status]}</h4>
+    <h4>{label(conflictLabels, conflict.status)}</h4>
     <p className="og-muted">版本冲突 · <code>{conflict.code}</code></p>
     <Gaps gaps={conflict.gaps} />
     <div className="og-dependency-conflict-sides">
@@ -90,7 +94,7 @@ export function DependencyEvidenceDetails({ item, id }: { item: DependencyEviden
       {item.conflicts.map((conflict, index) => item.conflicts.length === 1
         ? <ConflictDetails conflict={conflict} compactHash={compactHash} key={index} />
         : <details className="og-dependency-conflict-disclosure" key={index}>
-          <summary>{conflictLabels[conflict.status]} · {conflict.declaration?.version ?? "声明未知"} / {conflict.lock?.version ?? "锁定未知"}</summary>
+          <summary>{label(conflictLabels, conflict.status)} · {conflict.declaration?.version ?? "声明未知"} / {conflict.lock?.version ?? "锁定未知"}</summary>
           <ConflictDetails conflict={conflict} compactHash={compactHash} />
         </details>)}
     </section>}
@@ -103,9 +107,10 @@ function DependencyEvidenceRow({ item, expanded, onToggle }: {
   onToggle: () => void;
 }) {
   const detailId = useId();
-  const verification = [...new Set(item.evidence.map(evidence => factVerificationLabels[evidence.verification_status]))];
+  const verification = [...new Set(item.evidence.map(evidence => label(factVerificationLabels, evidence.verification_status)))];
   const formats = item.source_formats ??
     [...new Set(item.evidence.map(ref => sourceFormatFromPath(ref.file_path)).filter((format): format is SourceFormat => format !== null))];
+  const native = familyFromFormats(formats);
   return <li>
     <button type="button"
       className={"og-resource-row og-dependency-row" + (expanded ? " is-selected" : "")}
@@ -116,14 +121,15 @@ function DependencyEvidenceRow({ item, expanded, onToggle }: {
       onClick={onToggle}>
       <span className="og-dependency-identity"><strong>{item.name}</strong>
         <small>{item.version ?? "版本未提供"}{item.ecosystem !== "unknown" && " · " + item.ecosystem}</small>
+        {native && <span className="og-package-family" data-package-family={native}>{familyLabel(native, formats)}</span>}
       </span>
       <span className="og-dependency-sources">
-        {item.sources.length ? item.sources.map(source => <span key={source}>{dependencyEvidenceSourceLabels[source]}</span>) : <span>来源未定</span>}
+        {item.sources.length ? item.sources.map(source => <span key={source}>{label(dependencyEvidenceSourceLabels, source)}</span>) : <span>来源未定</span>}
         {formats.map(format => <span key={format} data-source-format={format} className="og-v33-format-badge"
-          title={item.source_formats ? "服务端证据格式" : "根据证据路径识别"}>{sourceFormatLabels[format]}</span>)}
+          title={item.source_formats ? "服务端证据格式" : "根据证据路径识别"}>{label(sourceFormatLabels, format)}</span>)}
       </span>
       <span className="og-dependency-state">
-        <span>{roleLabels[item.role_state]}</span>
+        <span>{label(roleLabels, item.role_state)}</span>
         <small>{verification.length ? verification.join("、") : "未提供核验状态"}</small>
         {(item.incomplete || item.conflicts_total > 0) && <span className="og-dependency-warning">
           {item.conflicts_total > 0 && <span>版本冲突</span>}
@@ -213,13 +219,13 @@ function DependencyEvidenceFeedPanel({ scanId, status, revision, diagnostics }: 
   const visible = (enhanced ? feed?.items.slice(start, start + limit) : feed?.items) ?? [];
   const hasNextLoaded = enhanced && !!feed && start + limit < feed.items.length;
   const gapCodes = Object.keys(sourceGapLabels).filter(code => diagnostics.some(row =>
-    row.code === code || row.message.includes(code)));
+    row.code === code || row.message.endsWith(" " + code + ".")));
   const gradle = format === "gradle-build" || format === "gradle-lock" ||
     gapCodes.includes("gradle_dynamic_dependency_unverified");
   const constraints = format === "constraints-txt";
   return <section className="og-dependency-evidence" aria-label="依赖与证据" data-dependency-evidence
     data-dependency-scan-status={status} aria-busy={loading} id="dependency-evidence">
-    <Panel title="依赖与证据" caption={statusLabels[status]}>
+    <Panel title="依赖与证据" caption={label(statusLabels, status)}>
       <div className="og-v33-dependency-filters">
         <label className="og-field">依赖来源<select value={source} onChange={event => {
           resetPage(); setSource(event.target.value as SourceFilter);
@@ -246,6 +252,7 @@ function DependencyEvidenceFeedPanel({ scanId, status, revision, diagnostics }: 
         }}>清空证据筛选</button>}
       </div>
       {(gradle || constraints || gapCodes.length > 0) && <aside className="og-v32-note og-v33-format-note" aria-label="锁文件核验边界">
+        {gapCodes.length > 0 && <strong>整个工作区的覆盖提示</strong>}
         <Gaps gaps={gapCodes} />
         {gradle && <p>{gradleScopeNote}</p>}
         {constraints && <p>{constraintScopeNote}</p>}

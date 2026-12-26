@@ -12,7 +12,7 @@ from pathlib import Path
 
 from app.ingestion.git_runner import (GitProcessRunner, _kill_process_group,
     _SCANCODE_VCS_IGNORED_PARTS, _SCANCODE_VCS_SUPPLEMENT_MAX)
-from app.security.archive_path import normalize_member_path
+from app.security.archive_path import normalize_member_path, record_parents
 from app.security.errors import IngestionSecurityError
 from app.security.limits import GitSafetyLimits, ZipSafetyLimits
 from app.security.secure_dir import SecureWorkspace
@@ -73,6 +73,7 @@ def _parse_tree(data: bytes, limits: GitSafetyLimits) -> tuple[GitTreeEntry, ...
     entries: list[GitTreeEntry] = []
     files: set[str] = set()
     directories: set[str] = set()
+    parent_names: dict[str, str] = {}
     total = 0
     for record in records[:-1]:
         if len(entries) >= limits.file_count_max:
@@ -102,7 +103,7 @@ def _parse_tree(data: bytes, limits: GitSafetyLimits) -> tuple[GitTreeEntry, ...
             if error.code == "archive_limit_exceeded":
                 raise IngestionSecurityError("scanner_failed", error.reason.replace("archive_", "git_", 1)) from error
             raise IngestionSecurityError("invalid_source", "git_entry_unsafe") from error
-        if any(part.casefold() == ".git" for part in path.parts):
+        if any(part.casefold() == ".git" for part in path.parts) or not record_parents(path, raw_name, parent_names):
             _reject("git_entry_unsafe")
         if path.collision_key in files or path.collision_key in directories:
             _reject("git_entry_unsafe")
@@ -162,10 +163,11 @@ def _selection_priority(entry: GitTreeEntry) -> tuple[int, int, bytes]:
     if name.startswith(("license", "licence", "copying", "notice")):
         priority = 0
     elif (name in {"pyproject.toml", "package.json", "setup.py", "setup.cfg", "cargo.toml", "go.mod", "pom.xml",
-                   "build.gradle", "build.gradle.kts"}
+                   "build.gradle", "build.gradle.kts", "composer.json", "vcpkg.json"}
           or name.startswith("requirements") or name.startswith("constraints") and name.endswith(".txt")):
         priority = 1
-    elif name in {"uv.lock", "poetry.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "cargo.lock", "go.sum", "gradle.lockfile"}:
+    elif name in {"uv.lock", "poetry.lock", "pipfile.lock", "composer.lock", "packages.lock.json",
+                  "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "cargo.lock", "go.sum", "gradle.lockfile"}:
         priority = 2
     elif name.startswith("readme"):
         priority = 3
@@ -197,6 +199,7 @@ def inspect_bounded_git_tree(runner: GitProcessRunner, repository: Path, *, home
         raise IngestionSecurityError("scanner_failed", "git_file_count_limit_exceeded")
     entries, omitted = [], []
     files, directories = set(), set()
+    parent_names: dict[str, str] = {}
     path_limits = _path_limits(limits)
     for record in records[:-1]:
         try:
@@ -206,7 +209,8 @@ def inspect_bounded_git_tree(runner: GitProcessRunner, repository: Path, *, home
             path = normalize_member_path(name, is_directory=False, limits=path_limits)
         except (ValueError, UnicodeDecodeError, IngestionSecurityError):
             _reject("git_entry_unsafe")
-        if _OBJECT_ID.fullmatch(oid) is None or any(p.casefold() == ".git" for p in path.parts):
+        if (_OBJECT_ID.fullmatch(oid) is None or any(p.casefold() == ".git" for p in path.parts)
+                or not record_parents(path, name, parent_names)):
             _reject("git_entry_unsafe")
         if path.collision_key in files or path.collision_key in directories:
             _reject("git_entry_unsafe")
