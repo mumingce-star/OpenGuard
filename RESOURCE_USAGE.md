@@ -1,6 +1,6 @@
-# OpenGuard v3.7.0 资源与第三方归属
+# OpenGuard v3.8.0 资源与第三方归属
 
-工程提交 `cac7f8d0fdc3fbe1e30bd6d911611c8d5367fc85` 已完成 GitHub OpenGuard CI [Run 51944275328](https://github.com/mumingce-star/OpenGuard/actions/runs/51944275328)，第 1 轮有效结果 4/4。两份依赖锁和构建依赖未变。离线核验九成员分发包，按扫描时间查看项目变化和豁免到期情况，导出整改工单。Git 变更门禁只读比较两个本地提交，支持生成 PR 评审摘要。 [Git 树摘要](VERSION.json) · [文件摘要](FILE_HASHES.json)
+工程提交 `285ffb0bd756ff9c9b4bd1300132cd44ce16f17f` 已完成 GitHub OpenGuard CI [Run 51949628717](https://github.com/mumingce-star/OpenGuard/actions/runs/51949628717)，第 1 轮有效结果 4/4。两份依赖锁和构建依赖未变。扩展 uv、Poetry、Pipenv、Composer、NuGet 和 vcpkg 的离线解析。工作台可按来源和包生态筛选，并把同一项目根的版本冲突带入组合趋势、整改清单、SARIF、分发包和提交门禁。 [Git 树摘要](VERSION.json) · [文件摘要](FILE_HASHES.json)
 
 ## 自有代码及第三方组件
 
@@ -16,17 +16,17 @@
 
 ## Web 产物清单
 
-八份 Web 文件共 1,677,908 B，Git tree 为 `2a494f1811ab07aea4b9edd74b97df9903dcd724`。隔离目录两次 `openguard.py build` 使用 API 与账号模式，八件产物逐字节一致。Google Chrome 159.0.8154.113 原生沙箱导航 9/9。真实回环后端在 1440×900 与 320×900 两个视口共记录 16 个视图。新功能使用内联 SVG 和既有依赖。
+八份 Web 文件共 1,691,534 B，Git tree 为 `0205c781fec319f5062c1521d6b65840f0b8f524`。隔离目录两次 `openguard.py build` 使用 API 与账号模式，八件产物逐字节一致。Google Chrome 159.0.8154.113 原生沙箱导航 9/9。真实回环后端在 1440×900 与 320×900 两个视口共记录 22 个视图。新功能使用内联 SVG 和既有依赖。
 
 | 包内路径 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| `web/about.html` | 898 | `7e4f3a4225631a911ffa9c3616d13094c44d375ace21e8a759293572e4934017` |
-| `web/assets/main-BAEfQtgL.js` | 528,797 | `664310eb7f781b989cd1b21378f919ff53d62c6a934bf7835b93c955b70be0ef` |
-| `web/assets/main-BLmfti5B.css` | 564,057 | `71e87f8c647951305aeba39e6102de6f86a887953da0dba47936108e220340dd` |
-| `web/assets/p2-workbench-BR7JYoFx.js` | 338,856 | `f006c57b9552ea067cc9bc46c3b6bce79de039dd22211fbe51152936b96901fb` |
+| `web/about.html` | 898 | `5466746e87ae2f2b3856df281fe4ef77837434e21d53960fe5389112e44d8d97` |
+| `web/assets/main-BjZZ-Rdj.js` | 532,946 | `266d7fa29e3e7e359a71f84b00b4a8e7d8cb473fb693fbca2677dba1a5109dcf` |
+| `web/assets/main-rPeCN4EA.css` | 569,736 | `515d57873dc1b98cd9164d6432f754c96392f21c38765c0854995e4fe984d18c` |
+| `web/assets/p2-workbench-B2kVZyxW.js` | 342,654 | `feffffa24538bbc4cd7b31862424adaea8e1dd7c0e1532b400be3bff90ef4dcb` |
 | `web/assets/p2-workbench-BpK-WfaC.css` | 50,269 | `52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2` |
 | `web/assets/react-runtime-BQCbzuhv.js` | 188,339 | `04e1f072c56a008c7cb90125ae935b60623b8ed19357ae6c05eea578ef6f0948` |
-| `web/index.html` | 898 | `7e4f3a4225631a911ffa9c3616d13094c44d375ace21e8a759293572e4934017` |
+| `web/index.html` | 898 | `5466746e87ae2f2b3856df281fe4ef77837434e21d53960fe5389112e44d8d97` |
 | `web/third-party-licenses.txt` | 5,794 | `6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53` |
 
 ## 归档契约

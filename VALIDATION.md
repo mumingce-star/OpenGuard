@@ -1,4 +1,19 @@
-# OpenGuard v3.7.0 验证记录
+# OpenGuard v3.8.0 验证记录
+
+工程提交 `285ffb0bd756ff9c9b4bd1300132cd44ce16f17f` 已完成 GitHub OpenGuard CI [Run 51949628717](https://github.com/mumingce-star/OpenGuard/actions/runs/51949628717)，第 1 轮有效结果 4/4。工程分支 `feat/v3.8-modern-ecosystems`，工作流对象 `b897e2948ff5c92873d502f774b9b9020751392c`。前后端按独立选择器运行，重复选中的专项只单列结果。
+
+## 版本能力与工程验收
+
+扩展 uv、Poetry、Pipenv、Composer、NuGet 和 vcpkg 的离线解析。工作台可按来源和包生态筛选，并把同一项目根的版本冲突带入组合趋势、整改清单、SARIF、分发包和提交门禁。
+
+离线混合仓实扫 12 种来源格式、347 个组件，其中依赖 340 个。包含截断的锁文件和未锁定的版本，状态为 partial。实测 2 项版本冲突，选择 MIT 分发目标时有 1 项不兼容。双 SBOM 分别回读 348 / 347 个节点与 13 / 13 条边，坐标差异及禁止缺口均为零。材料包九项成员完整，严格模式按冲突阻断。详情见 `output/releases/v3.8-task103-backend/logs/large-repo.json`。
+
+- 核心 Python 1087/1087，持久化 ZIP 45/45（调度 44、平台 1），Notice 163/163，真实回环自检 37/37。
+- 保留 Bench-v2 原考卷与金标，主例 39/40、断言 184/185、校准 1/1，严重错误 0。可信零候选证明存在时返回 200，删除证明后在隔离对照中返回 503。确定性替身 A2 22/22 适格。真实模型调用 0。
+- 前端 tsc 与 package 206、v31 15、v32 17、v33 12、v33b 6、v34 26、v35 24、v36 18、v37 15、v38 16、v38-sealed 16、workflow 195。本轮配置 39/39。Google Chrome 159.0.8154.113 导航 9/9，真实工作台 22 个视图均无横向溢出，两个视口实盘下载 6 件。浏览器外部 TCP 与成功 UDP 连接均为 0。
+- 冻结包 1,125 成员，清单预期 1,124/1,124，八件 Web 共 1,691,534 B。冷验从冻结对象重建并解压执行，最终实测与 SHA-256 登记在 `output/releases/v3.8.0/TASK104_RECEIPT.md`。
+
+## v3.7.0 历史验证记录
 
 工程提交 `cac7f8d0fdc3fbe1e30bd6d911611c8d5367fc85` 已完成 GitHub OpenGuard CI [Run 51944275328](https://github.com/mumingce-star/OpenGuard/actions/runs/51944275328)，第 1 轮有效结果 4/4。工程分支 `feat/v3.7-verify-trends-diffgate`，工作流对象 `d0b3dae0ea7981a5709ad3f4de325cc41f167058`。前后端按独立选择器运行，重复选中的专项只单列结果。
 

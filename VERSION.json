@@ -1,12 +1,12 @@
 {
-  "version": "3.7.0",
+  "version": "3.8.0",
   "release_channel": "local-verified-milestone",
   "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
   "release_tag": null,
   "release_url": null,
   "runtime_scope": "TEST_ONLY",
-  "source_branch": "feat/v3.7-verify-trends-diffgate",
-  "source_parent_commit": "cac7f8d0fdc3fbe1e30bd6d911611c8d5367fc85",
+  "source_branch": "feat/v3.8-modern-ecosystems",
+  "source_parent_commit": "285ffb0bd756ff9c9b4bd1300132cd44ce16f17f",
   "source_commit_chain": [
     {
       "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
@@ -527,13 +527,41 @@
     {
       "commit": "cac7f8d0fdc3fbe1e30bd6d911611c8d5367fc85",
       "scope": "ci: validate real bundle, portfolio and Git gate evidence in the workbench"
+    },
+    {
+      "commit": "b5820e8046fb63add9d85fd0ee71e732a736b5d7",
+      "scope": "release: freeze OpenGuard v3.7.0 documentation, evidence references and checksums"
+    },
+    {
+      "commit": "4c2af17b172c96e226adac10c5997da1674348f0",
+      "scope": "feat(scanners): bind Python, Composer, NuGet and vcpkg sources to project scopes"
+    },
+    {
+      "commit": "890b0b0dea5e1832a01e31b4125195460ca9cd1c",
+      "scope": "feat(governance): project modern scopes into resource queries, SBOMs and change gates"
+    },
+    {
+      "commit": "658f629837f23b23b08b5c94d8588d2eb3d6a113",
+      "scope": "test(workbench): exercise bounded inputs, live ASGI, Git and a 340-dependency workspace"
+    },
+    {
+      "commit": "4085d56139f490fd09a425c4daee7e8d0c77f6bb",
+      "scope": "fix(ingestion): prevent implicit parent aliases from merging independent lockfile scopes"
+    },
+    {
+      "commit": "695fbca01e1bd0b56fdd390517f773052c9a9576",
+      "scope": "feat(workbench): inspect modern package evidence and preserve filtered inventory context"
+    },
+    {
+      "commit": "285ffb0bd756ff9c9b4bd1300132cd44ce16f17f",
+      "scope": "ci: enforce modern mixed-repository checks and bind the v3.8 live evidence"
     }
   ],
   "code_tree_sha1": {
-    "application": "c70c95c7690c9326d8cebdf9f3a1d1aab5f6e672",
-    "application/backend": "deb8b7109c47ca936a226b9ef50f3cd3d4762d6b",
-    "application/frontend": "60fbd9065f2ab238639d2f7fa1304c913f2491cf",
-    "web": "2a494f1811ab07aea4b9edd74b97df9903dcd724",
+    "application": "7fdb0ae92a488cb11650c0ba70c4b5422418d54a",
+    "application/backend": "363e08bca462b2ebfeaf603d56c0693caf42e9a4",
+    "application/frontend": "1ad5947801e637337855d2f7bc0b7067a53df20e",
+    "web": "0205c781fec319f5062c1521d6b65840f0b8f524",
     "deployment": "874e7a609a9d48b9d6ad243793b3ac918e9bece2",
     "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
   },
@@ -607,32 +635,32 @@
   },
   "source_manifest": "FILE_HASHES.json",
   "validation_reference": "VALIDATION.md",
-  "zip_and_freeze_commit_binding": "output/releases/v3.7.0/TASK102_RECEIPT.md",
+  "zip_and_freeze_commit_binding": "output/releases/v3.8.0/TASK104_RECEIPT.md",
   "official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
-    "run_id": 51944275328,
-    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/51944275328",
-    "head_sha": "cac7f8d0fdc3fbe1e30bd6d911611c8d5367fc85",
+    "run_id": 51949628717,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/51949628717",
+    "head_sha": "285ffb0bd756ff9c9b4bd1300132cd44ce16f17f",
     "run_attempt": 1,
     "conclusion": "SUCCESS",
     "jobs_passed": 4,
     "jobs_total": 4,
     "jobs": {
-      "cross-platform-python-and-selftest (macos-latest)": 160601616297,
-      "cross-platform-python-and-selftest (ubuntu-latest)": 160601616414,
-      "frontend-node-and-build": 160601616433,
-      "docker-build-and-smoke": 160601616548
+      "cross-platform-python-and-selftest (macos-latest)": 160618400957,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 160618400762,
+      "frontend-node-and-build": 160618401020,
+      "docker-build-and-smoke": 160618401100
     },
     "reruns": 0,
     "evidence_manifest": {
-      "path": "output/releases/v3.7-task102-ci/TASK102_CI_EVIDENCE_SHA256SUMS",
+      "path": "output/releases/v3.8-task104-ci/TASK104_CI_EVIDENCE_SHA256SUMS",
       "entries": 7,
-      "sha256": "942bfe555d87e54e10cbf5eb6b2ccc0aae0e0d12340622a09bbab1ff979b2726"
+      "sha256": "31e3da4635f45fedd35ad7efffe590cdcc2c9b4a4bd2dd22657ab41147791013"
     }
   },
   "validation_reference_metrics": {
-    "python_ci": "1018/1018",
+    "python_ci": "1087/1087",
     "notice_suites": "163/163",
     "self_test": "37/37",
     "bench_v2": {
@@ -647,8 +675,8 @@
       }
     },
     "ablation_stub": "22/22",
-    "package_hashes": "1121/1121",
-    "sarif_semantic_version": "3.7.0",
+    "package_hashes": "1124/1124",
+    "sarif_semantic_version": "3.8.0",
     "frontend": {
       "package": "206/206",
       "workflow": "195/195",
@@ -660,10 +688,11 @@
       "v35": "24/24",
       "v36": "18/18",
       "workspace_navigation": "9/9",
-      "scanners_and_config": "38/38",
-      "asgi_producers": "5+1+1+13+31+44+11+5+1",
+      "scanners_and_config": "39/39",
+      "asgi_producers": "5+1+1+13+31+44+11+5+1+1",
       "v37": "15/15",
-      "v37-sealed": "15/15"
+      "v38": "16/16",
+      "v38-sealed": "16/16"
     },
     "counting": "Independent denominators.",
     "zip_durable": "45/45",
@@ -724,7 +753,7 @@
     "compiled_web_bytes": 1344783,
     "compiled_web_files": 8
   },
-  "workflow_git_blob": "d0b3dae0ea7981a5709ad3f4de325cc41f167058",
+  "workflow_git_blob": "b897e2948ff5c92873d502f774b9b9020751392c",
   "action_git_blob": "c2bba4d73102bb0cabe22b9ca761afb14b8329f0",
   "v3_1_previous_official_ci": {
     "provider": "GitHub Actions",
@@ -782,19 +811,7 @@
   "web_blob_sha256": {
     "web/about.html": {
       "bytes": 898,
-      "sha256": "7e4f3a4225631a911ffa9c3616d13094c44d375ace21e8a759293572e4934017"
-    },
-    "web/assets/main-BAEfQtgL.js": {
-      "bytes": 528797,
-      "sha256": "664310eb7f781b989cd1b21378f919ff53d62c6a934bf7835b93c955b70be0ef"
-    },
-    "web/assets/main-BLmfti5B.css": {
-      "bytes": 564057,
-      "sha256": "71e87f8c647951305aeba39e6102de6f86a887953da0dba47936108e220340dd"
-    },
-    "web/assets/p2-workbench-BR7JYoFx.js": {
-      "bytes": 338856,
-      "sha256": "f006c57b9552ea067cc9bc46c3b6bce79de039dd22211fbe51152936b96901fb"
+      "sha256": "5466746e87ae2f2b3856df281fe4ef77837434e21d53960fe5389112e44d8d97"
     },
     "web/assets/p2-workbench-BpK-WfaC.css": {
       "bytes": 50269,
@@ -806,11 +823,23 @@
     },
     "web/index.html": {
       "bytes": 898,
-      "sha256": "7e4f3a4225631a911ffa9c3616d13094c44d375ace21e8a759293572e4934017"
+      "sha256": "5466746e87ae2f2b3856df281fe4ef77837434e21d53960fe5389112e44d8d97"
     },
     "web/third-party-licenses.txt": {
       "bytes": 5794,
       "sha256": "6bace3f1e7ccee1144b6a3ff4a8ac947c5a9afb00f1419b2f406843a21139d53"
+    },
+    "web/assets/main-BjZZ-Rdj.js": {
+      "bytes": 532946,
+      "sha256": "266d7fa29e3e7e359a71f84b00b4a8e7d8cb473fb693fbca2677dba1a5109dcf"
+    },
+    "web/assets/main-rPeCN4EA.css": {
+      "bytes": 569736,
+      "sha256": "515d57873dc1b98cd9164d6432f754c96392f21c38765c0854995e4fe984d18c"
+    },
+    "web/assets/p2-workbench-B2kVZyxW.js": {
+      "bytes": 342654,
+      "sha256": "feffffa24538bbc4cd7b31862424adaea8e1dd7c0e1532b400be3bff90ef4dcb"
     }
   },
   "v3_2_previous_official_ci": {
@@ -1134,6 +1163,71 @@
       "views": 16,
       "navigation": "9/9",
       "downloads": 6
+    }
+  },
+  "v3_7_previous_official_ci": {
+    "conclusion": "SUCCESS",
+    "evidence_manifest": {
+      "entries": 7,
+      "path": "output/releases/v3.7-task102-ci/TASK102_CI_EVIDENCE_SHA256SUMS",
+      "sha256": "942bfe555d87e54e10cbf5eb6b2ccc0aae0e0d12340622a09bbab1ff979b2726"
+    },
+    "head_sha": "cac7f8d0fdc3fbe1e30bd6d911611c8d5367fc85",
+    "jobs": {
+      "cross-platform-python-and-selftest (macos-latest)": 160601616297,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 160601616414,
+      "docker-build-and-smoke": 160601616548,
+      "frontend-node-and-build": 160601616433
+    },
+    "jobs_passed": 4,
+    "jobs_total": 4,
+    "provider": "GitHub Actions",
+    "reruns": 0,
+    "run_attempt": 1,
+    "run_id": 51944275328,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/51944275328",
+    "workflow": "OpenGuard CI"
+  },
+  "v3_8_accepted_inputs": {
+    "backend": {
+      "commit": "4085d56139f490fd09a425c4daee7e8d0c77f6bb",
+      "evidence_members": 11,
+      "evidence_sha256": "29ecafa5f6929a321b4f7a2896cf2b8bfb35adcc44ee2bb2e0da7794373afec3",
+      "manifest": "output/releases/v3.8-task103-backend/TASK103_EVIDENCE_SHA256SUMS",
+      "mixed_workspace": {
+        "components": 347,
+        "dependencies": 340,
+        "evidence": "output/releases/v3.8-task103-backend/logs/large-repo.json",
+        "evidence_sha256": "8682d174dc7c0f7d3a991f52bcc9a528fe70b052ca9b62d205ae032fbd7335d5",
+        "formats": [
+          "cargo-toml",
+          "composer-json",
+          "composer-lock",
+          "go-mod",
+          "maven-pom",
+          "nuget-lock",
+          "package-json",
+          "pipfile",
+          "poetry",
+          "pyproject",
+          "uv",
+          "vcpkg"
+        ],
+        "incompatible": 1,
+        "version_conflicts": 2
+      },
+      "self_review": "PASS"
+    },
+    "frontend": {
+      "chrome": "Google Chrome 159.0.8154.113",
+      "commit": "695fbca01e1bd0b56fdd390517f773052c9a9576",
+      "downloads": 6,
+      "evidence_members": 75,
+      "evidence_sha256": "3c956b1523724d39126bcfa28fa57386653dded9e60bde9537b6a55d38c2cfa9",
+      "manifest": "output/releases/v3.8-frontend-workbench/FRONTEND_V3.8_EVIDENCE_SHA256SUMS",
+      "navigation": "9/9",
+      "self_review": "PASS",
+      "views": 22
     }
   }
 }

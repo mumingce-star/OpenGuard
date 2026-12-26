@@ -1,10 +1,44 @@
-# OpenGuard v3.7.0
+# OpenGuard v3.8.0
 
 OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作台。它从项目输入中发现资源和依赖，关联许可证、声明用途和原文证据，并将研判、合规分发归档与多项目组合治理固定为可复核的版本。
 
 本包提供本机 `TEST_ONLY` 运行环境。版本和产品树见 [VERSION.json](VERSION.json)，文件校验见 [FILE_HASHES.json](FILE_HASHES.json)，实测范围见 [VALIDATION.md](VALIDATION.md)。这是本地里程碑，远程发布状态以 `VERSION.json` 为准。
 
-## v3.7.0 本地冻结
+## v3.8.0 本地冻结
+
+扩展 uv、Poetry、Pipenv、Composer、NuGet 和 vcpkg 的离线解析。工作台可按来源和包生态筛选，并把同一项目根的版本冲突带入组合趋势、整改清单、SARIF、分发包和提交门禁。
+
+| 输入 | 检查方式 |
+| --- | --- |
+| `uv.lock`、`poetry.lock`、`Pipfile.lock` | 将 PyPI 锁定记录与同目录声明对照。跳过 uv 虚拟包，保留 Poetry 组和 Pipenv 哈希摘要 |
+| `composer.json`、`composer.lock` | 核对 PHP 项目根、依赖与开发依赖。多个许可选项按 SPDX 的 OR 关系解释 |
+| `packages.lock.json` | 按 NuGet 包 ID 和解析版本归并多目标框架，保留各自证据，排除内部 Project 引用 |
+| `vcpkg.json` | C/C++ 依赖明确固定版本时输出带版本的 generic PURL。仅有基线或下限时保留版本缺口 |
+
+`scan --format json` 在新坐标上附加 `package_type`，取值 composer、nuget 或 generic。原扫描契约沿用既有枚举，PHP、.NET 与 C/C++ 的 ecosystem 仍为 unknown。CycloneDX 1.5 和 SPDX 2.3 导出保留原生 PURL。到「资源清单」查看证据来源和版本冲突，再到「风险中心」指定分发目标。未知版本、动态来源或缺失许可均需按原件复核。
+
+单个锁文件最多读取 2 MiB，检查至多 4,096 个节点、16,384 条引用和 48 层嵌套。遇到不同大小写或 Unicode 等价拼写的父目录指向同一位置时，拒收 ZIP 或 Git 树，避免错配子项目。
+
+工程提交 `285ffb0bd756ff9c9b4bd1300132cd44ce16f17f` 已完成 GitHub OpenGuard CI [Run 51949628717](https://github.com/mumingce-star/OpenGuard/actions/runs/51949628717)，第 1 轮有效结果 4/4。本地候选包包含 1,125 个跟踪文件，Web 已预构建为 8 件，共 1,691,534 B。复核范围见 [验证记录](VALIDATION.md)。
+
+### 复核一个多生态仓库
+
+下面的命令从项目目录生成带有证据坐标的报告，按相同用途生成分发包，再分别核对内容完整性和分发条件。示例把 MIT 作为拟采用的分发目标，实际使用时请按项目情况选择。
+
+```sh
+python3.12 -B openguard.py scan ./my-project --usage distributed --target-license MIT --format json --output current.json
+python3.12 -B openguard.py bundle ./my-project --usage distributed --target-license MIT --output materials.zip
+python3.12 -B openguard.py verify-bundle materials.zip --format json
+python3.12 -B openguard.py verify-bundle materials.zip --strict
+```
+
+完整性核对覆盖九个成员、内部摘要及跨格式记录。它无法单独确认发布者身份。严格模式还会检查分发就绪状态，阻断时返回 1。需要审查代码变化时，在有完整历史的本地 Git 仓上执行如下命令。
+
+```sh
+python3.12 -B openguard.py diff-gate ./my-project --base HEAD~1 --head HEAD --usage distributed --target-license MIT --pr-comment review.md
+```
+
+## v3.7.0 历史里程碑
 
 离线核验九成员分发包，按扫描时间查看项目变化和豁免到期情况，导出整改工单。Git 变更门禁只读比较两个本地提交，支持生成 PR 评审摘要。
 
@@ -47,10 +81,10 @@ OpenGuard v3.4.0 的工程提交（含全站 Forest-Sage 审阅工作台设计�
 - **离线复用审批结果。** 导出 `openguard-waivers/1` 后，CLI 核对记录和整份文件的 SHA-256，再按适用范围与到期时间匹配。导出文件记录导出时的批准状态。工作台撤回后须重新导出并分发给离线使用者。摘要用于校验完整性，接收方仍需核实清单来源。
 
 - **项目级许可证兼容矩阵引擎（`openguard-license-compatibility/1`）。** 支持 40 种 SPDX 规范标识与 `PROPRIETARY`（支持最长 1000 字符的规范复合表达式），基于确定的规则表给出五态结论（`COMPATIBLE`、`CONDITIONAL`、`REVIEW_REQUIRED`、`INCOMPATIBLE`、`UNKNOWN`）与用途感知规则（`commercial`、`distributed`、`modified`、`network_service`）。采用保守目标解析（`explicit` > 唯一清晰的 `root_package` > 冲突/歧义/未声明保留 `UNKNOWN`）；v2.6.1 加固 Web API 与 CLI 共用根目录许可文件（`LICENSE`/`LICENSE.txt`/`LICENSE.md`/`COPYING`/`COPYING.txt`）只读冲突校验、无目标许可证时对目标无关违规（如商业用途下的 `CC-BY-NC-4.0` 与单组件 `AND` 内部矛盾）输出 `INCOMPATIBLE`、成对 `SPDX AND/OR` 表达式对称规约，以及工作台 `LicenseCompatibilityPanel` 切换试算目标或请求失败时即时清空旧结果。提供只读端点 `GET /api/v1/scans/{scan_id}/license-compatibility`（支持 `?target_license=` 覆盖试算）。
-- **无头离线扫描 CLI（`openguard.py scan`）。** 复用生产五生态 ZIP 流水线、B58 依赖证据和 SBOM 解析。根目录的 `LICENSE`、`LICENSE.txt`、`LICENSE.md`、`COPYING` 与 `COPYING.txt` 复用 `material-claims/4` 原文解析器和同族 Copyleft 冲突规则，保守报告 `UNKNOWN`，产生 0 条 `SUPPORT`。支持本地项目目录与 ZIP。目录打包剪除 19 类噪音目录，ZIP 先完成逐成员安全检查，再按同一排除策略发现根。默认最多遍历 4 层父目录、采纳 16 个根，超限返回 `partial` 并附诊断码。`--single-root` 将依赖扫描限制在顶层。目录输入中的符号链接或其他非普通条目仍会产生覆盖缺口。
+- **无头离线扫描 CLI（`openguard.py scan`）。** 复用生产多生态 ZIP 流水线、B58 依赖证据和 SBOM 解析。根目录的 `LICENSE`、`LICENSE.txt`、`LICENSE.md`、`COPYING` 与 `COPYING.txt` 复用 `material-claims/4` 原文解析器和同族 Copyleft 冲突规则，保守报告 `UNKNOWN`，产生 0 条 `SUPPORT`。支持本地项目目录与 ZIP。目录打包剪除 19 类噪音目录，ZIP 先完成逐成员安全检查，再按同一排除策略发现根。默认最多遍历 4 层父目录、采纳 16 个根，超限返回 `partial` 并附诊断码。`--single-root` 将依赖扫描限制在顶层。目录输入中的符号链接或其他非普通条目仍会产生覆盖缺口。
 - **报告与 CI 门禁。** 无头扫描默认输出 Text。指定 `--format json`、`--format markdown` 或 `--format sarif` 可切换格式，JSON 使用 `openguard-cli-scan/3`，同时给出 `license_compatibility`、`policy_evaluation` 和各自的计数，报告不含宿主机绝对路径。`--output <file>` 独占新建，拒绝覆盖现有文件。支持 `--target-license <SPDX|PROPRIETARY>` 指定目标许可证、`--usage commercial,distributed,modified,network_service` 记录用途、`--fail-on conflict,copyleft,partial,incompatible,policy` 选择门禁。`--fail-on policy` 在整体治理结论为 `BLOCKED` 时触发。退出码 `0` 表示通过选定门禁，`1` 表示命中选定门禁，`2` 表示参数、输入或运行环境错误。
 
-- **五生态离线扫描。** 支持 npm、Python、Go、Rust 和 Java。Go 读取 `go.mod` 与 `go.sum`，Rust 读取 `Cargo.toml` 与 `Cargo.lock` v3/v4，Java 读取 `pom.xml` 与 `gradle.lockfile`。CycloneDX 1.5（JSON/XML）及 SPDX 2.3（JSON/tag-value）按组件声明的身份与版本核对 PURL。动态版本、无法解析的依赖与不能唯一确定的冲突保留为待核查证据。
+- **多生态离线扫描。** 支持 npm、Python、Go、Rust、Java、PHP、.NET 和 C/C++。Go 读取 `go.mod` 与 `go.sum`，Rust 读取 `Cargo.toml` 与 `Cargo.lock` v3/v4，Java 读取 `pom.xml` 与 `gradle.lockfile`。CycloneDX 1.5（JSON/XML）及 SPDX 2.3（JSON/tag-value）按组件声明的身份与版本核对 PURL。动态版本、无法解析的依赖与不能唯一确定的冲突保留为待核查证据。
 - **npm 与 Python 根包。** ZIP 扫描读取已采纳目录内的 `package.json` 和 `pyproject.toml`。同名 npm 依赖只在同目录配对清单与锁。Python 优先采用 PEP 621 的 `[project]`，仅在该表缺失时读取 Poetry 的 `[tool.poetry]`。根包版本缺失、声明为动态或无效时跳过 Python 根包，独立保留已有依赖观察。根包进入同一扫描、正式 Assessment 和 v4 研判。
 - **Cargo 与 Maven 根包。** 已采纳目录内的 `Cargo.toml` 与 `pom.xml` 可绑定明确的根包坐标、版本和 SPDX 声明。LICENSE/COPYING 按目录配对应用根。两个生态的根包均进入 `material-claims/4` 原文定位，也可验证 Copyleft `SPDX_TEXT_CONFLICT`。缺少发行来源绑定时保持 `UNKNOWN`，对应验收产生 0 条 `SUPPORT`。Go 保留依赖证据，`go.mod` 缺少根包版本时不生成推测版本。
 - **依赖与版本证据。** B58 离线观察受支持的清单、锁文件及 SBOM。`GET /api/v1/scans/{scan_id}/dependency-evidence` 和工作台展示依赖来源、文件路径、SHA-256、证据 ID 及版本冲突双方。声明、推断和待补证的版本分别呈现。
@@ -72,7 +106,7 @@ python3.12 openguard.py self-test
 python3.12 openguard.py start
 ```
 
-`verify_package.py` 核对清单中 1,121 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
+`verify_package.py` 核对清单中 1,124 份文件的字节数和 SHA-256。`setup` 默认从 PyPI 安装 [27 项固定依赖](deployment/requirements.lock)。已有匹配平台及 CPython 3.12 的完整 wheelhouse 时，可用 `python3.12 openguard.py setup --offline-wheelhouse /path/to/wheelhouse` 离线安装。wheelhouse 由开发者单独准备。已有满足同一锁文件的 venv 时，可用其解释器运行 `check`、`self-test` 与 `start`。
 
 `self-test` 启动临时回环服务，使用隔离的 `TEST_ONLY` 账户与数据验证 `material-claims/4`、补材引起的 r1→r2 变化、历史 Result 的原字节和评估包下载。本版已复验 37 项自检。自检证据保存在该包的 `runtime/self-tests/`，服务在命令退出前停止。
 
@@ -192,6 +226,7 @@ TASK74B 使用同一固定本机模型（Ollama `0.33.3` 与 `qwen3:4b-instruct-
 - **v3.4.0** 接入 AI 资产离线核验、规则试算、血缘对照和 AI-BOM。已发布并经 PR #15 合入主干。
 - **v3.5.0** 新增源码头与容器清单合规核验，已发布并经 PR #16 合入主干。
 - **v3.6.0** 新增分发包、项目组合治理并更新构建与测试锁，已发布并经 PR #17 合入主干。
-- **v3.7.0** 离线核验九成员分发包，按扫描时间查看项目变化和豁免到期情况，导出整改工单。Git 变更门禁只读比较两个本地提交，支持生成 PR 评审摘要。当前为本地冻结候选。
+- **v3.7.0** 离线核验九成员分发包，按扫描时间查看项目变化和豁免到期情况，导出整改工单。Git 变更门禁只读比较两个本地提交，支持生成 PR 评审摘要。已完成本地冻结。
+- **v3.8.0** 扩展 uv、Poetry、Pipenv、Composer、NuGet 和 vcpkg 的离线解析。工作台可按来源和包生态筛选，并把同一项目根的版本冲突带入组合趋势、整改清单、SARIF、分发包和提交门禁。当前为本地冻结候选。
 
 OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。第三方组件按各自许可归属，见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。
