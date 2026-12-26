@@ -51,7 +51,7 @@ from app.scan_mode import SINGLE_ROOT_PRODUCER, is_single_root
 from app.scanners.container_manifests import ContainerManifestScan
 from app.scanners.source_headers import SourceHeaderScan
 from app.scanners.ecosystem_coordinates import (
-    LOCK_FORMATS, LOCK_PRODUCER, MANIFEST_FORMATS, MANIFEST_PRODUCER, MULTI_ECOSYSTEMS, observation_version,
+    LOCK_FORMATS, LOCK_PRODUCER, MANIFEST_FORMATS, MANIFEST_PRODUCER, MULTI_ECOSYSTEMS, component_family, composer_pin, observation_version,
 )
 
 
@@ -71,6 +71,7 @@ class DependencyConsumerResult:
     manifest_licenses: tuple[ManifestLicenseBinding, ...] = ()
     ai_scan: AIAssetScan | None = None
     dependency_observations: tuple[ObservationMapping, ...] = ()
+    skipped_locks: tuple[ObservationMapping, ...] = ()
     rejected_manifest_licenses: tuple[ManifestLicenseRejection, ...] = ()
     discovery: DiscoveryScope | None = None
     source_header_scan: SourceHeaderScan | None = None
@@ -172,7 +173,8 @@ def _lock_version_conflicts(components: list[Component], evidence: list[Evidence
     for directory, identifier in saved_lock_graph(components, evidence, root).direct:
         direct.setdefault(identifier, set()).add(directory)
     for component in components:
-        if component.version is None or component.ecosystem == "unknown":
+        family = component_family(component)
+        if component.version is None or family == "unknown":
             continue
         version: str | Version = component.version
         if component.ecosystem == "pypi":
@@ -195,7 +197,12 @@ def _lock_version_conflicts(components: list[Component], evidence: list[Evidence
                     versions.setdefault(version, set()).add(evidence_id)
                 continue
             producer = item.producer.name
-            if component.ecosystem in MULTI_ECOSYSTEMS:
+            if family == "composer":
+                version = composer_pin(component, filename, producer, locator)
+                if version is None:
+                    continue
+                group = declared if producer == MANIFEST_PRODUCER else locked
+            elif component.ecosystem in MULTI_ECOSYSTEMS:
                 sources = {MANIFEST_PRODUCER: ("manifest", declared), LOCK_PRODUCER: ("lock", locked)}
                 if producer not in sources:
                     continue
@@ -219,7 +226,7 @@ def _lock_version_conflicts(components: list[Component], evidence: list[Evidence
                 group = declared
             else:
                 continue
-            versions = group.setdefault((directory, component.ecosystem, component.name), {})
+            versions = group.setdefault((directory, family, component.name), {})
             versions.setdefault(version, set()).add(evidence_id)
 
     errors = []
@@ -300,7 +307,7 @@ def build_dependency_plan(
         if state.consumer_result is None:
             fail("dependency_scan_failed", "Dependency scanning failed.")
         lanes = state.consumer_result.lanes
-        observations = state.consumer_result.dependency_observations
+        observations = state.consumer_result.dependency_observations + state.consumer_result.skipped_locks
         mappings = [*(lane.mapping for lane in lanes if lane.mapping is not None), *observations]
         discovery = state.consumer_result.discovery
         omitted = discovery.omitted if discovery is not None else ()

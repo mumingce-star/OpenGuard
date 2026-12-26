@@ -2,7 +2,11 @@
 
 import re
 
+PYTHON_LOCKS = {"uv.lock": "uv", "poetry.lock": "poetry", "Pipfile.lock": "pipfile"}
+NATIVE_MANIFESTS = {"composer.json": "composer-json", "vcpkg.json": "vcpkg"}
 MODERN_FILES = {
+    **PYTHON_LOCKS, **NATIVE_MANIFESTS,
+    "composer.lock": "composer-lock", "packages.lock.json": "nuget-lock",
     "pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn",
     "build.gradle": "gradle-build", "build.gradle.kts": "gradle-build",
 }

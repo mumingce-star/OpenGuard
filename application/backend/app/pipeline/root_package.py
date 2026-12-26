@@ -189,16 +189,18 @@ def collect_python_root_package(session: ReadOnlyScanSession, python_mapping: Py
                    evidence=tuple(sorted([*python_mapping.evidence, *evidence], key=lambda e: e.id))), bindings
 
 
-_OBSERVED_ROOTS = {"Cargo.toml": "cargo", "pom.xml": "maven"}
+_OBSERVED_ROOTS = {"Cargo.toml": "cargo", "pom.xml": "maven", "composer.json": "unknown", "vcpkg.json": "unknown"}
 
 
 def add_observed_root(mapping: ObservationMapping, *, root_digest: str, observed_at: datetime, allow_nested_root=False):
     """Attach a root from the same sealed manifest read as its dependencies."""
+    lock_bindings = tuple(ManifestLicenseBinding(component_id, normalize_license(text, [entry]), entry)
+                          for component_id, text, entry in mapping.license_fields)
     metadata = mapping.root
     path = mapping.source_path.rpartition("/")[2] if allow_nested_root else mapping.source_path
     ecosystem = _OBSERVED_ROOTS.get(path)
     if metadata is None or ecosystem is None:
-        return mapping, ()
+        return mapping, lock_bindings
 
     def identity(prefix, *parts):
         material = json.dumps([root_digest, mapping.source_path, mapping.source_sha256, *parts],
@@ -228,4 +230,4 @@ def add_observed_root(mapping: ObservationMapping, *, root_digest: str, observed
         component_type='application', purl=metadata.purl, evidence_ids=sorted(item.id for item in evidence),
         detected_by=['manifest_parser'], confidence=1.0,
     )
-    return replace(mapping, components=(*mapping.components, root), evidence=(*mapping.evidence, *evidence)), bindings
+    return replace(mapping, components=(*mapping.components, root), evidence=(*mapping.evidence, *evidence)), lock_bindings + bindings

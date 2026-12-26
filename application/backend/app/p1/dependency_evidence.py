@@ -30,10 +30,10 @@ from app.domain.models import (
 from app.p2b._resource_roles import RoleEvidence, _finding
 from app.scanners.dependency_observations import relative_path
 from app.scanners.ecosystem_coordinates import (
-    MANIFEST_FILENAMES, MANIFEST_PRODUCER, MULTI_ECOSYSTEMS, observation_version,
+    MANIFEST_FILENAMES, MANIFEST_PRODUCER, MULTI_ECOSYSTEMS, component_family, composer_pin, observation_version,
 )
 from app.scanners.javascript_manifest import _exact as exact_npm_version
-from app.scanners.modern_dependency_sources import modern_line_location
+from app.scanners.modern_dependency_sources import NATIVE_MANIFESTS, modern_line_location
 from app.scanners.lock_graph import saved_lock_graph
 from app.scanners.python_p0_mapper import _GROUP_LOCATOR, _OPTIONAL_LOCATOR, _REQ_LOCATOR
 from app.security.archive_path import normalize_member_path
@@ -172,7 +172,7 @@ def _file_location(entry: Evidence, source: DependencySource) -> tuple[str | Non
         if not separator or not field:
             return None, ""
         return _safe_path(path, native=True), f"/{field}"
-    if entry.producer.name == MANIFEST_PRODUCER and path.rsplit("/", 1)[-1] not in MANIFEST_FILENAMES.values():
+    if entry.producer.name == MANIFEST_PRODUCER and path.rsplit("/", 1)[-1] not in (*MANIFEST_FILENAMES.values(), *NATIVE_MANIFESTS):
         return None, ""
     if separator and field.startswith("/") and len(field) > 1:
         return _safe_path(path), field
@@ -253,6 +253,8 @@ def _exact_version(component: Component, fact: _Fact) -> str | Version | None:
     if not _role_basis(component, fact) or component.version is None:
         return None
     producer = fact.entry.producer.name
+    if component_family(component) == "composer":
+        return composer_pin(component, fact.path.rsplit("/", 1)[-1], producer, fact.field)
     if component.ecosystem == "pypi" and producer in {_PYTHON, _B58_LOCK}:
         try:
             return Version(component.version)
@@ -322,7 +324,7 @@ def _conflict(
         if fact.source not in sides or fact.path is None or version is None:
             gaps.add("conflict_evidence_incomplete")
             continue
-        scope = (fact.path.rpartition("/")[0], component.ecosystem, component.name)
+        scope = (fact.path.rpartition("/")[0], component_family(component), component.name)
         key = (component.id, scope[0])
         if key not in sides[fact.source]:
             sides[fact.source][key] = _ConflictSide(component, [], scope, version)

@@ -50,9 +50,12 @@ from app.security.errors import IngestionSecurityError
 MAPPER_SCHEMA_VERSION = "b1-python-p0/v1"
 PYTHON_P0_NAMESPACE = uuid.UUID("7d857170-1410-582b-a296-bb0fc9a9f057")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
-_REQ_LOCATOR = re.compile(r"^(?:project\.dependencies|build-system\.requires)\[(\d+)]$")
+_REQ_LOCATOR = re.compile(r"^(?:(?:project\.dependencies|build-system\.requires)\[(\d+)]|tool\.poetry\.dependencies\.[A-Za-z0-9_.-]+)$")
 _OPTIONAL_LOCATOR = re.compile(r"^project\.optional-dependencies\.((?:[A-Za-z0-9._-]|%[0-9A-F]{2})+)\[(\d+)]$")
-_GROUP_LOCATOR = re.compile(r"^dependency-groups\.([A-Za-z0-9._-]+)\[(\d+)]$")
+_GROUP_LOCATOR = re.compile(
+    r"^(?:dependency-groups\.([A-Za-z0-9._-]+)\[(\d+)]|"
+    r"tool\.poetry\.(?:group\.([A-Za-z0-9._-]+)\.dependencies|dev-dependencies)\.[A-Za-z0-9._-]+)$"
+)
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _SENSITIVE = re.compile(r"(?i)(?:api[_-]?key|secret|token|password)\s*[=:]")
 _DIAGNOSTIC_SEVERITY = {
@@ -316,7 +319,7 @@ def _dependency_valid(declaration: PythonDependencyDeclaration, manifests: dict[
                 raise _error()
             if declaration.scope is DependencyScope.DEVELOPMENT:
                 group = _GROUP_LOCATOR.fullmatch(draft.field_locator)
-                if group is None or canonicalize_name(group.group(1)) != declaration.group:
+                if group is None or canonicalize_name(group.group(1) or group.group(3) or "dev") != declaration.group:
                     raise _error()
     if declaration.source_manifest != min((draft.manifest_path for draft in declaration.evidence), key=lambda value: value.encode("utf-8")):
         raise _error()
@@ -343,7 +346,8 @@ def _declaration_sort_key(item: PythonDependencyDeclaration) -> tuple[bytes, ...
     )
 
 
-def map_python_manifest_result(result: PythonManifestParseResult, *, root_digest: str, observed_at: datetime) -> PythonP0MappingResult:
+def map_python_manifest_result(result: PythonManifestParseResult, *, root_digest: str, observed_at: datetime,
+                               separate_roots=False) -> PythonP0MappingResult:
     """Map a parser result without reading files, changing diagnostics, or using clocks."""
     try:
         manifests = _validate_context(result, root_digest, observed_at)
@@ -351,9 +355,12 @@ def map_python_manifest_result(result: PythonManifestParseResult, *, root_digest
             raise _error()
         if tuple(result.dependencies) != tuple(sorted(result.dependencies, key=_declaration_sort_key)):
             raise _error()
+        def scope(item):
+            return item.source_manifest.rpartition("/")[0] if separate_roots else ""
+
         identities = {
             (
-                item.normalized_name, item.scope, item.group, item.extras, item.version_specifier,
+                scope(item), item.normalized_name, item.scope, item.group, item.extras, item.version_specifier,
                 item.marker, item.source_kind, item.direct_reference, item.hashes,
             )
             for item in result.dependencies
@@ -365,6 +372,9 @@ def map_python_manifest_result(result: PythonManifestParseResult, *, root_digest
         seen_locator: dict[tuple[str, int | None, int | None], tuple[str, str]] = {}
         for index, declaration in enumerate(result.dependencies):
             _dependency_valid(declaration, manifests)
+            if separate_roots and any(draft.manifest_path.rpartition("/")[0] != scope(declaration)
+                                      for draft in declaration.evidence):
+                raise _error()
             if len(set(declaration.evidence)) != len(declaration.evidence):
                 raise _error()
             if tuple(declaration.evidence) != tuple(sorted(declaration.evidence, key=lambda value: (value.manifest_path.encode("utf-8"), (value.field_locator or "").encode("utf-8"), value.start_line if value.start_line is not None else -1, value.end_line if value.end_line is not None else -1, value.content_sha256))):
@@ -395,24 +405,31 @@ def map_python_manifest_result(result: PythonManifestParseResult, *, root_digest
                 ids.append(evidence_id)
             evidence_for_declaration[index] = sorted(set(ids))
 
-        components_by_key: dict[tuple[str, str | None], dict[str, object]] = {}
-        component_material_by_id: dict[str, tuple[str, str | None]] = {}
+        components_by_key: dict[tuple[str, str, str | None], dict[str, object]] = {}
+        component_material_by_id = {}
+        namespaces = {}
+        for entry in result.dependencies:
+            namespaces.setdefault(scope(entry), []).append(entry)
         for index, declaration in enumerate(result.dependencies):
-            version = _exact_version(declaration, _conflicted(result.dependencies, declaration))
-            key = (declaration.normalized_name, version)
+            directory = scope(declaration)
+            version = _exact_version(declaration, _conflicted(namespaces[directory], declaration))
+            key = (directory, declaration.normalized_name, version)
             group = components_by_key.setdefault(key, {"declarations": [], "evidence_ids": set()})
             group["declarations"].append(declaration)  # type: ignore[index]
             group["evidence_ids"].update(evidence_for_declaration[index])  # type: ignore[index]
         components: list[Component] = []
-        for (name, version), group in components_by_key.items():
+        for (directory, name, version), group in components_by_key.items():
             declarations = group["declarations"]  # type: ignore[assignment]
             direct_urls = {item.direct_reference for item in declarations if item.source_kind is DependencySourceKind.DIRECT_URL}
             source_url = next(iter(direct_urls)) if len(direct_urls) == 1 and len(direct_urls) == len({item.direct_reference for item in declarations}) and all(item.source_kind is DependencySourceKind.DIRECT_URL for item in declarations) else None
-            component_id = _uuid("cmp", ["component", "v1", root_digest, "pypi", name, version])
+            material = ["component", "v1", root_digest, "pypi", name, version]
+            if directory:
+                material.append(directory)
+            component_id = _uuid("cmp", material)
             prior_material = component_material_by_id.get(component_id)
-            if prior_material is not None and prior_material != (name, version):
+            if prior_material is not None and prior_material != (directory, name, version):
                 raise _error()
-            component_material_by_id[component_id] = (name, version)
+            component_material_by_id[component_id] = (directory, name, version)
             components.append(Component(
                 id=component_id, name=name, version=version, ecosystem="pypi", component_type=ComponentType.LIBRARY,
                 purl=None, source_url=source_url, license_expression_id=None,

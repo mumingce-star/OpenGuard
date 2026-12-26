@@ -29,6 +29,8 @@ MANIFEST_NAMES = {
     "pypi": frozenset({"pyproject.toml"}),
     "cargo": frozenset({"Cargo.toml"}),
     "maven": frozenset({"pom.xml"}),
+    "composer": frozenset({"composer.json"}),
+    "generic": frozenset({"vcpkg.json"}),
 }
 _OBSERVATION_NAMES = frozenset({
     "package-lock.json", "npm-shrinkwrap.json", "go.mod", "go.sum", "Cargo.lock",

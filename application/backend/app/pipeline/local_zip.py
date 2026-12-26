@@ -39,6 +39,7 @@ from app.scanners import (
 from app.scanners.container_manifests import collect_container_manifests
 from app.scanners.dependency_observation_mapper import collect_dependency_observations
 from app.scanners.monorepo_discovery import discover
+from app.scanners.modern_dependency_sources import PYTHON_LOCKS
 from app.scanners.source_headers import collect_source_headers
 
 
@@ -72,11 +73,18 @@ def _consume_dependencies(session: ReadOnlyScanSession, clock: Callable[[], date
 
     scope = discover(session.inventory, single_root=single_root)
     parser_scope = {} if all("/" not in item.relative_path for item in session.inventory.entries) else {"discovery_scope": scope}
+    # Partition before merging declarations. A sibling's exact pin cannot
+    # invalidate this directory's manifest-to-lock comparison.
+    split_python = len(scope.directories) > 1 and any(
+        scope.contains(entry.relative_path) and entry.relative_path.rpartition("/")[2] in PYTHON_LOCKS
+        for entry in session.inventory.entries
+    )
+    options = {"separate_roots": True} if split_python else {}
     try:
         python_mapping = map_python_manifest_result(
-            parse_python_manifests(session, **parser_scope),
+            parse_python_manifests(session, **parser_scope, **options),
             root_digest=session.inventory.root_digest,
-            observed_at=clock(),
+            observed_at=clock(), **options,
         )
         if type(python_mapping) is not PythonP0MappingResult:
             raise TypeError
@@ -111,9 +119,10 @@ def _consume_dependencies(session: ReadOnlyScanSession, clock: Callable[[], date
     notice_reserve = session.remaining_read_bytes - dependency_budget
     python_root_reserve = sum(size for size in python_paths.values() if 0 < size <= 2 * 1024 * 1024)
     observation_time = clock()
+    skipped_locks = []
     observations = collect_dependency_observations(
         session, observation_time, remaining_budget=dependency_budget,
-        reserve_for_existing_root=python_root_reserve if python_mapping is not None else 0,
+        reserve_for_existing_root=python_root_reserve if python_mapping is not None else 0, skipped=skipped_locks,
         discovery_scope=scope,
     )
     dependency_observations, observed_root_licenses = [], []
@@ -141,7 +150,7 @@ def _consume_dependencies(session: ReadOnlyScanSession, clock: Callable[[], date
     return DependencyConsumerResult(
         lanes=(LaneResult("python", python_mapping), LaneResult("javascript", javascript_mapping)),
         manifest_licenses=tuple(root_licenses) + manifest_licenses + tuple(observed_root_licenses),
-        rejected_manifest_licenses=rejected_licenses,
+        rejected_manifest_licenses=rejected_licenses, skipped_locks=tuple(skipped_locks),
         ai_scan=ai_scan,
         dependency_observations=tuple(dependency_observations),
         discovery=scope,
