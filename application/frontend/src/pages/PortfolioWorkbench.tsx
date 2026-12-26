@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { PortfolioTrendsPanel, WaiverTasksPanel } from "./PortfolioActivity";
 import { portfolioPath, scanPath } from "../hooks/useRoute";
 import {
   bundlePortfolioError,
@@ -357,6 +358,12 @@ export function PortfolioOverviewView({
   );
 }
 
+const sections = [
+  { value: "overview", short: "项目总览", label: "项目总览与分发" },
+  { value: "trends", short: "合规趋势", label: "合规趋势与演进" },
+  { value: "waivers", short: "豁免与整改", label: "豁免到期雷达与整改清单" },
+] as const;
+
 export function PortfolioWorkbench({
   query,
   go,
@@ -365,6 +372,17 @@ export function PortfolioWorkbench({
   go: (url: string, restore?: boolean) => void;
 }) {
   const notify = useNotice();
+  const tab = sections.find(item => item.value === query.get("tab"))?.value ?? "overview";
+  const openScan = (scanId: string) => go(scanPath(scanId, "overview", "api", new URLSearchParams({ from: portfolioPath(query) })));
+
+  function activate(index: number) {
+    const next = new URLSearchParams(query);
+    const target = sections[index].value;
+    if (target === "overview") next.delete("tab");
+    else next.set("tab", target);
+    go(portfolioPath(next));
+  }
+
   const queryKey = query.toString();
   const parsed = useMemo(() => portfolioQueryFromSearch(new URLSearchParams(queryKey)), [queryKey]);
 
@@ -375,9 +393,10 @@ export function PortfolioWorkbench({
   const [exporting, setExporting] = useState<PortfolioExportFormat | null>(null);
   const exportAbortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => () => {
-    exportAbortRef.current?.abort();
-  }, []);
+  useEffect(() => {
+    setExporting(null);
+    return () => exportAbortRef.current?.abort();
+  }, [tab]);
 
   const [draft, setDraft] = useState(() => ({
     q: parsed.q ?? "",
@@ -396,6 +415,7 @@ export function PortfolioWorkbench({
   }, [parsed.q, parsed.scope, parsed.risk_tier, parsed.domain]);
 
   useEffect(() => {
+    if (tab !== "overview") return;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -413,7 +433,7 @@ export function PortfolioWorkbench({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [parsed, revision]);
+  }, [parsed, revision, tab]);
 
   function applyFilters(event: FormEvent) {
     event.preventDefault();
@@ -463,8 +483,10 @@ export function PortfolioWorkbench({
       <Header
         eyebrow="组合治理"
         title="项目组合"
-        description="汇总当前账号下已完成扫描记录，跨软件依赖、AI 资产、源码文件头与容器清单统一查看发布就绪状态与风险热点。"
-        action={
+        description="查看各项目的发布风险、扫描变化和待处理事项。"
+        action={tab !== "overview" ? (
+          <button type="button" onClick={() => setRevision(v => v + 1)}>刷新数据</button>
+        ) : (
           <div className="og-actions og-v36-header-actions">
             <button type="button" onClick={() => setRevision(v => v + 1)} disabled={loading}>
               {loading ? "读取中…" : "刷新总览"}
@@ -488,101 +510,121 @@ export function PortfolioWorkbench({
               <span>{exporting === "markdown" ? "导出中…" : "导出组合 Markdown"}</span>
             </button>
           </div>
-        }
+        )}
       />
+      <div role="tablist" aria-label="项目组合视图" className="og-evolution-tabs">
+        {sections.map(({ value, label, short }, index) =>
+          <button key={value} id={"portfolio-" + value} type="button" role="tab" aria-label={label}
+            aria-selected={tab === value} aria-controls="portfolio-content" tabIndex={tab === value ? 0 : -1}
+            onClick={() => activate(index)}
+            onKeyDown={event => {
+              const move = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+              if (!move && event.key !== "Home" && event.key !== "End") return;
+              event.preventDefault();
+              const target = move ? (index + move + sections.length) % sections.length
+                : event.key === "Home" ? 0 : sections.length - 1;
+              activate(target);
+              document.getElementById("portfolio-" + sections[target].value)?.focus();
+            }}><span className="og-tab-wide">{label}</span><span className="og-tab-compact">{short}</span></button>)}
+      </div>
+      <div role="tabpanel" id="portfolio-content" aria-labelledby={"portfolio-" + tab}>
+        {tab === "trends" ? <PortfolioTrendsPanel key={revision} openScan={openScan} />
+          : tab === "waivers" ? <WaiverTasksPanel key={revision} openScan={openScan} />
+          : <>
+            <form className="og-panel og-filters og-v36-filters" onSubmit={applyFilters}>
+              <label className="og-field og-v36-search-field og-search-field">
+                <span>搜索项目、许可证或阻断原因</span>
+                <span className="og-search-control">
+                  <SearchGlyph />
+                  <input
+                    type="search"
+                    value={draft.q}
+                    onChange={event => setDraft(prev => ({ ...prev, q: event.target.value }))}
+                    placeholder="搜索项目名、project_key 或原因代码"
+                  />
+                </span>
+              </label>
 
-      <form className="og-panel og-filters og-v36-filters" onSubmit={applyFilters}>
-        <label className="og-field og-v36-search-field og-search-field">
-          <span>搜索项目、许可证或阻断原因</span>
-          <span className="og-search-control">
-            <SearchGlyph />
-            <input
-              type="search"
-              value={draft.q}
-              onChange={event => setDraft(prev => ({ ...prev, q: event.target.value }))}
-              placeholder="搜索项目名、project_key 或原因代码"
-            />
-          </span>
-        </label>
+              <label className="og-field">
+                <span>聚合范围</span>
+                <select
+                  value={draft.scope}
+                  onChange={event => setDraft(prev => ({ ...prev, scope: event.target.value as PortfolioScope }))}
+                >
+                  <option value="latest">每项目最新扫描</option>
+                  <option value="all">全部历史扫描</option>
+                </select>
+              </label>
 
-        <label className="og-field">
-          <span>聚合范围</span>
-          <select
-            value={draft.scope}
-            onChange={event => setDraft(prev => ({ ...prev, scope: event.target.value as PortfolioScope }))}
-          >
-            <option value="latest">每项目最新扫描</option>
-            <option value="all">全部历史扫描</option>
-          </select>
-        </label>
+              <label className="og-field">
+                <span>风险等级</span>
+                <select
+                  value={draft.risk_tier}
+                  onChange={event => setDraft(prev => ({ ...prev, risk_tier: event.target.value }))}
+                >
+                  <option value="">全部等级</option>
+                  <option value="blocked">阻断</option>
+                  <option value="high">高风险</option>
+                  <option value="medium">中风险</option>
+                  <option value="low">低风险</option>
+                </select>
+              </label>
 
-        <label className="og-field">
-          <span>风险等级</span>
-          <select
-            value={draft.risk_tier}
-            onChange={event => setDraft(prev => ({ ...prev, risk_tier: event.target.value }))}
-          >
-            <option value="">全部等级</option>
-            <option value="blocked">阻断</option>
-            <option value="high">高风险</option>
-            <option value="medium">中风险</option>
-            <option value="low">低风险</option>
-          </select>
-        </label>
+              <label className="og-field">
+                <span>合规域</span>
+                <select
+                  value={draft.domain}
+                  onChange={event => setDraft(prev => ({ ...prev, domain: event.target.value }))}
+                >
+                  <option value="">全部四域</option>
+                  <option value="software">软件依赖</option>
+                  <option value="ai">AI 资产</option>
+                  <option value="source_headers">源码文件头</option>
+                  <option value="containers">容器清单</option>
+                </select>
+              </label>
 
-        <label className="og-field">
-          <span>合规域</span>
-          <select
-            value={draft.domain}
-            onChange={event => setDraft(prev => ({ ...prev, domain: event.target.value }))}
-          >
-            <option value="">全部四域</option>
-            <option value="software">软件依赖</option>
-            <option value="ai">AI 资产</option>
-            <option value="source_headers">源码文件头</option>
-            <option value="containers">容器清单</option>
-          </select>
-        </label>
+              <div className="og-actions og-v36-filter-actions">
+                <button type="button" onClick={resetFilters}>
+                  重置筛选
+                </button>
+                <button type="submit" className="og-primary og-arrow-button">
+                  <span>应用筛选</span>
+                  <ArrowGlyph />
+                </button>
+              </div>
+            </form>
 
-        <div className="og-actions og-v36-filter-actions">
-          <button type="button" onClick={resetFilters}>
-            重置筛选
-          </button>
-          <button type="submit" className="og-primary og-arrow-button">
-            <span>应用筛选</span>
-            <ArrowGlyph />
-          </button>
-        </div>
-      </form>
-
-      {loading ? (
-        <div className="og-v32-card" role="status" aria-live="polite">
-          <p>正在聚合当前账号多项目组合数据…</p>
-        </div>
-      ) : error ? (
-        <Empty title="无法读取项目组合总览" detail={error}>
-          <div className="og-actions">
-            <button type="button" onClick={() => setRevision(v => v + 1)}>
-              重试读取
-            </button>
-            <button type="button" onClick={() => go(portfolioPath())}>
-              重置条件
-            </button>
-          </div>
-        </Empty>
-      ) : page ? (
-        <PortfolioOverviewView
-          page={page}
-          activeFilters={activeFilters}
-          onOpenScan={(scanId, target) => {
-            const detailQuery = new URLSearchParams({ from: portfolioPath(query) });
-            go(scanPath(scanId, target, "api", detailQuery));
-          }}
-          onClearFilters={() => go(portfolioPath())}
-          onNewScan={() => go("/app/new-scan?mode=api")}
-          onPaginate={nextOffset => go(portfolioPath(portfolioSearch({ ...parsed, offset: nextOffset })))}
-        />
-      ) : null}
+            {loading ? (
+              <div className="og-v32-card" role="status" aria-live="polite">
+                <p>正在聚合当前账号多项目组合数据…</p>
+              </div>
+            ) : error ? (
+              <Empty title="无法读取项目组合总览" detail={error}>
+                <div className="og-actions">
+                  <button type="button" onClick={() => setRevision(v => v + 1)}>
+                    重试读取
+                  </button>
+                  <button type="button" onClick={() => go(portfolioPath())}>
+                    重置条件
+                  </button>
+                </div>
+              </Empty>
+            ) : page ? (
+              <PortfolioOverviewView
+                page={page}
+                activeFilters={activeFilters}
+                onOpenScan={(scanId, target) => {
+                  const detailQuery = new URLSearchParams({ from: portfolioPath(query) });
+                  go(scanPath(scanId, target, "api", detailQuery));
+                }}
+                onClearFilters={() => go(portfolioPath())}
+                onNewScan={() => go("/app/new-scan?mode=api")}
+                onPaginate={nextOffset => go(portfolioPath(portfolioSearch({ ...parsed, offset: nextOffset })))}
+              />
+            ) : null}
+          </>}
+      </div>
     </section>
   );
 }

@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from deployment.launcher import (
     ROOT, _install_headless_scan_guard, _read_scan_document, _scan_output,
     _scan_python_ready, _scan_runtime_path, _scan_selection, require_platform,
-    use_package_backend,
+    change_report, use_package_backend, _scan_output_bytes,
 )
 
 _FLAGS = ("strict-baseline-context", "single-root", "upload-sarif", "summary")
@@ -26,6 +26,7 @@ _DEFAULTS = {
     "strict-baseline-context": "false", "fail-on": "", "single-root": "false", "sbom-format": "none",
     "upload-sarif": "false", "sarif-category": "openguard", "summary": "true",
     "output-dir": "", "python-executable": "",
+    "mode": "full", "diff-base": "", "diff-head": "", "pr-comment-path": "",
 }
 _ARTIFACTS = {
     "report-file": "openguard-report.json", "markdown-file": "openguard-summary.md", "sarif-file": "openguard.sarif",
@@ -57,6 +58,13 @@ def _arguments(argv):
             or not _SARIF_CATEGORY.fullmatch(args.sarif_category)
             or args.strict_baseline_context == "true" and not args.baseline):
         raise ActionError("invalid_action_arguments")
+    if args.mode not in {"full", "diff-gate"}:
+        raise ActionError("invalid_action_mode")
+    if args.mode == "diff-gate":
+        if not args.diff_base or not args.diff_head or args.baseline:
+            raise ActionError("invalid_diff_arguments")
+    elif args.diff_base or args.diff_head or args.pr_comment_path:
+        raise ActionError("diff_mode_required")
     return args
 
 
@@ -129,7 +137,8 @@ def _github_file(name, package):
 
 
 def _github_outputs(values):
-    if set(values) != {"exit-code", "overall-decision", *_ARTIFACTS}:
+    expected = {"exit-code", "overall-decision", *_ARTIFACTS}
+    if set(values) not in (expected, expected | {"pr-comment-path"}):
         raise ActionError("invalid_action_control_value")
     return "".join(f"{key}={_control_value(values[key])}\n" for key in sorted(values))
 
@@ -226,7 +235,35 @@ def _scan(args):
     return report, artifacts, _summary(report, version, single) if args.summary == "true" else None
 
 
-def _publish(path, artifacts, summary, control):
+def _changes(args):
+    from app.diff_gate import render_comment, render_diff_gate
+    from app.headless_scan_report import render_report
+    from app.headless_scan_sarif import _package_version
+    from app.sbom_export import export_sbom
+
+    options = argparse.Namespace(
+        target=_path(args.target), base=args.diff_base, head=args.diff_head, changed_files=None,
+        policy=args.policy, waivers=args.waivers, target_license=args.target_license,
+        usage=args.usage, single_root=args.single_root == "true", fail_on=args.fail_on or "blocked",
+    )
+    change = change_report(options)
+    report = change.result
+    comment = render_comment(report)
+    artifacts = {
+        "report-file": render_diff_gate(report, "json"),
+        "markdown-file": comment,
+        "sarif-file": render_report(change.current, "sarif", baseline_report=change.baseline),
+    }
+    for fmt in ("cyclonedx", "spdx"):
+        if args.sbom_format in {fmt, "both"}:
+            artifacts[fmt + "-file"] = export_sbom(
+                change.case.run, fmt, tool_version=_package_version(ROOT),
+                scan_mode="single-root" if options.single_root else "monorepo",
+            ).decode()
+    return report, artifacts, comment if args.summary == "true" else None
+
+
+def _publish(path, artifacts, summary, control, *, comment_path=None):
     from app.headless_scan import _directory_identity, _is_package_runtime, _open_directory
 
     package = _directory_identity(ROOT.stat())
@@ -261,6 +298,7 @@ def _publish(path, artifacts, summary, control):
         # Stage all files through the CLI publisher. Publish the complete set
         # using no-clobber links in the pinned destination directory.
         owned = []
+        external = []
         written_channels = []
         with tempfile.TemporaryDirectory(prefix=".openguard-action-", dir=path) as temporary:
             stage = Path(temporary)
@@ -271,10 +309,18 @@ def _publish(path, artifacts, summary, control):
                     for name in names:
                         os.link(name, name, src_dir_fd=source, dst_dir_fd=directory, follow_symlinks=False)
                         owned.append(name)
+                    if comment_path is not None:
+                        _scan_output_bytes(comment_path, artifacts["markdown-file"].encode(), published=external)
                     for stream, text, prior_size in channels:
                         written_channels.append((stream, prior_size))
                         _append_channel(stream, text)
-                except OSError:
+                except (OSError, ValueError):
+                    for parent, name, info in external:
+                        try:
+                            if os.path.samestat(info, os.stat(name, dir_fd=parent, follow_symlinks=False)):
+                                os.unlink(name, dir_fd=parent)
+                        except FileNotFoundError:
+                            pass
                     # The runner supplies separate append files for this step.
                     # Preserve any earlier bytes if publication cannot finish.
                     for stream, prior_size in reversed(written_channels):
@@ -291,28 +337,39 @@ def _publish(path, artifacts, summary, control):
                         except FileNotFoundError:
                             continue
                     raise
+                finally:
+                    for parent, _, _ in external:
+                        os.close(parent)
 
 
 def main(argv=None) -> int:
     try:
         args = _arguments(argv)
         _validate_python(args.python_executable)
-        _install_headless_scan_guard()
+        _install_headless_scan_guard(allow_local_git=args.mode == "diff-gate")
         use_package_backend()
         output = _output_path(args.output_dir)
-        report, artifacts, summary = _scan(args)
+        extra = {}
+        comment_path = None
+        if args.mode == "diff-gate":
+            report, artifacts, summary = _changes(args)
+            decision = report["decision"]
+            comment_path = _path(args.pr_comment_path) if args.pr_comment_path else output / "openguard-pr-comment.md"
+            extra["pr-comment-path"] = str(comment_path)
+        else:
+            report, artifacts, summary = _scan(args)
+            decision = report["policy_evaluation"]["overall_decision"]
         exit_code = report["policy"]["exit_code"]
-        decision = report["policy_evaluation"]["overall_decision"]
         control = _github_outputs({
-            "exit-code": str(exit_code), "overall-decision": decision,
+            "exit-code": str(exit_code), "overall-decision": decision, **extra,
             **{key: str(output / name) if key in artifacts else "" for key, name in _ARTIFACTS.items()},
         })
-        _publish(output, artifacts, summary, control)
+        _publish(output, artifacts, summary, control, comment_path=comment_path)
         return 0 if args.defer_gate_exit else exit_code
     except (OSError, RuntimeError, ValueError, ImportError, RecursionError) as error:
         if isinstance(error, ActionError):
             code = str(error)
-        elif type(error).__module__ in {"app.headless_scan", "app.sbom_export"}:
+        elif type(error).__module__ in {"app.headless_scan", "app.headless_files", "app.sbom_export"}:
             code = getattr(error, "code", "")
         else:
             code = ""

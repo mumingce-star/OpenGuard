@@ -1,4 +1,17 @@
-# OpenGuard v3.6.0 验证记录
+# OpenGuard v3.7.0 验证记录
+
+工程提交 `cac7f8d0fdc3fbe1e30bd6d911611c8d5367fc85` 已完成 GitHub OpenGuard CI [Run 51944275328](https://github.com/mumingce-star/OpenGuard/actions/runs/51944275328)，第 1 轮有效结果 4/4。工程分支 `feat/v3.7-verify-trends-diffgate`，工作流对象 `d0b3dae0ea7981a5709ad3f4de325cc41f167058`。前后端按独立选择器运行，重复选中的专项只单列结果。
+
+## 版本能力与工程验收
+
+离线核验九成员分发包，按扫描时间查看项目变化和豁免到期情况，导出整改工单。Git 变更门禁只读比较两个本地提交，支持生成 PR 评审摘要。
+
+- 核心 Python 1018/1018，持久化 ZIP 45/45（调度 44、平台 1），Notice 163/163，真实回环自检 37/37。
+- 保留 Bench-v2 原考卷与金标，主例 39/40、断言 184/185、校准 1/1，严重错误 0。可信零候选证明存在时返回 200，删除证明后在隔离对照中返回 503。确定性替身 A2 22/22 适格。真实模型调用 0。
+- 前端 tsc 与 package 206、v31 15、v32 17、v33 12、v33b 6、v34 26、v35 24、v36 18、v37 15、v37-sealed 15、workflow 195。本轮配置 38/38。Google Chrome 159.0.8154.113 导航 9/9，真实工作台 16 个视图均无横向溢出，两个视口实盘下载 6 件。浏览器外部 TCP 与成功 UDP 连接均为 0。
+- 冻结包 1,122 成员，清单预期 1,121/1,121，八件 Web 共 1,677,908 B。冷验从冻结对象重建并解压执行，最终实测与 SHA-256 登记在 `output/releases/v3.7.0/TASK102_RECEIPT.md`。
+
+## v3.6.0 历史验证记录
 
 工程提交 `d6f46b8346718d5b3a2d02a2270eaa8a2ca431f6`，分支 `feat/v3.6-bundle-and-portfolio`。官方 OpenGuard CI Run `51802781321` 与该提交的 push 绑定（Attempt 1 中 Ubuntu / 前端 / Docker 首轮 3/4 通过，`macos-latest` Job `160149618036` 在未分配宿主节点 `runner_id=0/steps=0` 时因托管池容量取消；单次 `rerun-failed-jobs` Attempt 2 后 **4/4 success**），四份原始作业日志精确 checkout 该提交且错误标记均为 0。 [官方运行](https://github.com/mumingce-star/OpenGuard/actions/runs/51802781321)
 
@@ -8,9 +21,11 @@
 
 ## 已签收前后端与红队审计证据
 
-- **TASK98 后端** `3f3c6e0c9d9eb3ee0268a27691647b7fe8a95760`（R2 独立红队验收 `PASS`，闭环全部 9 项发现），证据 7/7（清单 SHA-256 `9e2a46d683c3c3d6bc46edce3db8811d727784ab5f559d7fd9743c12fef127fd`）；`pytest 9.0.3` 隔离环境下核心 Python 975/975、ZIP 44/44、Notice 444/444、自检 37/37、Bench-v2 39/40（断言 184/185、严重错 0）、确定性替身 A2 22/22；真实 ASGI 抓包 10 项。
+- **TASK98 后端** `3f3c6e0c9d9eb3ee0268a27691647b7fe8a95760`（R2 独立红队验收 `PASS`，闭环全部 9 项发现），证据 7/7（清单 SHA-256 `9e2a46d683c3c3d6bc46edce3db8811d727784ab5f559d7fd9743c12fef127fd`）；`pytest 9.0.3` 隔离环境下核心 Python 975/975、ZIP 44/44、Notice 444/444（当时扩大选集）、自检 37/37、Bench-v2 39/40（断言 184/185、严重错 0）、确定性替身 A2 22/22；真实 ASGI 抓包 10 项。
 - **FRONTEND_V3.6 前端** `de04857cb4ef74ce1aa8706adac2dfb54eecbd23`（R2 独立红队验收 `PASS`，闭环全部 7 项发现含空账号 `policy_pass_rate: null`、`WAIVED` 策略、组合导出必选 `Content-Digest` 与原型链安全），证据 17/17（清单 SHA-256 `444486322f1989c51c4457988bcef454cbe057e1c0aecbfab829b100f8951353`）；v36 sealed/live 各 18/18，Google Chrome `159.0.8154.113` 原生沙箱下导航 9/9、桌面 1440×900 与窄屏 320×900 双视口 10/10 全视图（10 张截图，含空账号与真实 ZIP/JSON/Markdown 下载验证）零溢出、搜索框左内边距 42px、零外网请求。
 - **Dependabot 安全升级与保护文件边界**：`pytest 9.0.3`、`vite 8.4.6`、`source-map-js 1.3.0`，零新增运行时依赖；规范 61 项受保护清单中除上述 2 份授权锁文件外，其余 `59/59` 核心保护文件 SHA-256 逐字节一致。
+
+持久化 ZIP（durable ZIP）按调度测试 44 项与跨平台能力测试 1 项合计 45/45。历史 44/44 仅指调度测试。各独立套件分母分别报告。
 
 ## v3.6.0 冻结包洁净冷验
 

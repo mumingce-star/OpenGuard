@@ -27,7 +27,7 @@ import venv
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION = ROOT / 'application'
 RUNTIME = ROOT / 'runtime'
-if sys.argv[1:2] not in (['scan'], ['bundle'], ['portfolio']) and os.environ.get('OPENGUARD_PACKAGE_SELFTEST_ROOT'):
+if sys.argv[1:2] not in (['scan'], ['bundle'], ['portfolio'], ['verify-bundle'], ['diff-gate']) and os.environ.get('OPENGUARD_PACKAGE_SELFTEST_ROOT'):
     _test_root = Path(os.environ['OPENGUARD_PACKAGE_SELFTEST_ROOT'])
     if not _test_root.is_absolute() or not _test_root.resolve().is_relative_to(RUNTIME / 'self-tests'):
         raise RuntimeError('Self-test storage must be inside this package runtime/self-tests')
@@ -460,7 +460,7 @@ def _scan_selection(raw, allowed):
     return tuple(sorted(values))
 
 
-def _install_headless_scan_guard():
+def _install_headless_scan_guard(*, allow_local_git=False):
     blocked = {
         "socket.bind", "socket.connect", "socket.connect_ex", "socket.sendto", "socket.sendmsg",
         "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyname_ex",
@@ -472,6 +472,11 @@ def _install_headless_scan_guard():
     def audit(event, arguments):
         # Async internals may create an unnamed AF_UNIX socketpair; no
         # addressable sockets, name resolution or subprocesses are needed.
+        if allow_local_git and event in {"subprocess.Popen", "os.posix_spawn"}:
+            executable, argv = arguments[:2]
+            if (executable == "/usr/bin/git" and len(argv) >= 10 and argv[1] == "-C"
+                    and argv[9] in {"rev-parse", "diff", "ls-tree", "archive"}):
+                return
         if event in blocked or (event == "socket.__new__" and arguments[1] != socket.AF_UNIX):
             raise PermissionError("headless_scan_network_or_process_denied")
 
@@ -492,7 +497,7 @@ def _scan_runtime_path(path):
     return parts[:len(runtime.parts)] == key(runtime.parts)
 
 
-def _scan_output_bytes(path, payload):
+def _scan_output_bytes(path, payload, *, published=None):
     destination = Path(os.path.abspath(path))
     if platform.system() == "Darwin" and destination.parts[1:2] in {("tmp",), ("var",)}:
         destination = Path("/private") / destination.relative_to("/")
@@ -521,11 +526,38 @@ def _scan_output_bytes(path, payload):
         try:
             with os.fdopen(handle, "wb") as output:
                 output.write(payload)
+            if published is not None:
+                info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+                published.append((os.dup(parent), destination.name, info))
             os.link(name, destination.name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
         finally:
             os.unlink(name, dir_fd=parent)
     finally:
         os.close(parent)
+
+
+def _publish_reports(path, text, extra_path, extra_bytes):
+    """Create both reports exclusively. Roll back only links created by this call."""
+    published = []
+    try:
+        if extra_path is not None:
+            _scan_output_bytes(extra_path, extra_bytes, published=published)
+        if path is None:
+            sys.stdout.write(text)
+        else:
+            _scan_output_bytes(path, text.encode("utf-8"), published=published)
+    except (OSError, ValueError):
+        for directory, name, info in reversed(published):
+            try:
+                live = os.stat(name, dir_fd=directory, follow_symlinks=False)
+                if os.path.samestat(info, live):
+                    os.unlink(name, dir_fd=directory)
+            except FileNotFoundError:
+                pass
+        raise
+    finally:
+        for directory, _, _ in published:
+            os.close(directory)
 
 
 def _scan_output(path, text):
@@ -581,7 +613,7 @@ def _reexec_scan_with_runtime(raw_scan_args, *, subcommand="scan"):
 def _read_scan_document(raw_path, limit, loader, error_code):
     if raw_path is None:
         return None
-    from app.headless_scan import (
+    from app.headless_files import (
         HeadlessScanError, _absolute_path, _directory_identity, _is_package_runtime, _open_directory, _open_member,
     )
 
@@ -701,6 +733,81 @@ def _run_headless_scan(args, raw_scan_args):
     except Exception:
         # Do not copy filesystem or parser exception messages to stderr.
         code = "headless_scan_failed"
+    print("ERROR: " + code, file=sys.stderr)
+    return 2
+
+
+def change_report(args):
+    from app.diff_gate import FAIL_ON, MAX_FILES_BYTES, diff_gate, parse_changed_files
+    from app.licenses.compatibility import normalize_target_license
+    from app.policy.models import MAX_POLICY_FILE_BYTES, MAX_WAIVER_FILE_BYTES, load_policy_document, load_waiver_bundle
+
+    uses = ("commercial", "distributed", "modified", "network_service")
+    selected = _scan_selection(args.usage, set(uses) | {"training", "redistributed_assets"})
+    usage = {key: key in selected for key in uses}
+    usage.update({key: True for key in ("training", "redistributed_assets") if key in selected})
+    policy = _read_scan_document(args.policy or None, MAX_POLICY_FILE_BYTES, load_policy_document, "invalid_policy")
+    waivers = _read_scan_document(args.waivers or None, MAX_WAIVER_FILE_BYTES, load_waiver_bundle, "invalid_waivers")
+    paths = _read_scan_document(args.changed_files, MAX_FILES_BYTES, parse_changed_files, "invalid_changed_files")
+    return diff_gate(
+        Path(args.target), package_root=ROOT, base=args.base, head=args.head, changed_files=paths,
+        usage=usage, target_license=normalize_target_license(args.target_license or None),
+        policy=policy, waivers=waivers, fail_on=_scan_selection(args.fail_on, FAIL_ON),
+        now=datetime.now(timezone.utc), single_root=args.single_root,
+    )
+
+
+def _run_diff_gate(args, raw_args):
+    if bool(args.changed_files) == bool(args.base or args.head) or bool(args.base) != bool(args.head):
+        print("ERROR: invalid_diff_arguments", file=sys.stderr)
+        return 2
+    if not _scan_python_ready():
+        try:
+            _reexec_scan_with_runtime(raw_args, subcommand="diff-gate")
+        except (OSError, RuntimeError):
+            pass
+        print("ERROR: scan_requires_locked_python", file=sys.stderr)
+        return 2
+    _install_headless_scan_guard(allow_local_git=not args.changed_files)
+    try:
+        use_package_backend()
+        from app.diff_gate import render_comment, render_diff_gate
+        from app.headless_files import HeadlessScanError
+    except (ImportError, RuntimeError, ValueError, OSError):
+        print("ERROR: headless_scan_backend_unavailable", file=sys.stderr)
+        return 2
+    try:
+        report = change_report(args).result
+        comment = render_comment(report).encode() if args.pr_comment is not None else None
+        _publish_reports(args.output, render_diff_gate(report, args.format), args.pr_comment, comment)
+        return report["policy"]["exit_code"]
+    except HeadlessScanError as exc:
+        code = exc.code if exc.code.isascii() and exc.code.replace("_", "").isalnum() else "diff_gate_failed"
+    except FileExistsError:
+        code = "scan_output_exists"
+    except (OSError, RuntimeError, ValueError, RecursionError):
+        code = "diff_gate_failed"
+    print("ERROR: " + code, file=sys.stderr)
+    return 2
+
+
+def _run_verification(args):
+    _install_headless_scan_guard()
+    try:
+        use_package_backend()
+        from app.cli import verify_bundle_command
+        from app.headless_files import HeadlessScanError
+    except (ImportError, OSError, RuntimeError):
+        print("ERROR: verifier_unavailable", file=sys.stderr)
+        return 2
+    try:
+        return verify_bundle_command(args, read_document=_read_scan_document, write_output=_scan_output, stdout=sys.stdout)
+    except HeadlessScanError:
+        code = "invalid_bundle_input"
+    except FileExistsError:
+        code = "scan_output_exists"
+    except (OSError, ValueError):
+        code = "scan_output_path_rejected"
     print("ERROR: " + code, file=sys.stderr)
     return 2
 
@@ -837,8 +944,26 @@ def _load_portfolio_report_json(raw: bytes) -> dict:
     return data
 
 
+def _task_format(args):
+    if not args.export_tasks:
+        if args.tasks_format:
+            raise ValueError("tasks_output_required")
+        return None
+    if args.output and os.path.abspath(args.output) == os.path.abspath(args.export_tasks):
+        raise ValueError("duplicate_output")
+    if args.tasks_format:
+        return args.tasks_format
+    extension = Path(args.export_tasks).suffix.casefold()
+    if extension not in {".csv", ".md", ".json"}:
+        raise ValueError("invalid_task_format")
+    return {".csv": "csv", ".md": "markdown", ".json": "json"}[extension]
+
+
 def _run_headless_portfolio(args, raw_args):
     try:
+        tasks_format = _task_format(args)
+        if not 1 <= args.expiring_within <= 365:
+            raise ValueError("invalid_expiring_within")
         uses = ("commercial", "distributed", "modified", "network_service")
         ai_uses = ("commercial", "training", "redistributed_assets", "distributed")
         selected = _scan_selection(args.usage, set(uses) | set(ai_uses))
@@ -871,6 +996,7 @@ def _run_headless_portfolio(args, raw_args):
         from app.headless_scan_report import build_report
         from app.licenses.compatibility import normalize_target_license
         from app.policy.models import MAX_POLICY_FILE_BYTES, MAX_WAIVER_FILE_BYTES, load_policy_document, load_waiver_bundle
+        from app.portfolio_trends import remediation_tasks, render_tasks, snapshot, waiver_radar
         from app.portfolio_compliance import (
             MAX_PORTFOLIO_MANIFEST_BYTES,
             MAX_PORTFOLIO_PROJECTS,
@@ -914,6 +1040,7 @@ def _run_headless_portfolio(args, raw_args):
 
         entries: list[dict] = []
         reports_by_key: dict[str, dict] = {}
+        local_scan_ids = {}
         ai_usage_obj = UsageDeclaration(**{name: True for name in ai_uses if name in selected})
 
         for idx, spec in enumerate(scan_specs, 1):
@@ -934,6 +1061,7 @@ def _run_headless_portfolio(args, raw_args):
             entry = summarize_project_report(doc, project_key=pkey, project_name=pname, source_type=case.kind)
             entries.append(entry)
             reports_by_key[entry["project_key"]] = doc
+            local_scan_ids[entry["project_key"]] = case.run.id
 
         for idx, rpath in enumerate(report_paths, 1):
             doc = _read_scan_document(rpath, MAX_PORTFOLIO_REPORT_BYTES, _load_portfolio_report_json, "invalid_portfolio_report")
@@ -949,16 +1077,26 @@ def _run_headless_portfolio(args, raw_args):
             reports_by_key[entry["project_key"]] = doc
 
         portfolio = aggregate_portfolio(entries, dedup_mode="all_scans", fail_on=fail_on)
+        task_bytes = None
+        if tasks_format or args.waivers:
+            history = [
+                snapshot({**entry, "scan_id": local_scan_ids.get(entry["project_key"])},
+                         reports_by_key[entry["project_key"]])
+                for entry in entries
+            ]
+            radar = waiver_radar(history, waiver_bundle, within_days=args.expiring_within)
+            if args.waivers:
+                portfolio["waivers_expiring"] = radar
+            if tasks_format:
+                tasks = remediation_tasks(history, radar)
+                task_bytes = render_tasks(tasks, tasks_format)
         if args.format == "markdown":
             text = render_portfolio_markdown(portfolio)
         elif args.format == "sarif":
             text = render_portfolio_sarif(portfolio, reports_by_key)
         else:
             text = json.dumps(portfolio, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-        if args.output is None:
-            sys.stdout.write(text)
-        else:
-            _scan_output(args.output, text)
+        _publish_reports(args.output, text, args.export_tasks, task_bytes)
         return portfolio["policy"]["exit_code"]
     except HeadlessScanError as error:
         code = error.code
@@ -974,7 +1112,7 @@ def _run_headless_portfolio(args, raw_args):
 
 def main(argv=None):
     arguments = list(sys.argv[1:] if argv is None else argv)
-    parser_class = _ScanArgumentParser if arguments[:1] in (['scan'], ['bundle'], ['portfolio']) else argparse.ArgumentParser
+    parser_class = _ScanArgumentParser if arguments[:1] in (['scan'], ['bundle'], ['portfolio'], ['verify-bundle'], ['diff-gate']) else argparse.ArgumentParser
     parser = parser_class(description='OpenGuard包内独立TEST_ONLY部署，不接入旧业务数据。')
     sub=parser.add_subparsers(dest='command',required=True)
     setup_parser=sub.add_parser('setup',help='创建包内私有venv并安装固定依赖')
@@ -1001,6 +1139,25 @@ def main(argv=None):
     scan.add_argument('--target-license', default=None)
     scan.add_argument('--policy', metavar='JSON', help='本地组织策略文件')
     scan.add_argument('--waivers', metavar='JSON', help='工作台导出的本地豁免清单')
+    diff = sub.add_parser('diff-gate', help='离线比较 Git 提交或按路径清单核对受影响的风险')
+    diff.add_argument('target', metavar='REPO')
+    diff.add_argument('--base', metavar='REF')
+    diff.add_argument('--head', metavar='REF')
+    diff.add_argument('--changed-files', metavar='FILE')
+    diff.add_argument('--format', choices=('text', 'json', 'markdown'), default='text')
+    diff.add_argument('--output', metavar='FILE')
+    diff.add_argument('--pr-comment', metavar='FILE')
+    diff.add_argument('--target-license')
+    diff.add_argument('--usage', default='')
+    diff.add_argument('--fail-on', default='blocked')
+    diff.add_argument('--policy', metavar='JSON')
+    diff.add_argument('--waivers', metavar='JSON')
+    diff.add_argument('--single-root', action='store_true')
+    verify = sub.add_parser('verify-bundle', help='离线检查九份分发材料与就绪结论')
+    verify.add_argument('bundle', metavar='ZIP')
+    verify.add_argument('--format', choices=('text', 'json'), default='text')
+    verify.add_argument('--strict', action='store_true', help='阻断风险或缺少上游全文时返回 1')
+    verify.add_argument('--output', metavar='FILE', help='独占新建校验结果文件')
     bundle = sub.add_parser('bundle', help='离线生成确定性合规分发归档包 ZIP')
     bundle.add_argument('target')
     bundle.add_argument('--output', required=True, metavar='ZIP', help='输出合规分发归档包 ZIP 路径')
@@ -1014,6 +1171,9 @@ def main(argv=None):
     bundle.add_argument('--fail-on-blocked', action='store_true', help='若归档结论为 BLOCKED 则返回退出码 1')
     portfolio = sub.add_parser('portfolio', help='离线多项目组合合规治理与聚合报告')
     portfolio.add_argument('targets', nargs='*')
+    portfolio.add_argument('--export-tasks', metavar='FILE', help='独占新建 .json、.md 或 .csv 整改清单')
+    portfolio.add_argument('--tasks-format', choices=('json', 'markdown', 'csv'))
+    portfolio.add_argument('--expiring-within', type=int, default=30, metavar='DAYS')
     portfolio.add_argument('--manifest', metavar='JSON', help='项目组合清单 JSON 文件')
     portfolio.add_argument('--reports', nargs='*', default=[], metavar='JSON', help='汇总既有 openguard-cli-scan/3 报告 JSON')
     portfolio.add_argument('--format', choices=('json', 'markdown', 'sarif'), default='json')
@@ -1027,6 +1187,10 @@ def main(argv=None):
     args=parser.parse_args(arguments)
     if args.command == 'scan':
         return _run_headless_scan(args, arguments[1:])
+    if args.command == 'diff-gate':
+        return _run_diff_gate(args, arguments[1:])
+    if args.command == 'verify-bundle':
+        return _run_verification(args)
     if args.command == 'bundle':
         return _run_headless_bundle(args, arguments[1:])
     if args.command == 'portfolio':

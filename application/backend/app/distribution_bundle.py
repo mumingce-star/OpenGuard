@@ -285,7 +285,7 @@ def _render_third_party_notices(
     lines.append("------------------------------------------------------------------------")
     safe_files = [
         (path, raw)
-        for path, raw in sorted(license_files.items())
+        for path, raw in sorted((license_files or {}).items())
         if _safe_path(path) is not None and isinstance(raw, (bytes, bytearray)) and len(raw) > 0
     ]
     if not safe_files:
@@ -524,7 +524,7 @@ def build_distribution_bundle_preview(
     *,
     tool_version: str,
     scan_mode: str,
-    license_files: Mapping[str, bytes] = (),
+    license_files: Mapping[str, bytes] | None = None,
     ai_overview: dict | None = None,
     source_headers_report: dict | None = None,
     container_overview: dict | None = None,
@@ -545,7 +545,7 @@ def build_distribution_bundle_preview(
         upstream_text_missing_count=len(missing),
     )
     verified_root_files = sum(
-        1 for path, raw in license_files.items()
+        1 for path, raw in (license_files or {}).items()
         if _safe_path(path) is not None and isinstance(raw, (bytes, bytearray)) and len(raw) > 0
     )
     verified_copyrights = sum(
@@ -595,7 +595,7 @@ def build_distribution_bundle_zip(
     *,
     tool_version: str,
     scan_mode: str,
-    license_files: Mapping[str, bytes] = (),
+    license_files: Mapping[str, bytes] | None = None,
     baseline_report: dict | None = None,
     ai_overview: dict | None = None,
     source_headers_report: dict | None = None,
@@ -621,7 +621,7 @@ def build_distribution_bundle_zip(
         document,
         tool_version=tool_version,
         readiness=readiness,
-        license_files=license_files,
+        license_files=license_files or {},
         source_headers_report=sh_ov,
         ai_overview=ai_ov,
         container_overview=ct_ov,
@@ -679,15 +679,22 @@ def build_distribution_bundle_zip(
             "verified_copyright_notice_count": verified_copyrights,
             "upstream_text_missing_count": len(missing),
         },
-        "members": [
-            {
-                "path": name,
-                "size_bytes": len(content_files[name]),
-                "sha256": hashlib.sha256(content_files[name]).hexdigest(),
-            }
-            for name in sorted(content_files)
-        ],
     })
+    # Bind the identity and counts inside the SARIF invocation as well as the manifest.
+    # This projection is specific to bundles. Stand-alone SARIF and both BOMs keep their wire formats.
+    manifest["scan_id"] = run.id
+    sarif = json.loads(sarif_bytes)
+    properties = sarif["runs"][0]["invocations"][0]["properties"]
+    manifest["sarif_result_count"] = len(sarif["runs"][0]["results"])
+    properties.update(
+        bundle_scan_id=run.id, bundle_summary=manifest["summary"],
+        bundle_notices_sha256=hashlib.sha256(notices_bytes).hexdigest(),
+    )
+    content_files["findings.sarif.json"] = _canonical_json_bytes(sarif)
+    manifest["members"] = [
+        {"path": name, "size_bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+        for name, blob in sorted(content_files.items())
+    ]
     manifest_bytes = _canonical_json_bytes(manifest)
 
     all_hashed = {**content_files, "COMPLIANCE_MANIFEST.json": manifest_bytes}

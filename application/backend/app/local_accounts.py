@@ -382,7 +382,7 @@ class LocalAccountGateway:
             private_read = scope["method"] == "GET" and bool(
                 re.fullmatch(
                     r"/api/v1/scans/[^/]+/(?:compliance-diff|sbom|sarif|ai-compliance|source-headers|container-compliance|distribution-bundle)"
-                    r"|/api/v1/portfolio/(?:overview|export)",
+                    r"|/api/v1/portfolio/(?:overview|export|trends|waivers-expiring|remediation-tasks)",
                     scope["path"],
                 )
             )

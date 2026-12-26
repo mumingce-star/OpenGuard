@@ -270,6 +270,23 @@ def _write_error(error: IngestionSecurityError, stream: TextIO) -> None:
     stream.write(f"{error.code}:{error.reason}\n")
 
 
+def verify_bundle_command(args, *, read_document, write_output, stdout: TextIO) -> int:
+    """Run the independent verifier without loading the scanner or its dependency graph."""
+    from app.bundle_verifier import MAX_ARCHIVE_BYTES, render_verification, verify_bundle
+
+    raw = read_document(args.bundle, MAX_ARCHIVE_BYTES, bytes, "invalid_bundle_input")
+    result = verify_bundle(raw, strict=args.strict)
+    if args.format == "json":
+        text = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    else:
+        text = render_verification(result)
+    if args.output is None:
+        stdout.write(text)
+    else:
+        write_output(args.output, text)
+    return 0 if result["ok"] else 1
+
+
 def main(
     arguments: Sequence[str] | None = None,
     *,

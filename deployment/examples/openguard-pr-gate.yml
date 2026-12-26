@@ -1,4 +1,5 @@
-# Copy this example into the downstream repository after the v3.0.0 tag is published.
+# Default: offline comparison of the two checked-out PR commits.
+# Set the repository variable OPENGUARD_MODE to full for the original v3.0.0 scan.
 name: OpenGuard PR gate
 on:
   pull_request:
@@ -7,6 +8,7 @@ permissions:
   # If enabling upload-sarif for a trusted job, grant security-events: write.
 jobs:
   openguard:
+    if: vars.OPENGUARD_MODE == 'full'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -35,3 +37,29 @@ jobs:
             ${{ steps.openguard.outputs.sarif-file }}
             ${{ steps.openguard.outputs.cyclonedx-file }}
             ${{ steps.openguard.outputs.spdx-file }}
+
+  changed-scope:
+    if: vars.OPENGUARD_MODE != 'full'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: mumingce-star/OpenGuard@feat/v3.7-verify-trends-diffgate
+        id: changes
+        with:
+          mode: diff-gate
+          diff-base: ${{ github.event.pull_request.base.sha }}
+          diff-head: ${{ github.event.pull_request.head.sha }}
+          usage: distributed
+          fail-on: blocked,conflict,incompatible,policy
+          pr-comment-path: ${{ runner.temp }}/openguard-pr-comment.md
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.changes.outputs.pr-comment-path != '' }}
+        with:
+          name: openguard-changes
+          path: |
+            ${{ steps.changes.outputs.report-file }}
+            ${{ steps.changes.outputs.pr-comment-path }}
+            ${{ steps.changes.outputs.sarif-file }}
