@@ -32,6 +32,7 @@ from app.portfolio_compliance import (
     render_portfolio_markdown,
     summarize_project_report,
 )
+from app.portfolio_trends import PRIORITIES, remediation_tasks, render_tasks, snapshot, trends, waiver_radar
 from app.sbom_export import LIMIT_ERROR, SbomExportError
 from app.scan_mode import is_single_root
 from app.scan_report_safety import public_workbench_text, redact_workbench_values
@@ -40,6 +41,9 @@ from app.scanners.monorepo_discovery import uses_scoped_projection
 DISTRIBUTION_BUNDLE_PATH = "/api/v1/scans/{scan_id}/distribution-bundle"
 PORTFOLIO_OVERVIEW_PATH = "/api/v1/portfolio/overview"
 PORTFOLIO_EXPORT_PATH = "/api/v1/portfolio/export"
+PORTFOLIO_TRENDS_PATH = "/api/v1/portfolio/trends"
+PORTFOLIO_WAIVERS_PATH = "/api/v1/portfolio/waivers-expiring"
+PORTFOLIO_TASKS_PATH = "/api/v1/portfolio/remediation-tasks"
 
 _CACHE = "private, no-store"
 _CSP = "sandbox allow-downloads; default-src 'none'; base-uri 'none'; form-action 'none'"
@@ -139,20 +143,22 @@ def _portfolio_project_key(run, source: str, searchable: bool) -> tuple[str, str
     return f"scan:{run.id}", run.id
 
 
-def _build_account_portfolio(
+def _account_reports(
     request: Request,
     *,
     root_license_reader,
     scope: str,
     target_license: str | None,
     policy_version_id: str | None,
-) -> dict:
+    collect_history: bool = False,
+    project: str | None = None,
+):
     scans = request.app.state.scan_api_service
     registry = scans._registry
     policy, waivers, now = _policy_inputs(getattr(request.app.state, "policy_service", None), policy_version_id)
     dedup_mode = "latest_per_project" if scope == "latest" else "all_scans"
 
-    entries: list[dict] = []
+    entries = []
     seen_latest_keys: set[str] = set()
     considered_completed = 0
     after: str | None = None
@@ -174,6 +180,13 @@ def _build_account_portfolio(
                 considered_completed += 1
                 source, searchable = public_source(run)
                 pkey, pname = _portfolio_project_key(run, source, searchable)
+                if not public_workbench_text(pkey):
+                    pkey, pname = "private:" + sha256(pkey.encode()).hexdigest(), "已脱敏项目"
+                if project is not None and pkey != project:
+                    if examined >= MAX_PORTFOLIO_SCANS_EXAMINED:
+                        truncated = True
+                        break
+                    continue
                 if dedup_mode == "latest_per_project":
                     if pkey in seen_latest_keys:
                         if examined >= MAX_PORTFOLIO_SCANS_EXAMINED:
@@ -190,17 +203,11 @@ def _build_account_portfolio(
                     waivers=waivers,
                     now=now,
                 )
-                entries.append(
-                    summarize_project_report(
-                        doc,
-                        project_key=pkey,
-                        project_name=pname,
-                        scan_id=run.id,
-                        source_type=run.project.source_type.value,
-                        source=source,
-                        created_at=utc(run.created_at),
-                    )
+                entry = summarize_project_report(
+                    doc, project_key=pkey, project_name=pname, scan_id=run.id,
+                    source_type=run.project.source_type.value, source=source, created_at=utc(run.created_at),
                 )
+                entries.append(snapshot(entry, doc) if collect_history else entry)
                 if examined >= MAX_PORTFOLIO_SCANS_EXAMINED:
                     truncated = True
                     break
@@ -210,7 +217,15 @@ def _build_account_portfolio(
     except ScanRegistryError:
         raise workbench_error(503, "portfolio_storage_unavailable", "扫描存储暂不可用，请稍后重试。") from None
 
-    portfolio = aggregate_portfolio(entries, dedup_mode=dedup_mode)
+    return entries, waivers, now, considered_completed, truncated
+
+
+def _build_account_portfolio(request, *, root_license_reader, scope, target_license, policy_version_id):
+    entries, _, _, considered_completed, truncated = _account_reports(
+        request, root_license_reader=root_license_reader, scope=scope,
+        target_license=target_license, policy_version_id=policy_version_id,
+    )
+    portfolio = aggregate_portfolio(entries, dedup_mode="latest_per_project" if scope == "latest" else "all_scans")
     portfolio["summary"]["total_scans_considered"] = considered_completed
     portfolio["summary"]["scans_limit_reached"] = truncated
     return portfolio
@@ -227,6 +242,22 @@ def _matches_domain(project: dict, domain: str) -> bool:
     if domain == "containers":
         return m["container_manifest_count"] > 0
     return True
+
+
+def _bounded_query(params, key, default, maximum):
+    value = params.get(key, str(default))
+    if not 1 <= len(value) <= 3 or not value.isascii() or not value.isdecimal() or not 1 <= int(value) <= maximum:
+        raise workbench_error(422, "invalid_argument", f"请将 {key} 设为 1 至 {maximum} 的整数。")
+    return int(value)
+
+
+def _portfolio_response(payload, *, fmt="json", attachment=False):
+    data = render_tasks(payload, fmt)
+    media, suffix = {"json": ("application/json", "json"), "csv": ("text/csv", "csv"),
+                     "markdown": ("text/markdown", "md")}[fmt]
+    return document_response(data, media_type=media + "; charset=utf-8", cache=_CACHE,
+                             filename=f"openguard-remediation-tasks.{suffix}" if attachment else None,
+                             content_security_policy=_CSP)
 
 
 def router(root_license_reader=None):
@@ -416,5 +447,52 @@ def router(root_license_reader=None):
             filename=fname if attachment else None,
             content_security_policy=_CSP,
         )
+
+    def history(request, *, all_scans=False, project=None):
+        portfolio_limit.check()
+        return _account_reports(
+            request, root_license_reader=root_license_reader, scope="all" if all_scans else "latest",
+            target_license=None, policy_version_id=None, collect_history=True, project=project,
+        )
+
+    @routes.get(PORTFOLIO_TRENDS_PATH, response_class=Response)
+    def portfolio_trends(request: Request):
+        params = account_query(request, {"project", "limit_points"})
+        limit = _bounded_query(params, "limit_points", 50, 500)
+        key = params.get("project")
+        if key is not None and (len(key) > 512 or public_workbench_text(key) is None):
+            raise workbench_error(422, "invalid_argument", "请选择有效的项目。")
+        entries, _, _, _, truncated = history(request, all_scans=True, project=key)
+        payload = trends(entries, project=key, limit_points=limit)
+        return _portfolio_response(payload | {"scans_limit_reached": truncated})
+
+    @routes.get(PORTFOLIO_WAIVERS_PATH, response_class=Response)
+    def portfolio_waivers(request: Request):
+        params = account_query(request, {"within_days"})
+        days = _bounded_query(params, "within_days", 30, 365)
+        entries, waivers, now, _, truncated = history(request)
+        payload = waiver_radar(entries, waivers, within_days=days, now=now)
+        return _portfolio_response(payload | {"scans_limit_reached": truncated})
+
+    @routes.get(PORTFOLIO_TASKS_PATH, response_class=Response)
+    def portfolio_tasks(request: Request):
+        params = account_query(request, {"format", "severity", "include_expiring_waivers", "within_days",
+                                         "domain", "priority", "download"})
+        days = _bounded_query(params, "within_days", 30, 365)
+        fmt = params.get("format", "json")
+        include = params.get("include_expiring_waivers", "true")
+        severity = params.get("severity", "all")
+        domain, priority = params.get("domain"), params.get("priority")
+        if (fmt not in {"json", "markdown", "csv"} or include not in {"true", "false"}
+                or severity not in {"all", "blocked", "review"}
+                or (domain is not None and domain not in _DOMAINS | {"waivers"})
+                or (priority is not None and priority not in PRIORITIES)):
+            raise workbench_error(422, "invalid_argument", "请核对清单格式、优先级和合规域。")
+        download = query_download(params)
+        entries, waivers, now, _, truncated = history(request)
+        radar = waiver_radar(entries, waivers, within_days=days, now=now) if include == "true" else None
+        payload = remediation_tasks(entries, radar, severity=severity, domain=domain, priority=priority)
+        payload["scans_limit_reached"] = truncated
+        return _portfolio_response(payload, fmt=fmt, attachment=download or fmt != "json")
 
     return routes

@@ -779,6 +779,7 @@ def create_app(
         DISTRIBUTION_BUNDLE_PATH,
         PORTFOLIO_EXPORT_PATH,
         PORTFOLIO_OVERVIEW_PATH,
+        PORTFOLIO_TRENDS_PATH, PORTFOLIO_WAIVERS_PATH, PORTFOLIO_TASKS_PATH,
         router as bundle_portfolio_router,
     )
     from app.api.sarif import API_PATH as sarif_path, router as sarif_router
@@ -797,6 +798,7 @@ def create_app(
         if request.method == "GET" and getattr(request.scope.get("route"), "path", None) in {
             compliance_diff_path, sbom_path, sarif_path, AI_COMPLIANCE_PATH, SOURCE_HEADERS_PATH,
             CONTAINER_COMPLIANCE_PATH, DISTRIBUTION_BUNDLE_PATH, PORTFOLIO_OVERVIEW_PATH, PORTFOLIO_EXPORT_PATH,
+            PORTFOLIO_TRENDS_PATH, PORTFOLIO_WAIVERS_PATH, PORTFOLIO_TASKS_PATH,
         }:
             response.headers["Cache-Control"] = "private, no-store"
         elif (request.url.path.startswith(("/api/v1/policies", "/api/v1/waivers"))

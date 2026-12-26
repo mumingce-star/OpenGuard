@@ -341,6 +341,14 @@ def render_portfolio_markdown(portfolio: dict) -> str:
         lines.extend(["", "## 跨项目高频热点", ""])
         for h in portfolio["hotspots"][:10]:
             lines.append(f"- `{_md_cell(h['domain'])}` / `{_md_cell(h['code'])}`：涉及 `{h['affected_projects']}` 个项目（共 `{h['total_occurrences']}` 次）")
+    if radar := portfolio.get("waivers_expiring"):
+        lines.extend(["", f"## 豁免到期雷达（{radar['within_days']} 天）", ""])
+        for item in radar["items"]:
+            component = item["component"]
+            label = _md_cell(component["name"]) + "@" + _md_cell(component["version"])
+            lines.append(f"- {label} · {item['status']} · {item['expires_at']}")
+        if not radar["items"]:
+            lines.append("当前没有已批准的豁免。")
     return redact_report_credentials("\n".join(lines) + "\n")
 
 
@@ -402,4 +410,6 @@ def render_portfolio_sarif(
             }
         ],
     }
+    if radar := portfolio.get("waivers_expiring"):
+        envelope["runs"][0]["properties"]["waivers_expiring"] = radar
     return json.dumps(envelope, ensure_ascii=False, indent=2, sort_keys=True) + "\n"

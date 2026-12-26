@@ -858,8 +858,26 @@ def _load_portfolio_report_json(raw: bytes) -> dict:
     return data
 
 
+def _task_format(args):
+    if not args.export_tasks:
+        if args.tasks_format:
+            raise ValueError("tasks_output_required")
+        return None
+    if args.output and os.path.abspath(args.output) == os.path.abspath(args.export_tasks):
+        raise ValueError("duplicate_output")
+    if args.tasks_format:
+        return args.tasks_format
+    extension = Path(args.export_tasks).suffix.casefold()
+    if extension not in {".csv", ".md", ".json"}:
+        raise ValueError("invalid_task_format")
+    return {".csv": "csv", ".md": "markdown", ".json": "json"}[extension]
+
+
 def _run_headless_portfolio(args, raw_args):
     try:
+        tasks_format = _task_format(args)
+        if not 1 <= args.expiring_within <= 365:
+            raise ValueError("invalid_expiring_within")
         uses = ("commercial", "distributed", "modified", "network_service")
         ai_uses = ("commercial", "training", "redistributed_assets", "distributed")
         selected = _scan_selection(args.usage, set(uses) | set(ai_uses))
@@ -892,6 +910,7 @@ def _run_headless_portfolio(args, raw_args):
         from app.headless_scan_report import build_report
         from app.licenses.compatibility import normalize_target_license
         from app.policy.models import MAX_POLICY_FILE_BYTES, MAX_WAIVER_FILE_BYTES, load_policy_document, load_waiver_bundle
+        from app.portfolio_trends import remediation_tasks, render_tasks, snapshot, waiver_radar
         from app.portfolio_compliance import (
             MAX_PORTFOLIO_MANIFEST_BYTES,
             MAX_PORTFOLIO_PROJECTS,
@@ -935,6 +954,7 @@ def _run_headless_portfolio(args, raw_args):
 
         entries: list[dict] = []
         reports_by_key: dict[str, dict] = {}
+        local_scan_ids = {}
         ai_usage_obj = UsageDeclaration(**{name: True for name in ai_uses if name in selected})
 
         for idx, spec in enumerate(scan_specs, 1):
@@ -955,6 +975,7 @@ def _run_headless_portfolio(args, raw_args):
             entry = summarize_project_report(doc, project_key=pkey, project_name=pname, source_type=case.kind)
             entries.append(entry)
             reports_by_key[entry["project_key"]] = doc
+            local_scan_ids[entry["project_key"]] = case.run.id
 
         for idx, rpath in enumerate(report_paths, 1):
             doc = _read_scan_document(rpath, MAX_PORTFOLIO_REPORT_BYTES, _load_portfolio_report_json, "invalid_portfolio_report")
@@ -970,6 +991,20 @@ def _run_headless_portfolio(args, raw_args):
             reports_by_key[entry["project_key"]] = doc
 
         portfolio = aggregate_portfolio(entries, dedup_mode="all_scans", fail_on=fail_on)
+        if tasks_format or args.waivers:
+            history = [
+                snapshot({**entry, "scan_id": local_scan_ids.get(entry["project_key"])},
+                         reports_by_key[entry["project_key"]])
+                for entry in entries
+            ]
+            radar = waiver_radar(history, waiver_bundle, within_days=args.expiring_within)
+            if args.waivers:
+                portfolio["waivers_expiring"] = radar
+            if tasks_format:
+                tasks = remediation_tasks(history, radar)
+                if args.output and os.path.lexists(args.output):
+                    raise FileExistsError
+                _scan_output_bytes(args.export_tasks, render_tasks(tasks, tasks_format))
         if args.format == "markdown":
             text = render_portfolio_markdown(portfolio)
         elif args.format == "sarif":
@@ -1040,6 +1075,9 @@ def main(argv=None):
     bundle.add_argument('--fail-on-blocked', action='store_true', help='若归档结论为 BLOCKED 则返回退出码 1')
     portfolio = sub.add_parser('portfolio', help='离线多项目组合合规治理与聚合报告')
     portfolio.add_argument('targets', nargs='*')
+    portfolio.add_argument('--export-tasks', metavar='FILE', help='独占新建 .json、.md 或 .csv 整改清单')
+    portfolio.add_argument('--tasks-format', choices=('json', 'markdown', 'csv'))
+    portfolio.add_argument('--expiring-within', type=int, default=30, metavar='DAYS')
     portfolio.add_argument('--manifest', metavar='JSON', help='项目组合清单 JSON 文件')
     portfolio.add_argument('--reports', nargs='*', default=[], metavar='JSON', help='汇总既有 openguard-cli-scan/3 报告 JSON')
     portfolio.add_argument('--format', choices=('json', 'markdown', 'sarif'), default='json')
