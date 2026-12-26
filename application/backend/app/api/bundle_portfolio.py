@@ -1,4 +1,4 @@
-"""Account-isolated Compliance Distribution Bundle and Portfolio Governance APIs (v3.6.0)."""
+"""Account-isolated distribution, portfolio, trends and waiver exports."""
 
 from __future__ import annotations
 
@@ -159,7 +159,7 @@ def _account_reports(
     dedup_mode = "latest_per_project" if scope == "latest" else "all_scans"
 
     entries = []
-    seen_latest_keys: set[str] = set()
+    latest_at = {}
     considered_completed = 0
     after: str | None = None
     examined = 0
@@ -188,12 +188,14 @@ def _account_reports(
                         break
                     continue
                 if dedup_mode == "latest_per_project":
-                    if pkey in seen_latest_keys:
+                    # list_runs paginates by time DESC and scan_id ASC. Keep ties for the
+                    # new views so their latest point matches the timeline's final ID.
+                    if pkey in latest_at and (not collect_history or latest_at[pkey] != run.created_at):
                         if examined >= MAX_PORTFOLIO_SCANS_EXAMINED:
                             truncated = True
                             break
                         continue
-                    seen_latest_keys.add(pkey)
+                    latest_at[pkey] = run.created_at
                 license_files = _read_root_licenses_strict(run, root_license_reader)
                 doc = _project_run_document(
                     run,

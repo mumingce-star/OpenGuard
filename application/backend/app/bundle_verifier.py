@@ -121,8 +121,10 @@ def _read_manifest(files):
             or not re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.+-]+)?", doc["tool_version"])
             or doc["scan_mode"] not in {"single-root", "monorepo", "not-recorded"}
             or doc["policy_decision"] not in {"PASS", "REVIEW_REQUIRED", "BLOCKED", "WAIVED", "UNKNOWN"}
-            or set(summary) != _COUNTS or any(type(n) is not int or n < 0 for n in summary.values())
-            or not isinstance(doc["usage"], dict) or any(type(b) is not bool for b in doc["usage"].values())
+            or not isinstance(summary, dict) or set(summary) != _COUNTS or any(type(n) is not int or n < 0 for n in summary.values())
+            or not isinstance(doc["usage"], dict)
+            or set(doc["usage"]) != {"commercial", "distributed", "modified", "network_service"}
+            or any(type(b) is not bool for b in doc["usage"].values())
             or not isinstance(doc["members"], list)
             or sorted(doc["members"], key=lambda v: v["path"]) != expected):
         raise ValueError("manifest")
@@ -179,6 +181,11 @@ def _notices_valid(files, doc):
     if not notices.endswith("\n") or "\x00" in notices or "\r" in notices:
         return False
     header, missing, expected = _notice_items(notices)
+    headings = ("一、项目根目录已提取许可证原件", "二、源码文件已提取版权与 SPDX 头声明")
+    if (not header.startswith("=" * 72 + "\nOpenGuard THIRD_PARTY_NOTICES")
+            or any("\n" + heading + "\n" not in header for heading in headings)
+            or header.index(headings[0]) >= header.index(headings[1])):
+        return False
     counts = doc["summary"]
     n = counts["upstream_text_missing_count"]
     if (f"输入根摘要：{doc['input']['root_digest']}\n" not in header
@@ -210,6 +217,39 @@ def _properties(rows):
     if len(values) != len(rows):
         raise ValueError("duplicate_property")
     return values
+
+
+def _part_matches(row, package):
+    props = _properties(row["properties"])
+    comment = _document(package["comment"])
+    ref = row["bom-ref"]
+    if ref.startswith("component-"):
+        component_type = props["openguard:component_type"]
+        if component_type not in {"application", "library", "framework", "runtime", "unknown"}:
+            return False
+        expected = {"runtime": "platform", "unknown": "library"}.get(component_type, component_type)
+        if (comment["openguard:component_type"] != component_type
+                or props["openguard:ecosystem"] != comment["openguard:ecosystem"]):
+            return False
+    elif ref.startswith("ai-"):
+        expected = {"model": "machine-learning-model", "dataset": "data"}[props["openguard:ai:asset_type"]]
+        if package["primaryPackagePurpose"] != "OTHER":
+            return False
+    elif ref.startswith("container-"):
+        expected = "container"
+        if package["primaryPackagePurpose"] != "CONTAINER":
+            return False
+    else:
+        return False
+    labels = row.get("licenses", [])
+    if not isinstance(labels, list) or len(labels) > 1:
+        return False
+    expression = labels[0].get("expression") if labels else None
+    if labels and not expression:
+        name = labels[0]["license"]["name"]
+        if name != (comment.get("openguard:source_license_label") or comment.get("openguard:ai:license")):
+            return False
+    return row["type"] == expected and package["licenseDeclared"] == (expression or "NOASSERTION")
 
 
 def _machine_documents_valid(files, doc):
@@ -251,6 +291,9 @@ def _machine_documents_valid(files, doc):
             or sum(k.startswith("ai-") for k in coordinates) != counts["ai_asset_count"]
             or sum(k.startswith("container-") for k in coordinates) > counts["container_image_count"]):
         return False
+    by_ref = {row["SPDXID"][8:]: row for row in spdx["packages"]}
+    if not all(_part_matches(row, by_ref[row["bom-ref"]]) for row in parts):
+        return False
     # Aggregate CDX snapshots and dynamic container references have no corresponding SPDX package.
     edges = set()
     identifiers = coordinates.keys() | {root["bom-ref"]}
@@ -289,6 +332,22 @@ def _machine_documents_valid(files, doc):
             or props["overall_decision"] != doc["policy_decision"]
             or props["usage"] != doc["usage"] or props["target_license"] != doc["target_license"]):
         return False
+    if ("scan_id" in doc or "bundle_scan_id" in props) and "sarif_result_count" not in doc:
+        return False
+    if "sarif_result_count" in doc:
+        if (type(doc["sarif_result_count"]) is not int or len(run["results"]) != doc["sarif_result_count"]
+                or props["bundle_notices_sha256"] != sha256(files[_NOTICES]).hexdigest()):
+            return False
+    codes = {row["ruleId"] for row in run["results"] if row.get("baselineState") != "absent"}
+    required_rules = {
+        "source_header_conflict_count": {"SOURCE_HEADER_CONFLICT"},
+        "conflict_count": {"OG-VERSION-CONFLICT"},
+        "copyleft_count": {"OG-COPYLEFT-STRONG", "OG-COPYLEFT-WEAK"},
+        "incompatible_count": {"OG-COMPAT-INCOMPATIBLE", "OG-COMPAT-PAIRWISE-CONFLICT"},
+        "ai_conflict_count": {"AI_LICENSE_CONFLICT"},
+    }
+    if any(counts[key] and not codes.intersection(allowed) for key, allowed in required_rules.items()):
+        return False
     # v3.6 carries the two input digests. Later writers also bind the run and all counters.
     if "scan_id" in doc or "bundle_scan_id" in props:
         if doc["scan_id"] != props["bundle_scan_id"] or counts != props["bundle_summary"]:
@@ -326,7 +385,10 @@ def verify_bundle(raw: bytes, *, strict: bool = False) -> dict:
 
     try:
         names, files = _read_archive(raw)
-    except (BadZipFile, DeflateError, OSError, EOFError, ValueError, RuntimeError, OverflowError,
+    except (BadZipFile, DeflateError) as error:
+        record(0, "CHECKSUM_MISMATCH" if isinstance(error, DeflateError) or "CRC" in str(error) else "UNSAFE_ARCHIVE")
+        return result
+    except (OSError, EOFError, ValueError, RuntimeError, OverflowError,
             IngestionSecurityError, struct.error, NotImplementedError):
         record(0, "UNSAFE_ARCHIVE")
         return result

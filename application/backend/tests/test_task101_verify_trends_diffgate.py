@@ -103,10 +103,12 @@ def test_verifier_governance_and_legacy_documents(tmp_path):
         files = {key: zf.read(key) for key in zf.namelist()}
     manifest = json.loads(files["COMPLIANCE_MANIFEST.json"])
     manifest.pop("scan_id")
+    manifest.pop("sarif_result_count")
     files["COMPLIANCE_MANIFEST.json"] = json.dumps(manifest).encode()
     sarif = json.loads(files["findings.sarif.json"])
     props = sarif["runs"][0]["invocations"][0]["properties"]
     props.pop("bundle_summary")
+    props.pop("bundle_notices_sha256")
     props.pop("bundle_scan_id")
     files["findings.sarif.json"] = json.dumps(sarif).encode()
     assert verify_bundle(rehash(files))["ok"]
@@ -476,3 +478,45 @@ def test_diff_action_rejects_input_shaping(tmp_path, history_repo):
     case = subprocess.run([sys.executable, "-B", PROJECT / "deployment/action_runner.py"],
                           cwd=PROJECT, env=env, capture_output=True)
     assert case.returncode == 2 and not (tmp_path / "openguard-action-artifacts").exists()
+
+
+@pytest.fixture(scope="module")
+def with_risks(tmp_path_factory):
+    root = tmp_path_factory.mktemp("conflicts")
+    archive, output = root / "code.zip", root / "distribution.zip"
+    archive.write_bytes(packed(npm_files({"widget": "GPL-3.0-only"}) | {
+        "src/driver.py": "# SPDX-License-Identifier: MIT\n# SPDX-License-Identifier: GPL-3.0-only",
+        "Dockerfile": "FROM ubuntu:latest\nRUN apt-get install -y git\n",
+        "models/demo/config.json": '{"model_type":"llama","license":"mit"}',
+        "models/demo/README.md": "---\nlicense: apache-2.0\n---\n# Model\n",
+    }))
+    cli("bundle", archive, "--usage", "distributed", "--output", output)
+    assert verify_bundle(output.read_bytes())["ok"]
+    with ZipFile(output) as zf:
+        return {key: zf.read(key) for key in zf.namelist()}
+
+
+@pytest.mark.parametrize("attack", ["change_type", "change_license", "remove_section", "drop_results"])
+def test_resealed_semantic_substitutions(with_risks, attack):
+    files = with_risks.copy()
+    if attack == "change_type":
+        key = "sbom.cyclonedx.json"
+        doc = json.loads(files[key])
+        doc["components"][0]["type"] = "application"
+        files[key] = json.dumps(doc).encode()
+    elif attack == "change_license":
+        key = "sbom.spdx.json"
+        doc = json.loads(files[key])
+        doc["packages"][0]["licenseDeclared"] = "0BSD"
+        files[key] = json.dumps(doc).encode()
+    elif attack == "remove_section":
+        key = "THIRD_PARTY_NOTICES.txt"
+        files[key] = files[key].replace("一、项目根目录已提取许可证原件".encode(), b"---")
+    else:
+        key = "findings.sarif.json"
+        doc = json.loads(files[key])
+        results = doc["runs"][0]["results"]
+        assert results
+        results.clear()
+        files[key] = json.dumps(doc).encode()
+    assert not verify_bundle(rehash(files))["ok"]

@@ -52,10 +52,14 @@ def _domain_findings(doc):
     ai = doc.get("ai_compliance") or {}
     policy = doc.get("policy_evaluation") or {}
     ai_paths = {key: set(paths) for key, paths in doc.get("ai_paths", {}).items()}
+    blocked_ai = {row["resource_id"] for row in policy.get("ai_asset_decisions") or ()
+                  if row["decision"] == "BLOCKED"}
     for row in ai.get("findings", ()):
         paths = tuple(sorted({loc["file_path"] for loc in row["locations"] if _safe_path(loc.get("file_path"))}))
         ai_paths.setdefault(row["asset_id"], set()).update(paths)
         flags = ("blocked", "conflict") if row["code"] == "AI_LICENSE_CONFLICT" else ()
+        if flags and row["asset_id"] in blocked_ai:
+            flags += ("policy",)
         yield Finding(AI, row["code"], row["name"], paths, row["message"],
                       "比对模型卡、数据集卡与原始许可声明，核对使用及分发条件。", flags)
     for row in policy.get("ai_asset_decisions") or ():

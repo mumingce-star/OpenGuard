@@ -256,7 +256,7 @@ def diff_gate(target: Path, *, package_root: Path, base: str | None, head: str |
         case, current = _scan(root, package_root, usage, target_license, policy, waivers, single_root, now)
         result = _compare(None, current, set(changed_files), fail_on, {})
         return ChangeReport(result, case, current, None)
-    if not (root / ".git").exists():
+    if not (root / ".git").exists() or (root / ".git").is_symlink():
         raise HeadlessScanError("invalid_git_directory")
     try:
         old, new = _resolve(root, base), _resolve(root, head)

@@ -685,7 +685,11 @@ def build_distribution_bundle_zip(
     manifest["scan_id"] = run.id
     sarif = json.loads(sarif_bytes)
     properties = sarif["runs"][0]["invocations"][0]["properties"]
-    properties.update(bundle_scan_id=run.id, bundle_summary=manifest["summary"])
+    manifest["sarif_result_count"] = len(sarif["runs"][0]["results"])
+    properties.update(
+        bundle_scan_id=run.id, bundle_summary=manifest["summary"],
+        bundle_notices_sha256=hashlib.sha256(notices_bytes).hexdigest(),
+    )
     content_files["findings.sarif.json"] = _canonical_json_bytes(sarif)
     manifest["members"] = [
         {"path": name, "size_bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
