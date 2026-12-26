@@ -4,7 +4,7 @@ OpenGuard 是面向开发团队的本地优先开源合规与证据溯源工作�
 
 本包提供本机 `TEST_ONLY` 运行环境。版本和产品树见 [VERSION.json](VERSION.json)，文件校验见 [FILE_HASHES.json](FILE_HASHES.json)，实测范围见 [VALIDATION.md](VALIDATION.md)。这是本地里程碑，远程发布状态以 `VERSION.json` 为准。
 
-## v3.6.0 本地冻结
+## v3.6.0 历史里程碑
 
 OpenGuard v3.6.0 的工程提交（`d6f46b8346718d5b3a2d02a2270eaa8a2ca431f6`）已通过官方 OpenGuard CI（[Run 51802781321](https://github.com/mumingce-star/OpenGuard/actions/runs/51802781321) `4/4 success`，Attempt 1 `3/4` 后 `macos-latest` 因托管池容量取消 `runner_id=0/steps=0`，单次 `rerun-failed-jobs` Attempt 2 全绿）。八份预构建 Web 产物共 1,503,502 B，独立终验状态见版本元数据。 [验证记录](VALIDATION.md)
 
@@ -117,6 +117,23 @@ docker run --rm --network none --security-opt no-new-privileges openguard:local 
   /opt/openguard-venv/bin/python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json
 ```
 
+### 分发校验、整改清单与提交门禁
+
+```sh
+python3.12 -B openguard.py bundle ./my-project --output materials.zip
+python3.12 -B openguard.py verify-bundle materials.zip --strict --format json
+python3.12 -B openguard.py portfolio ./api ./web-client --export-tasks tasks.csv
+python3.12 -B openguard.py portfolio ./api --waivers waivers.json --expiring-within 30
+python3.12 -B openguard.py diff-gate ./my-project --base HEAD~1 --head HEAD \
+  --usage distributed --fail-on blocked,conflict,incompatible,policy --pr-comment review.md
+```
+
+`verify-bundle` 仅需标准库，离线核对归档安全、九份材料、摘要、扫描身份、上游原文待补清单和双 SBOM / SARIF。普通模式验证包内一致性，`--strict` 还会拦截阻断风险与待补原文。确认发布者身份时请向独立渠道核对整包 SHA-256。退出码 0 为通过，1 为材料或门禁未通过，2 为输入输出或参数错误。文件输出均要求新路径。
+
+`diff-gate` 只读解析本地已有的两份提交，默认用 `blocked` 阻断。也可用 `--changed-files paths.txt` 查看当前目录与逐行相对路径关联的发现。该模式仅提供当前范围，历史增减需要两个提交。Action 默认使用 `full`，`mode: diff-gate` 需要 `diff-base` 和 `diff-head`，`pr-comment-path` 指定评审摘要新文件，详见 [工作流示例](deployment/examples/openguard-pr-gate.yml)。
+
+项目组合按同一账号的项目标识归并。上传 ZIP 使用同名快照，历史扫描在当前策略口径下比较。整改导出支持 `.json`、`.md` 和 `.csv`，也可用 `--tasks-format` 显式指定格式。到期雷达使用 UTC 时点，CLI 仅读取所提供的豁免导出文件。
+
 ### 从扫描到报告
 
 1. 上传待审查项目的 ZIP。可用 `samples/is-number-7.0.0-derived.zip` 熟悉流程，并声明商业使用、分发或修改等实际用途。
@@ -164,6 +181,8 @@ TASK74B 使用同一固定本机模型（Ollama `0.33.3` 与 `qwen3:4b-instruct-
 - **v3.1.0** 完成工作台、导航和 DevOps 改进，已公开发布并经 PR #11 收编至受保护主分支。
 - **v3.2.0** 已公开发版并完成受保护主分支收编，引入多根证据投影、在线 SARIF、策略审计和归档索引。
 - **v3.3.0** 扩展锁文件扫描、单根切换、大仓检索和工作台表达。已完成公开发布和主干收编。
-- **v3.4.0** 接入 AI 资产离线核验、规则试算、血缘对照和 AI-BOM。本地冻结待独立重打包与终验。
+- **v3.4.0** 接入 AI 资产离线核验、规则试算、血缘对照和 AI-BOM。已发布并经 PR #15 合入主干。
+- **v3.5.0** 新增源码头与容器清单合规核验，已发布并经 PR #16 合入主干。
+- **v3.6.0** 新增分发包、项目组合治理并更新构建与测试锁，已发布并经 PR #17 合入主干。
 
 OpenGuard 自有代码采用 [Apache-2.0](LICENSE)。第三方组件按各自许可归属，见 [RESOURCE_USAGE.md](RESOURCE_USAGE.md)。

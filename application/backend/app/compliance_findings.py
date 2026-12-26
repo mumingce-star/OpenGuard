@@ -51,7 +51,7 @@ def evidence_paths(row):
 def _domain_findings(doc):
     ai = doc.get("ai_compliance") or {}
     policy = doc.get("policy_evaluation") or {}
-    ai_paths = {}
+    ai_paths = {key: set(paths) for key, paths in doc.get("ai_paths", {}).items()}
     for row in ai.get("findings", ()):
         paths = tuple(sorted({loc["file_path"] for loc in row["locations"] if _safe_path(loc.get("file_path"))}))
         ai_paths.setdefault(row["asset_id"], set()).update(paths)

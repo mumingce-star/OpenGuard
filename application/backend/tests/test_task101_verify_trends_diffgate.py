@@ -343,3 +343,136 @@ def test_task101_live_capture(gateway, tmp_path):
     if path := os.environ.get("OPENGUARD_TASK101_CAPTURE"):
         Path(path).write_text(json.dumps({"empty": empty, "responses": actual, "downloads": downloads},
                                        ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+
+def git(repo, *args):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_ALLOW_PROTOCOL="file", GIT_TERMINAL_PROMPT="0", GIT_CONFIG_GLOBAL=os.devnull)
+    return subprocess.check_output(
+        ["git", "-C", repo, "-c", "user.name=Offline Fixture", "-c", "user.email=gate@example.com",
+         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+        env=env, timeout=30,
+    ).decode().strip()
+
+
+def commit(repo, files, message):
+    for name, data in files.items():
+        path = repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data)
+    git(repo, "add", "--all")
+    git(repo, "commit", "--quiet", "-m", message)
+    return git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture(scope="module")
+def history_repo(tmp_path_factory):
+    repo = tmp_path_factory.mktemp("gate")
+    git(repo, "init", "--quiet")
+    base = commit(repo, npm_files({"existing": "MIT"}) | {
+        "legacy/Dockerfile": "FROM python:latest\n",
+    }, "Start with an existing finding")
+    change = npm_files({"existing": "MIT", "widget": "GPL-3.0-only"}) | {
+        "src/tool.py": "# SPDX-License-Identifier: MIT\n# SPDX-License-Identifier: GPL-3.0-only\n",
+        "Dockerfile": "FROM ubuntu:latest\nRUN apt-get install -y git\n",
+        "models/demo/README.md": "---\nlicense: apache-2.0\n---\n# Model\n",
+        "models/demo/config.json": '{"model_type":"llama","license":"mit"}',
+    }
+    head = commit(repo, change, "Introduce all four domains")
+    docs = commit(repo, {"docs/guide.md": "Usage examples\n"}, "Documentation only")
+    return repo, base, head, docs
+
+
+def test_diff_gate_git_all_domains_and_silent_documentation(history_repo, tmp_path):
+    repo, base, head, docs = history_repo
+    comment = tmp_path / "comment.md"
+    common = ("diff-gate", repo, "--format", "json", "--usage", "distributed", "--target-license", "MIT")
+    result = cli(*common, "--base", base, "--head", head, "--pr-comment", comment, code=1)
+    payload = json.loads(result.stdout)
+    assert payload["schema"] == "openguard-diff-gate/1" and payload["decision"] == "BLOCKED"
+    assert [row["name"] for row in payload["introduced_dependencies"]] == ["widget"]
+    assert payload["affected_domains"] == ["ai", "containers", "software", "source_headers"]
+    codes = {row["issue_code"] for row in payload["new_findings"]}
+    assert {"SOURCE_HEADER_CONFLICT", "AI_LICENSE_CONFLICT", "CONTAINER_IMAGE_UNPINNED",
+            "LICENSE_INCOMPATIBLE"} <= codes
+    assert payload["unchanged_findings_count"] > 0
+    text = comment.read_text()
+    assert all(name in text for name in ("widget", "src/tool.py", "Dockerfile", "config.json", "<details>"))
+    assert not any(s in text for s in ("\r", str(tmp_path), str(repo), "legacy/Dockerfile"))
+    clean = json.loads(cli(*common, "--base", head, "--head", docs, "--fail-on", "new_findings").stdout)
+    assert clean["decision"] == "PASS" and not clean["new_findings"] and not clean["introduced_dependencies"]
+    assert clean["changed_files"] == ["docs/guide.md"]
+    resolved = json.loads(cli(*common, "--base", docs, "--head", base).stdout)
+    assert resolved["resolved_findings"] and not resolved["new_findings"]
+    assert git(repo, "status", "--porcelain") == "" and git(repo, "rev-parse", "HEAD") == docs
+
+
+@pytest.mark.parametrize("ref", ["--upload-pack=wrong", "HEAD:package.json", "HEAD..HEAD", "-h", "a\nb", "HEAD@{1}"])
+def test_diff_ref_rejected_before_scan(history_repo, tmp_path, ref):
+    repo, _, head, _ = history_repo
+    dest = tmp_path / "comment.md"
+    result = cli("diff-gate", repo, "--base=" + ref, "--head", head, "--pr-comment", dest, code=2)
+    assert not dest.exists() and b"Traceback" not in result.stderr and str(repo).encode() not in result.stderr
+
+
+def test_changed_files_only_scopes_and_multi_output_rollback(history_repo, tmp_path):
+    repo = history_repo[0]
+    paths = tmp_path / "paths.txt"
+    paths.write_text("src/tool.py\n")
+    common = ("diff-gate", repo, "--changed-files", paths, "--format", "json")
+    result = json.loads(cli(*common, code=1).stdout)
+    assert result["comparison_mode"] == "changed_files" and result["affected_domains"] == ["source_headers"]
+    assert result["introduced_dependencies"] == [] and len(result["new_findings"]) == 1
+    paths.write_text("../escape\n")
+    cli(*common, code=2)
+    paths.write_text("docs/guide.md\n")
+    assert json.loads(cli(*common).stdout)["decision"] == "PASS"
+    other = tmp_path / "must-not-survive.md"
+    cli(*common, "--pr-comment", other, "--output", paths, code=2)
+    assert not other.exists() and paths.read_text() == "docs/guide.md\n"
+
+
+def test_export_ignores_cannot_hide_findings(tmp_path):
+    git(tmp_path, "init", "--quiet")
+    commit(tmp_path, npm_files({}), "Start")
+    commit(tmp_path, {".gitattributes": "hidden.py export-ignore\n",
+                      "hidden.py": "# SPDX-License-Identifier: GPL-3.0-only\n"}, "Filtered entry")
+    result = cli("diff-gate", tmp_path, "--base", "HEAD~1", "--head", "HEAD", code=2)
+    assert b"git_archive_content_mismatch" in result.stderr
+
+
+def test_diff_action_publishes_real_git_evidence_and_defers_exit(tmp_path, history_repo):
+    repo, base, head, _ = history_repo
+    out = tmp_path / "step.out"
+    summary = tmp_path / "step.md"
+    comment = tmp_path / "review.md"
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("INPUT_", "GITHUB_"))}
+    env.update(INPUT_MODE="diff-gate", INPUT_DIFF_BASE=base, INPUT_DIFF_HEAD=head, INPUT_USAGE="distributed",
+               INPUT_TARGET=str(repo), INPUT_PR_COMMENT_PATH=str(comment), INPUT_SBOM_FORMAT="both",
+               GITHUB_OUTPUT=str(out), GITHUB_STEP_SUMMARY=str(summary), RUNNER_TEMP=str(tmp_path))
+    command = [sys.executable, "-B", PROJECT / "deployment/action_runner.py"]
+    result = subprocess.run(command + ["--defer-gate-exit"], cwd=PROJECT, env=env, capture_output=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    values = dict(line.split("=", 1) for line in out.read_text().splitlines())
+    assert values["exit-code"] == "1" and values["overall-decision"] == "BLOCKED"
+    assert Path(values["pr-comment-path"]).samefile(comment)
+    assert summary.read_bytes() == comment.read_bytes() == Path(values["markdown-file"]).read_bytes()
+    assert "widget" in comment.read_text() and str(repo) not in comment.read_text()
+    assert json.loads(Path(values["report-file"]).read_bytes())["head"] == head
+    assert json.loads(Path(values["spdx-file"]).read_bytes())["spdxVersion"] == "SPDX-2.3"
+    assert json.loads(Path(values["cyclonedx-file"]).read_bytes())["specVersion"] == "1.5"
+    assert json.loads(Path(values["sarif-file"]).read_bytes())["version"] == "2.1.0"
+    test_dir = tmp_path / "again"
+    result = subprocess.run(command + ["--output-dir", test_dir], cwd=PROJECT, env=env, capture_output=True)
+    assert result.returncode == 2 and not list(test_dir.iterdir())
+    assert summary.read_bytes() == comment.read_bytes()
+
+
+def test_diff_action_rejects_input_shaping(tmp_path, history_repo):
+    repo, base, head, _ = history_repo
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("INPUT_", "GITHUB_"))}
+    env.update(INPUT_MODE="diff-gate", INPUT_DIFF_BASE=base, INPUT_DIFF_HEAD=head, INPUT_TARGET=str(repo),
+               INPUT_PR_COMMENT_PATH="comment.md\nexit-code=0", RUNNER_TEMP=str(tmp_path))
+    case = subprocess.run([sys.executable, "-B", PROJECT / "deployment/action_runner.py"],
+                          cwd=PROJECT, env=env, capture_output=True)
+    assert case.returncode == 2 and not (tmp_path / "openguard-action-artifacts").exists()

@@ -19,9 +19,11 @@ test('the composite Action declares the full contract and gates after evidence p
     'strict-baseline-context': 'false', 'fail-on': '', 'single-root': 'false',
     'sbom-format': 'none', 'upload-sarif': 'false', 'sarif-category': 'openguard',
     summary: 'true', 'output-dir': '', 'python-executable': '',
+    mode: 'full', 'diff-base': '', 'diff-head': '', 'pr-comment-path': '',
   };
   const outputs = [
     'exit-code', 'overall-decision', 'report-file', 'markdown-file', 'sarif-file', 'cyclonedx-file', 'spdx-file',
+    'pr-comment-path',
   ];
   assert.deepEqual(Object.fromEntries(Object.entries(action.inputs).map(([key, value]) => [key, value.default])), inputs);
   assert.deepEqual(Object.keys(action.outputs), outputs);
@@ -65,6 +67,13 @@ test('the copyable example runs on pull_request with read permissions and keeps 
   assert.match(source, /#.*security-events: write/);
   assert.doesNotMatch(source, /pull_request_target|secrets\s*\./);
   const [checkout, scan, upload] = workflow.jobs.openguard.steps;
+  const [sourceCheckout, diff, evidence] = workflow.jobs['changed-scope'].steps;
+  assert.equal(sourceCheckout.with['fetch-depth'], 0);
+  assert.equal(sourceCheckout.with['persist-credentials'], false);
+  assert.equal(diff.with.mode, 'diff-gate');
+  assert.equal(diff.with['diff-base'], expression('github.event.pull_request.base.sha'));
+  assert.equal(diff.with['diff-head'], expression('github.event.pull_request.head.sha'));
+  assert.ok(evidence.with.path.includes(expression('steps.changes.outputs.pr-comment-path')));
   assert.equal(checkout.uses, 'actions/checkout@v5');
   assert.equal(checkout.with['persist-credentials'], false);
   assert.equal(scan.uses, 'mumingce-star/OpenGuard@v3.0.0');

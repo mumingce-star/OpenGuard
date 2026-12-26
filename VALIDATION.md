@@ -12,6 +12,8 @@
 - **FRONTEND_V3.6 前端** `de04857cb4ef74ce1aa8706adac2dfb54eecbd23`（R2 独立红队验收 `PASS`，闭环全部 7 项发现含空账号 `policy_pass_rate: null`、`WAIVED` 策略、组合导出必选 `Content-Digest` 与原型链安全），证据 17/17（清单 SHA-256 `444486322f1989c51c4457988bcef454cbe057e1c0aecbfab829b100f8951353`）；v36 sealed/live 各 18/18，Google Chrome `159.0.8154.113` 原生沙箱下导航 9/9、桌面 1440×900 与窄屏 320×900 双视口 10/10 全视图（10 张截图，含空账号与真实 ZIP/JSON/Markdown 下载验证）零溢出、搜索框左内边距 42px、零外网请求。
 - **Dependabot 安全升级与保护文件边界**：`pytest 9.0.3`、`vite 8.4.6`、`source-map-js 1.3.0`，零新增运行时依赖；规范 61 项受保护清单中除上述 2 份授权锁文件外，其余 `59/59` 核心保护文件 SHA-256 逐字节一致。
 
+持久化 ZIP（durable ZIP）按调度测试 44 项与跨平台能力测试 1 项合计 45/45。历史 44/44 仅指调度测试。各独立套件分母分别报告。
+
 ## v3.6.0 冻结包洁净冷验
 
 本节列出双构与第三次独立重打包 ZIP 解压后的冷验口径，终版实测结果、摘要与红队签收见 `output/releases/v3.6.0/TASK99_RECEIPT.md`。
