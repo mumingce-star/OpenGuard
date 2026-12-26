@@ -1,12 +1,12 @@
 {
-  "version": "3.6.0",
+  "version": "3.7.0",
   "release_channel": "local-verified-milestone",
   "release_publication": "PENDING_LOCAL_REVIEW_BEFORE_PUSH",
   "release_tag": null,
   "release_url": null,
   "runtime_scope": "TEST_ONLY",
-  "source_branch": "feat/v3.6-bundle-and-portfolio",
-  "source_parent_commit": "d6f46b8346718d5b3a2d02a2270eaa8a2ca431f6",
+  "source_branch": "feat/v3.7-verify-trends-diffgate",
+  "source_parent_commit": "cac7f8d0fdc3fbe1e30bd6d911611c8d5367fc85",
   "source_commit_chain": [
     {
       "commit": "8dfbbde3d4c52c1bbe31d4320fc5333137277208",
@@ -499,14 +499,42 @@
     {
       "commit": "d6f46b8346718d5b3a2d02a2270eaa8a2ca431f6",
       "scope": "ci(v3.6): wire TASK98 bundle/portfolio Python, CLI smoke, and v36 frontend live capture gates"
+    },
+    {
+      "commit": "4c22575651d27979827641051b0aa4cfabc92f5b",
+      "scope": "chore(release): freeze OpenGuard v3.6.0 metadata, validation records, and file hash manifest"
+    },
+    {
+      "commit": "62c3f2cd1d407836dd3b4d414d01e9c9b7024066",
+      "scope": "feat(bundle): independently verify distribution archives and enforce strict readiness offline"
+    },
+    {
+      "commit": "662e5b0ffe22b5b5682af81582462c3b0e8da966",
+      "scope": "feat(portfolio): link scan trends, expiry radar and digest-verified task exports"
+    },
+    {
+      "commit": "ef20abb600d59427773c5083618bcdf957ba67a3",
+      "scope": "feat(devops): gate offline Git changes and publish actionable pull request summaries"
+    },
+    {
+      "commit": "bdeeaf601a307b735c660ca317704f08eab0b3af",
+      "scope": "fix(governance): bind cross-format identities and detect resealed semantic substitutions"
+    },
+    {
+      "commit": "01abd7dec07e850c3bba06ce40fd66ff378cb2ae",
+      "scope": "feat(workbench): show scan trends and expiring waivers with verified remediation downloads"
+    },
+    {
+      "commit": "cac7f8d0fdc3fbe1e30bd6d911611c8d5367fc85",
+      "scope": "ci: validate real bundle, portfolio and Git gate evidence in the workbench"
     }
   ],
   "code_tree_sha1": {
-    "application": "46a04c6039db0500d2025423d4a8611b64d7921e",
-    "application/backend": "fd346fa8a223e9eff431b253407a2a5fa15d96c9",
-    "application/frontend": "a3d394f7f9f322ea2007337115e61dc5121c88a0",
-    "web": "ba8fcf4d321db9b4ef9bd07a77b84a8f5d215d6a",
-    "deployment": "a754df5f5332278192458a4c4f57e62165a91910",
+    "application": "c70c95c7690c9326d8cebdf9f3a1d1aab5f6e672",
+    "application/backend": "deb8b7109c47ca936a226b9ef50f3cd3d4762d6b",
+    "application/frontend": "60fbd9065f2ab238639d2f7fa1304c913f2491cf",
+    "web": "2a494f1811ab07aea4b9edd74b97df9903dcd724",
+    "deployment": "874e7a609a9d48b9d6ad243793b3ac918e9bece2",
     "samples": "a3f2a56f1a529b5eb60eea042e0262e37c978a24"
   },
   "model": {
@@ -579,38 +607,32 @@
   },
   "source_manifest": "FILE_HASHES.json",
   "validation_reference": "VALIDATION.md",
-  "zip_and_freeze_commit_binding": "See output/releases/v3.6.0/TASK99_RECEIPT.md for the freeze commit, ZIP SHA-256 and final cold runs.",
+  "zip_and_freeze_commit_binding": "output/releases/v3.7.0/TASK102_RECEIPT.md",
   "official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
-    "run_id": 51802781321,
-    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/51802781321",
-    "head_sha": "d6f46b8346718d5b3a2d02a2270eaa8a2ca431f6",
-    "run_attempt": 2,
+    "run_id": 51944275328,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/51944275328",
+    "head_sha": "cac7f8d0fdc3fbe1e30bd6d911611c8d5367fc85",
+    "run_attempt": 1,
     "conclusion": "SUCCESS",
     "jobs_passed": 4,
     "jobs_total": 4,
-    "reruns": 1,
-    "attempt_1_macos_capacity_cancel": {
-      "macos_job_id": 160149618036,
-      "conclusion": "cancelled",
-      "runner_id": 0,
-      "steps_executed": 0,
-      "cause": "GitHub-hosted macOS runner pool capacity cancellation prior to runner assignment; resolved via single rerun-failed-jobs (attempt 2)."
-    },
     "jobs": {
-      "cross-platform-python-and-selftest (macos-latest)": 160157217808,
-      "cross-platform-python-and-selftest (ubuntu-latest)": 160157219260,
-      "docker-build-and-smoke": 160157261121,
-      "frontend-node-and-build": 160157276631
+      "cross-platform-python-and-selftest (macos-latest)": 160601616297,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 160601616414,
+      "frontend-node-and-build": 160601616433,
+      "docker-build-and-smoke": 160601616548
     },
+    "reruns": 0,
     "evidence_manifest": {
-      "entries": 3,
-      "sha256": "f90235b71e41d236b5bce9d5b6292a13b4851cb5b6f88f9dd972a814f04a4a83"
+      "path": "output/releases/v3.7-task102-ci/TASK102_CI_EVIDENCE_SHA256SUMS",
+      "entries": 7,
+      "sha256": "942bfe555d87e54e10cbf5eb6b2ccc0aae0e0d12340622a09bbab1ff979b2726"
     }
   },
   "validation_reference_metrics": {
-    "python_ci": "975/975",
+    "python_ci": "1018/1018",
     "notice_suites": "163/163",
     "self_test": "37/37",
     "bench_v2": {
@@ -625,8 +647,8 @@
       }
     },
     "ablation_stub": "22/22",
-    "package_hashes": "1111/1111",
-    "sarif_semantic_version": "3.6.0",
+    "package_hashes": "1121/1121",
+    "sarif_semantic_version": "3.7.0",
     "frontend": {
       "package": "206/206",
       "workflow": "195/195",
@@ -638,12 +660,18 @@
       "v35": "24/24",
       "v36": "18/18",
       "workspace_navigation": "9/9",
-      "scanners_and_config": "37/37",
-      "asgi_producers": "5+1+1+13+31+44+11+5"
+      "scanners_and_config": "38/38",
+      "asgi_producers": "5+1+1+13+31+44+11+5+1",
+      "v37": "15/15",
+      "v37-sealed": "15/15"
     },
     "counting": "Independent denominators.",
-    "zip_durable": "44/44",
-    "cold_validation": "QUALIFICATION_VERIFIED"
+    "zip_durable": "45/45",
+    "cold_validation": "SEE_EXTERNAL_FREEZE_RECEIPT",
+    "zip_categories": {
+      "dispatch": 44,
+      "platform": 1
+    }
   },
   "v3_0_previous_official_ci": {
     "provider": "GitHub Actions",
@@ -696,8 +724,8 @@
     "compiled_web_bytes": 1344783,
     "compiled_web_files": 8
   },
-  "workflow_git_blob": "1504336079155f6767947cf5dbd35af526899a28",
-  "action_git_blob": "135318008fe5e2984f1e904a5ad790394b71b106",
+  "workflow_git_blob": "d0b3dae0ea7981a5709ad3f4de325cc41f167058",
+  "action_git_blob": "c2bba4d73102bb0cabe22b9ca761afb14b8329f0",
   "v3_1_previous_official_ci": {
     "provider": "GitHub Actions",
     "workflow": "OpenGuard CI",
@@ -754,23 +782,23 @@
   "web_blob_sha256": {
     "web/about.html": {
       "bytes": 898,
-      "sha256": "984342b7d451079656d1eff283e1391d5b7e7b8f14bb4e27fa220ceb72397da1"
+      "sha256": "7e4f3a4225631a911ffa9c3616d13094c44d375ace21e8a759293572e4934017"
     },
-    "web/assets/main-B3MDP_W2.css": {
-      "bytes": 557545,
-      "sha256": "13c2e030cb33e0dcb58820f3898a231c1fec196af7c03ca291ffb6f0487b26e2"
+    "web/assets/main-BAEfQtgL.js": {
+      "bytes": 528797,
+      "sha256": "664310eb7f781b989cd1b21378f919ff53d62c6a934bf7835b93c955b70be0ef"
     },
-    "web/assets/main-gZPLA4hI.js": {
-      "bytes": 542749,
-      "sha256": "839c4d535e7b072027d8a8b170be8907a2b872d8060a0fa2dedcdab5ae832ade"
+    "web/assets/main-BLmfti5B.css": {
+      "bytes": 564057,
+      "sha256": "71e87f8c647951305aeba39e6102de6f86a887953da0dba47936108e220340dd"
+    },
+    "web/assets/p2-workbench-BR7JYoFx.js": {
+      "bytes": 338856,
+      "sha256": "f006c57b9552ea067cc9bc46c3b6bce79de039dd22211fbe51152936b96901fb"
     },
     "web/assets/p2-workbench-BpK-WfaC.css": {
       "bytes": 50269,
       "sha256": "52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2"
-    },
-    "web/assets/p2-workbench-u-Ze9fJ2.js": {
-      "bytes": 157010,
-      "sha256": "659441d5f706d91eefd4682adcf7d82338f04615f867569708b8cfb14018568b"
     },
     "web/assets/react-runtime-BQCbzuhv.js": {
       "bytes": 188339,
@@ -778,7 +806,7 @@
     },
     "web/index.html": {
       "bytes": 898,
-      "sha256": "984342b7d451079656d1eff283e1391d5b7e7b8f14bb4e27fa220ceb72397da1"
+      "sha256": "7e4f3a4225631a911ffa9c3616d13094c44d375ace21e8a759293572e4934017"
     },
     "web/third-party-licenses.txt": {
       "bytes": 5794,
@@ -1057,6 +1085,55 @@
       "source_map_js": "1.2.1 -> 1.3.0",
       "new_runtime_dependencies": 0,
       "core_protected_files_unchanged": "59/59"
+    }
+  },
+  "v3_6_previous_official_ci": {
+    "provider": "GitHub Actions",
+    "workflow": "OpenGuard CI",
+    "run_id": 51802781321,
+    "run_url": "https://github.com/mumingce-star/OpenGuard/actions/runs/51802781321",
+    "head_sha": "d6f46b8346718d5b3a2d02a2270eaa8a2ca431f6",
+    "run_attempt": 2,
+    "conclusion": "SUCCESS",
+    "jobs_passed": 4,
+    "jobs_total": 4,
+    "reruns": 1,
+    "attempt_1_macos_capacity_cancel": {
+      "macos_job_id": 160149618036,
+      "conclusion": "cancelled",
+      "runner_id": 0,
+      "steps_executed": 0,
+      "cause": "GitHub-hosted macOS runner pool capacity cancellation prior to runner assignment; resolved via single rerun-failed-jobs (attempt 2)."
+    },
+    "jobs": {
+      "cross-platform-python-and-selftest (macos-latest)": 160157217808,
+      "cross-platform-python-and-selftest (ubuntu-latest)": 160157219260,
+      "docker-build-and-smoke": 160157261121,
+      "frontend-node-and-build": 160157276631
+    },
+    "evidence_manifest": {
+      "entries": 3,
+      "sha256": "f90235b71e41d236b5bce9d5b6292a13b4851cb5b6f88f9dd972a814f04a4a83"
+    }
+  },
+  "v3_7_accepted_inputs": {
+    "backend": {
+      "commit": "bdeeaf601a307b735c660ca317704f08eab0b3af",
+      "evidence_members": 10,
+      "evidence_sha256": "2bc9c39bf531d3e7db6620cb995a8cc3731d49982840a63d498d8dab306055a6",
+      "manifest": "output/releases/v3.7-task101-backend/TASK101_EVIDENCE_SHA256SUMS",
+      "self_review": "PASS"
+    },
+    "frontend": {
+      "commit": "01abd7dec07e850c3bba06ce40fd66ff378cb2ae",
+      "evidence_members": 57,
+      "evidence_sha256": "53872db54d26c0421d3ce1c6ec2dd932512ff7631b07b2adf496dd02c515701e",
+      "manifest": "output/releases/v3.7-frontend-workbench/FRONTEND_V3.7_EVIDENCE_SHA256SUMS",
+      "self_review": "PASS",
+      "chrome": "Google Chrome 159.0.8154.113",
+      "views": 16,
+      "navigation": "9/9",
+      "downloads": 6
     }
   }
 }

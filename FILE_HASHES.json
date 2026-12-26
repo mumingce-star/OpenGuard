@@ -1,14 +1,14 @@
 {
   "algorithm": "sha256",
-  "scope": "OpenGuard v3.6.0 local freeze. Covers every tracked file in OpenGuard/ except FILE_HASHES.json.",
+  "scope": "OpenGuard v3.7.0 local freeze. Covers every tracked file in OpenGuard/ except FILE_HASHES.json.",
   "files": {
     ".dockerignore": {
       "bytes": 1206,
       "sha256": "0c84a4cca7d8a78d228b10086b13f56493bcea748102df4f1850684c6abcac1a"
     },
     ".github/workflows/openguard-ci.yml": {
-      "bytes": 17750,
-      "sha256": "acc0362b9effb2ece45eafe9a3497c5ab1ddc458fd0b1e4ae8f55bd208fd3a8e"
+      "bytes": 20476,
+      "sha256": "6a4329ae29128ce25e93e392d97638d8094ceaf1fd68bb6acda2116919c5296d"
     },
     ".gitignore": {
       "bytes": 99,
@@ -27,12 +27,12 @@
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
     },
     "README.md": {
-      "bytes": 24728,
-      "sha256": "a7095f20862ea2cb295684e4cbe1a98613beb62f2a31d3e94cfbe135958efa12"
+      "bytes": 27659,
+      "sha256": "826e80a93b50cd6abf1b5426fcb682aee4221d5ce66da6d98e8346225a690ddb"
     },
     "RESOURCE_USAGE.md": {
-      "bytes": 13000,
-      "sha256": "f146fc10bf32c07f7dea3063d587dd6f7c993ac1f72aded92ed6aeaff3fa4287"
+      "bytes": 12815,
+      "sha256": "b312fdac5d2f18bc1dfb90af68cd77ca4c157df4a71afcc12a0f35440941e73a"
     },
     "THIRD_PARTY_LICENSES/react-19.2.8-LICENSE": {
       "bytes": 1088,
@@ -59,16 +59,16 @@
       "sha256": "387dd7baa307083401a27c58c362c30832f5ba1dba84f10cc22c33401523f45c"
     },
     "VALIDATION.md": {
-      "bytes": 68694,
-      "sha256": "3bfc425c2628001c5d51270bef02de9bc42dced95b06aa5a55dea10a75267ff4"
+      "bytes": 70443,
+      "sha256": "ba7f653176a0a54427afbb779b6bc68124958f823c5cb6c1b902e61085d23d10"
     },
     "VERSION.json": {
-      "bytes": 39366,
-      "sha256": "6dc9d3e04845fd5f4145b9a7809e4f69a366b7c93d5e1c4f84b0e59bacfcc6d8"
+      "bytes": 42344,
+      "sha256": "8aada144d195d2e4ad14ad96694bdf2ee13f830dbc4bf5fb1736df96a9bc5091"
     },
     "action.yml": {
-      "bytes": 5672,
-      "sha256": "aa3676390168029e412dcb87e2b5d151cba8a9b6377b7b85edfb3fbe0dd56f8d"
+      "bytes": 6447,
+      "sha256": "93e1d24fe13f07d12bd5cf21e610a768cc06cd2f6a63987fe07f82230e9e0794"
     },
     "application/CONTRIBUTING.md": {
       "bytes": 2912,
@@ -155,8 +155,8 @@
       "sha256": "1740b6bdb37140e3a647e0b3372a6ea52418d54c54c495fa3682720a30c2896c"
     },
     "application/backend/app/api/bundle_portfolio.py": {
-      "bytes": 18263,
-      "sha256": "dcb590c7d817e2b5af9a9afec7400170aaae2655b7f2564e3bc793a68c691863"
+      "bytes": 23284,
+      "sha256": "2aca7ced31f7e50407c79e96f2795af6c6f360645eaf848cd3226b304ab1b79a"
     },
     "application/backend/app/api/compliance_diff.py": {
       "bytes": 10699,
@@ -175,8 +175,8 @@
       "sha256": "96c7b8c37a3a72f618256804fdf859405d9d633ea41e67ebe9dbced32810eb92"
     },
     "application/backend/app/api/main.py": {
-      "bytes": 65370,
-      "sha256": "bf2697ebbfa712ca7890645471c3b3576faf6e15e7adb4d95659e8e38ebcf2d2"
+      "bytes": 65528,
+      "sha256": "f7f68deb771cfef9ea20e3aa7a3ca0f04002bc57edc10abf029ef2b18d53faa3"
     },
     "application/backend/app/api/models.py": {
       "bytes": 4770,
@@ -294,9 +294,17 @@
       "bytes": 8577,
       "sha256": "53fc274b135780846f0543c25a95b72d755ff69489abfb5e0ee99c21da3906dc"
     },
+    "application/backend/app/bundle_verifier.py": {
+      "bytes": 21559,
+      "sha256": "2bcc6012095b99d930fce4065081564e8fd6a7877ee45aee409ca833fffd57ec"
+    },
     "application/backend/app/cli.py": {
-      "bytes": 14566,
-      "sha256": "8820413223e312a6cfc339517953b318c3d2c5269379473d3390165772f82bc3"
+      "bytes": 15289,
+      "sha256": "6b87d4d19ede0034c092153e0e74fff65d51ac5d4d9e67ae22afbb6ee64822bb"
+    },
+    "application/backend/app/compliance_findings.py": {
+      "bytes": 9365,
+      "sha256": "d20a6476ddd929951cfeab5ffd6a231a064c5d1dd6ee2fff793b22c59e239d07"
     },
     "application/backend/app/container_bom.py": {
       "bytes": 4496,
@@ -346,9 +354,13 @@
       "bytes": 1864,
       "sha256": "9dd805a11c37fbb410de4b7282abce7a1d49be52671f6b5c333b4171959213f0"
     },
+    "application/backend/app/diff_gate.py": {
+      "bytes": 16059,
+      "sha256": "f4e7c4d2bd7b2a49b642f70d916e1379b6b3dd56ba79c631cdfbfda13a78492c"
+    },
     "application/backend/app/distribution_bundle.py": {
-      "bytes": 33005,
-      "sha256": "72422b7f4c05302e8c483c65870469701fbfebda35c591216a537c10653f54dc"
+      "bytes": 33597,
+      "sha256": "d5a61f83db1c25a6a51e42728cb42fafec9b3d50e9d34ab510d0e5aff9725f70"
     },
     "application/backend/app/domain/__init__.py": {
       "bytes": 753,
@@ -378,9 +390,13 @@
       "bytes": 1965,
       "sha256": "0799ef5a9af45cd6164fd66754cac9f9a3d76023744ed57bd541055760947542"
     },
+    "application/backend/app/headless_files.py": {
+      "bytes": 3379,
+      "sha256": "fe4ea158b7a93aaefff4cce766864adb3a57cab8400ae73082640784537d55db"
+    },
     "application/backend/app/headless_scan.py": {
-      "bytes": 15286,
-      "sha256": "24f6e815a2655fcfa27721d7a31dd4d21813841ac1cba63e8d9c500bb3175339"
+      "bytes": 12245,
+      "sha256": "aa2e6ee9e303ff29d18a3d3f627c205b225a6cef6f9063f021f9180243e82933"
     },
     "application/backend/app/headless_scan_report.py": {
       "bytes": 27749,
@@ -475,8 +491,8 @@
       "sha256": "b2c1f4f045bc02defe1e07f52e615e975338f6ef023803788d226253c5577372"
     },
     "application/backend/app/local_accounts.py": {
-      "bytes": 23740,
-      "sha256": "bca032cfe75f154c15907f30f450d46e98f656fb675d7c9205ed5afa3e3eb17e"
+      "bytes": 23782,
+      "sha256": "fe02d942f2e5f1957746f01ecf1649af932ad4144fdc8906168a9c15d1a1544c"
     },
     "application/backend/app/notice_source/__init__.py": {
       "bytes": 770,
@@ -823,8 +839,12 @@
       "sha256": "3a24eb314360c449ba3e873e2c662f795d06220fb52dc6942be25685e334d8d5"
     },
     "application/backend/app/portfolio_compliance.py": {
-      "bytes": 17502,
-      "sha256": "da6adeb4e704cfc036e1dabcc55ac7965208151e2759bf0c620c1982124e0ad2"
+      "bytes": 18104,
+      "sha256": "d47c8d72b4c3e6c0388e71c8e6a6edc97755c811bec7f44439621eee6599d27e"
+    },
+    "application/backend/app/portfolio_trends.py": {
+      "bytes": 11687,
+      "sha256": "7dd45fbeb1b473ef8fc819e0a3fa02304c024a9dc2ac96fefb63ae395a6bebe4"
     },
     "application/backend/app/profile_synthetic.py": {
       "bytes": 2195,
@@ -1138,6 +1158,10 @@
       "bytes": 1001,
       "sha256": "b4505e867eca15d55bf5137a099c662454a85ce409d1dfaa68fe00d3ba0ae6bc"
     },
+    "application/backend/tests/test_task101_verify_trends_diffgate.py": {
+      "bytes": 27303,
+      "sha256": "3cb3fe88d9c1d1b5b9c3276cd2f8367e980add892abee6521928db1f93e78d86"
+    },
     "application/benchmarks/P6_BENCHMARK_REPORT.md": {
       "bytes": 9994,
       "sha256": "08c3ea4633462c1fc2295c2c3adf372bd4a13c0749250573ade4c69b3a952366"
@@ -1419,8 +1443,8 @@
       "sha256": "68abd0790d83455686f5ed7e7fbe10cf498caa3d2e3662821816c00b89912534"
     },
     "application/frontend/src/App.tsx": {
-      "bytes": 25500,
-      "sha256": "e309d206cbf7b242d1c6223f2b0b35bd72d9ea7f319b897fb78e92e872696448"
+      "bytes": 25537,
+      "sha256": "90dd70104a3383255ffb8ac9f8cd594dc8f8b9ea5f6ccc23e188c538ed317b43"
     },
     "application/frontend/src/components/AIResourceCard.tsx": {
       "bytes": 13287,
@@ -1477,6 +1501,10 @@
     "application/frontend/src/components/AutomaticProjectAssessment.tsx": {
       "bytes": 22556,
       "sha256": "19cef5bd0b4a25202dc5cdad4f9acd34122a420d1230aeb7119d4dd54536c1cb"
+    },
+    "application/frontend/src/components/ChangeGateCommands.tsx": {
+      "bytes": 1427,
+      "sha256": "50e30bc33ce745e6784bfaa7343149d8e15cdff5517b984bbe31d3217fac3f26"
     },
     "application/frontend/src/components/ComplianceChangeChart.tsx": {
       "bytes": 2159,
@@ -1719,8 +1747,8 @@
       "sha256": "80717943f7dfcb5599958bee24e665c5bf85b1e22f40963e7dcc3f3ec69fc186"
     },
     "application/frontend/src/pages/DevOpsGuide.tsx": {
-      "bytes": 4251,
-      "sha256": "8abdcebbb582ca4dfc27ade3c538d3ec93ebf18d46626369a4db7f8d13c2625d"
+      "bytes": 5551,
+      "sha256": "2db1167357cd99a302a476876bd4566c876ddb724fec1e8a0c5403b3e2f47954"
     },
     "application/frontend/src/pages/Graph.css": {
       "bytes": 7538,
@@ -1758,9 +1786,13 @@
       "bytes": 17977,
       "sha256": "fde7fe5558445733c63d62af7dfb2af232e7cb8ac54ad1984c14a5bcbae1f201"
     },
+    "application/frontend/src/pages/PortfolioActivity.tsx": {
+      "bytes": 15985,
+      "sha256": "5b5cceab6f7a4542e7439f5fd205448c2a4e279836d9d8017ffa7b38085e83fc"
+    },
     "application/frontend/src/pages/PortfolioWorkbench.tsx": {
-      "bytes": 23217,
-      "sha256": "905f487d5a5b8f27f206f35b80ac61da8b746563c45a1386a974341ee6ec4a72"
+      "bytes": 26046,
+      "sha256": "96e540f0d513744a587a69c29480bcf50d0e6a3106f4a511f2811ed6ff8fc102"
     },
     "application/frontend/src/pages/Progress.css": {
       "bytes": 11413,
@@ -1875,8 +1907,8 @@
       "sha256": "fd542fe9034b1927da1f07110827d111e83d5b936f4c3746db42d425156cf8ea"
     },
     "application/frontend/src/services/bundlePortfolio.ts": {
-      "bytes": 29321,
-      "sha256": "d2dd3f4a7c48e6f206aa41d3fd29782d5311554cd11350cd0b875ec3a784dfd6"
+      "bytes": 43268,
+      "sha256": "7b12792265f92f003b9c3adfe72091d660b676f26a305fcd8e9f7a7912fa31bf"
     },
     "application/frontend/src/services/complianceDiff.ts": {
       "bytes": 12797,
@@ -2097,6 +2129,10 @@
     "application/frontend/src/styles/workbench-v36.css": {
       "bytes": 8169,
       "sha256": "c84106eceaeb039928a8e6cb0c077ac1386ea30def596dd60f4b927232aa5c6b"
+    },
+    "application/frontend/src/styles/workbench-v37.css": {
+      "bytes": 7689,
+      "sha256": "eef104cdc2f83f4767141aef07b9722bdbaaeff0f57cc9fd6af4f3619160d5c1"
     },
     "application/frontend/src/styles/workspace-nav.css": {
       "bytes": 4520,
@@ -2849,6 +2885,10 @@
     "application/frontend/tests/v36-bundle-portfolio-workbench.test.mjs": {
       "bytes": 20662,
       "sha256": "0bc13dcd103bce894191b95da51eb8fa53d698b4372c5cd612261ec520a96cd5"
+    },
+    "application/frontend/tests/v37-trends-diffgate-workbench.test.mjs": {
+      "bytes": 8681,
+      "sha256": "11e2839e5ddc31ddbe2856a6d0fc8c39eb2c52f0ef70e1bf099bb0b1e0f07ef5"
     },
     "application/frontend/tests/workspace-navigation/browser.tsx": {
       "bytes": 3339,
@@ -3631,12 +3671,12 @@
       "sha256": "025747e454cc26d845691f819d8c6f2341c5539c341454133db8437904878ff6"
     },
     "application/tests/unit/task52-deployment-config.test.mjs": {
-      "bytes": 15416,
-      "sha256": "0030605ff36498e44d18760c72ad08efa4d714217fb565bd7e04135a88701292"
+      "bytes": 17339,
+      "sha256": "229798184a7bde6d4c9e529254aaf653262fd3c2731f7b86adef1db6531f5b48"
     },
     "application/tests/unit/task80-action-config.test.mjs": {
-      "bytes": 4754,
-      "sha256": "093c4066c432a8b4375a8f910fcb653ed5fd8f7c0fc349f034c1724aa3a425ef"
+      "bytes": 5375,
+      "sha256": "22b44a0ddeead2ea764651764e39c927b8825e2bed21137021920b342772e20b"
     },
     "application/tests/unit/test_a2_public_git_ingestion.py": {
       "bytes": 53555,
@@ -4359,16 +4399,16 @@
       "sha256": "6489e1755cefe4dae193989bb70c584d59e1ea092984af69294610ec97d391ab"
     },
     "deployment/action_runner.py": {
-      "bytes": 15210,
-      "sha256": "35725ddb6d6a85f9df7d8ed4cf5346926ebe71a04637fd8bfef95599905082f2"
+      "bytes": 18172,
+      "sha256": "5b241d2427bf7613f4dd12a520c76edc0d3ee43096689ca3843ede5f4af185d0"
     },
     "deployment/examples/openguard-pr-gate.yml": {
-      "bytes": 1240,
-      "sha256": "08987a15f91603e810c2c22b55a4bebad617f72ca1c0682c03b819eb189ad094"
+      "bytes": 2300,
+      "sha256": "da19b265e5b6e3d52f05e476ea21b1bb8371e1cf16aead348cf2d711729dd9c5"
     },
     "deployment/launcher.py": {
-      "bytes": 55650,
-      "sha256": "be29cdb2db0e69e3dc347e6704a4236033cca0fdd273a34e4a50f76d0bd47d25"
+      "bytes": 63940,
+      "sha256": "b4579dfb0c831edea6cdd00d695a10bdf933a806781e861fc75bea1ed8a3e8a4"
     },
     "deployment/requirements.lock": {
       "bytes": 720,
@@ -4383,8 +4423,8 @@
       "sha256": "0727fe5a29ef170a2cd6883c30fab9a3b0537f8491a83b3ac1f3872a7bc911d6"
     },
     "openguard.py": {
-      "bytes": 331,
-      "sha256": "cdd9f2bf5888d82c57978cdf2ad55225be27befd0ea934d59fb0af5dd62d7608"
+      "bytes": 365,
+      "sha256": "9a96dadbab49a9aa357ec095a8a06241e2ac6926db22d29a6f9be7623da5721d"
     },
     "samples/http-server-LICENSE.txt": {
       "bytes": 1124,
@@ -4412,23 +4452,23 @@
     },
     "web/about.html": {
       "bytes": 898,
-      "sha256": "984342b7d451079656d1eff283e1391d5b7e7b8f14bb4e27fa220ceb72397da1"
+      "sha256": "7e4f3a4225631a911ffa9c3616d13094c44d375ace21e8a759293572e4934017"
     },
-    "web/assets/main-B3MDP_W2.css": {
-      "bytes": 557545,
-      "sha256": "13c2e030cb33e0dcb58820f3898a231c1fec196af7c03ca291ffb6f0487b26e2"
+    "web/assets/main-BAEfQtgL.js": {
+      "bytes": 528797,
+      "sha256": "664310eb7f781b989cd1b21378f919ff53d62c6a934bf7835b93c955b70be0ef"
     },
-    "web/assets/main-gZPLA4hI.js": {
-      "bytes": 542749,
-      "sha256": "839c4d535e7b072027d8a8b170be8907a2b872d8060a0fa2dedcdab5ae832ade"
+    "web/assets/main-BLmfti5B.css": {
+      "bytes": 564057,
+      "sha256": "71e87f8c647951305aeba39e6102de6f86a887953da0dba47936108e220340dd"
+    },
+    "web/assets/p2-workbench-BR7JYoFx.js": {
+      "bytes": 338856,
+      "sha256": "f006c57b9552ea067cc9bc46c3b6bce79de039dd22211fbe51152936b96901fb"
     },
     "web/assets/p2-workbench-BpK-WfaC.css": {
       "bytes": 50269,
       "sha256": "52f626427defd032001820ea6a4b656cd2d263f713e75a45b9e02ffb8154edb2"
-    },
-    "web/assets/p2-workbench-u-Ze9fJ2.js": {
-      "bytes": 157010,
-      "sha256": "659441d5f706d91eefd4682adcf7d82338f04615f867569708b8cfb14018568b"
     },
     "web/assets/react-runtime-BQCbzuhv.js": {
       "bytes": 188339,
@@ -4436,7 +4476,7 @@
     },
     "web/index.html": {
       "bytes": 898,
-      "sha256": "984342b7d451079656d1eff283e1391d5b7e7b8f14bb4e27fa220ceb72397da1"
+      "sha256": "7e4f3a4225631a911ffa9c3616d13094c44d375ace21e8a759293572e4934017"
     },
     "web/third-party-licenses.txt": {
       "bytes": 5794,
