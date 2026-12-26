@@ -55,7 +55,7 @@ jobs:
           OPENGUARD_ENABLE_PUBLIC_GIT: "0"
           OPENGUARD_ENABLE_EXTERNAL_SCANNERS: "0"
         run: |
-          python -B -m pytest -q -p no:cacheprovider \
+          python -B -m pytest -q -p no:cacheprovider --rootdir=. \
             tests/unit/test_p2_contract.py tests/unit/test_p2_preliminary.py \
             tests/unit/test_p2b_candidates.py tests/unit/test_task33_material_claims.py \
             tests/unit/test_task37_real_material_chain.py tests/unit/test_task50_*.py \
@@ -77,7 +77,8 @@ jobs:
             tests/unit/test_task89b_copy_clarity.py \
             tests/unit/test_task92_ai_asset_compliance.py \
             tests/unit/test_task95_source_and_container_compliance.py \
-            tests/unit/test_task98_bundle_and_portfolio.py
+            tests/unit/test_task98_bundle_and_portfolio.py \
+            backend/tests/test_task101_verify_trends_diffgate.py
       - name: Smoke-test the offline headless scan
         run: |
           scan=$(python -B openguard.py scan samples/is-number-7.0.0-derived.zip --format json)
@@ -98,6 +99,21 @@ jobs:
           python -B openguard.py bundle samples/is-number-7.0.0-derived.zip --output "$action_output/bundle.zip"
           python -B -c 'import hashlib, sys, zipfile; zf = zipfile.ZipFile(sys.argv[1]); sums = [l.split("  ", 1) for l in zf.read("BUNDLE_SHA256SUMS").decode().splitlines() if l.strip()]; assert len(sums) == 8 and all(hashlib.sha256(zf.read(f)).hexdigest() == h for h, f in sums)' "$action_output/bundle.zip"
           python -B openguard.py portfolio samples/is-number-7.0.0-derived.zip --format json | python -B -c 'import json, sys; doc = json.load(sys.stdin); assert doc["schema_version"] == "openguard-portfolio/1" and doc["summary"]["total_projects"] == 1'
+          python -B openguard.py verify-bundle "$action_output/bundle.zip" --format json |
+            python -B -c 'import json,sys; result=json.load(sys.stdin); assert result["ok"] and result["members_checked"]==9'
+          python -B openguard.py portfolio samples/is-number-7.0.0-derived.zip --export-tasks "$action_output/tasks.csv" > /dev/null
+          test -s "$action_output/tasks.csv"
+          example="$action_output/local-git"
+          git init -q "$example"
+          printf '%s\n' '{"name":"smoke","version":"1.0.0","license":"MIT"}' > "$example/package.json"
+          git -C "$example" add package.json
+          git -C "$example" -c user.name=OpenGuard -c user.email=fixture@example.com commit -q -m base
+          printf '%s\n' 'Updated documentation' > "$example/README.md"
+          git -C "$example" add README.md
+          git -C "$example" -c user.name=OpenGuard -c user.email=fixture@example.com commit -q -m documentation
+          python -B openguard.py diff-gate "$example" --base HEAD~1 --head HEAD --format json --pr-comment "$action_output/review.md" |
+            python -B -c 'import json,sys; result=json.load(sys.stdin); assert result["decision"]=="PASS" and result["new_findings"]==[]'
+          test -s "$action_output/review.md"
           test ! -e runtime
       - name: Run the real isolated host self-test
         run: python -B openguard.py self-test
@@ -188,6 +204,15 @@ jobs:
         run: |
           python -B -m pytest -q -p no:cacheprovider application/tests/unit/test_task98_bundle_and_portfolio.py
           python -B -c 'import hashlib, os, pathlib; raw = pathlib.Path(os.environ["OPENGUARD_TASK98_CAPTURE"]).read_bytes(); print("sha256=" + hashlib.sha256(raw).hexdigest())' >> "$GITHUB_OUTPUT"
+      - name: Generate TASK101 trends, waiver and task workbench evidence
+        id: task101_capture
+        env:
+          OPENGUARD_TASK101_CAPTURE: ${{ runner.temp }}/task101-governance-capture.json
+          PYTHONPATH: application/backend:application
+          GIT_ALLOW_PROTOCOL: file
+        run: |
+          python -B -m pytest -q -p no:cacheprovider application/backend/tests/test_task101_verify_trends_diffgate.py::test_task101_live_capture
+          python -B -c 'import hashlib, os, pathlib; raw = pathlib.Path(os.environ["OPENGUARD_TASK101_CAPTURE"]).read_bytes(); print("sha256=" + hashlib.sha256(raw).hexdigest())' >> "$GITHUB_OUTPUT"
       - name: TypeScript and frontend Node tests
         working-directory: application/frontend
         env:
@@ -208,6 +233,9 @@ jobs:
           OPENGUARD_V36_CAPTURE: ${{ runner.temp }}/task98-bundle-portfolio-capture.json
           OPENGUARD_V36_CAPTURE_MODE: live
           OPENGUARD_V36_CAPTURE_SHA256: ${{ steps.task98_capture.outputs.sha256 }}
+          OPENGUARD_V37_CAPTURE: ${{ runner.temp }}/task101-governance-capture.json
+          OPENGUARD_V37_CAPTURE_MODE: live
+          OPENGUARD_V37_CAPTURE_SHA256: ${{ steps.task101_capture.outputs.sha256 }}
         run: |
           pnpm exec tsc --noEmit --pretty false
           pnpm test
@@ -238,6 +266,7 @@ jobs:
             node tests/workspace-navigation/run.mjs
           node --test tests/v35-source-container-workbench.test.mjs
           node --test tests/v36-bundle-portfolio-workbench.test.mjs
+          node --test tests/v37-trends-diffgate-workbench.test.mjs
       - name: Scanner and deployment configuration tests
         working-directory: application
         run: |
@@ -248,6 +277,17 @@ jobs:
               tests/unit/task80-action-config.test.mjs
       - name: Vite production build
         working-directory: application/frontend
+        env:
+          VITE_DATA_MODE: api
+          VITE_API_BASE_URL: /api/v1
+          VITE_ACCOUNT_AUTH: "1"
+          VITE_P2_WORKBENCH: "1"
+          VITE_P2_AI_ANALYSIS: "1"
+          VITE_OFFICIAL_SOURCE_AUTO: "0"
+          VITE_REMEDIATION_READONLY: "1"
+          VITE_PROGRESS_EVENTS: "1"
+          VITE_FIXED_GIT_SOURCE: https://github.com/http-party/http-server
+          VITE_FIXED_GIT_REVISION: 0d3b7bb5b6e8a59fd450ae2dca65870009cfcd8b
         run: pnpm exec vite build
 
   docker-build-and-smoke:

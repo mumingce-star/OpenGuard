@@ -250,3 +250,31 @@ test('CI binds live TASK98 evidence and runs the v3.6 bundle and portfolio compl
   assert.match(smoke.run, /openguard\.py bundle samples\/is-number-7\.0\.0-derived\.zip/);
   assert.match(smoke.run, /openguard\.py portfolio samples\/is-number-7\.0\.0-derived\.zip/);
 });
+
+test('CI runs v3.7 offline gates and binds the workbench to its own producer', () => {
+  const workflow = parse(read('.github/workflows/openguard-ci.yml'));
+  const steps = workflow.jobs['frontend-node-and-build'].steps;
+  const producer = steps.find(step => step.id === 'task101_capture');
+  const consumer = steps.find(step => step.name === 'TypeScript and frontend Node tests');
+  const capture = '$' + '{{ runner.temp }}/task101-governance-capture.json';
+  const python = workflow.jobs['cross-platform-python-and-selftest'];
+  for (const scope of [workflow, ...Object.values(workflow.jobs)]) {
+    for (const key of Object.keys(scope.env ?? {})) assert.doesNotMatch(key, /TASK101_CAPTURE|V37_CAPTURE/);
+  }
+  assert.ok(steps.indexOf(producer) < steps.indexOf(consumer));
+  assert.equal(producer.env.OPENGUARD_TASK101_CAPTURE, capture);
+  assert.match(producer.run, /test_task101_verify_trends_diffgate\.py::test_task101_live_capture/);
+  assert.match(producer.run, /hashlib\.sha256\(raw\)\.hexdigest\(\).*>> "\$GITHUB_OUTPUT"/);
+  assert.equal(consumer.env.OPENGUARD_V37_CAPTURE, capture);
+  assert.equal(consumer.env.OPENGUARD_V37_CAPTURE_MODE, 'live');
+  assert.equal(consumer.env.OPENGUARD_V37_CAPTURE_SHA256, '$' + '{{ steps.task101_capture.outputs.sha256 }}');
+  assert.match(consumer.run, /^node --test tests\/v37-trends-diffgate-workbench\.test\.mjs$/m);
+  assert.equal(steps.find(step => step.run === 'pnpm exec vite build').env.VITE_ACCOUNT_AUTH, '1');
+  const core = python.steps.find(step => step.name === 'Run the core Python gates');
+  assert.match(core.run, /--rootdir=\./);
+  assert.match(core.run, /backend\/tests\/test_task101_verify_trends_diffgate\.py/);
+  const smoke = python.steps.find(step => step.name === 'Smoke-test the offline headless scan');
+  for (const token of ['verify-bundle', '--export-tasks', 'diff-gate', '--pr-comment']) {
+    assert.ok(smoke.run.includes(token), token);
+  }
+});
