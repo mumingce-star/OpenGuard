@@ -27,7 +27,7 @@ import venv
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION = ROOT / 'application'
 RUNTIME = ROOT / 'runtime'
-if sys.argv[1:2] not in (['scan'], ['bundle'], ['portfolio']) and os.environ.get('OPENGUARD_PACKAGE_SELFTEST_ROOT'):
+if sys.argv[1:2] not in (['scan'], ['bundle'], ['portfolio'], ['verify-bundle']) and os.environ.get('OPENGUARD_PACKAGE_SELFTEST_ROOT'):
     _test_root = Path(os.environ['OPENGUARD_PACKAGE_SELFTEST_ROOT'])
     if not _test_root.is_absolute() or not _test_root.resolve().is_relative_to(RUNTIME / 'self-tests'):
         raise RuntimeError('Self-test storage must be inside this package runtime/self-tests')
@@ -581,7 +581,7 @@ def _reexec_scan_with_runtime(raw_scan_args, *, subcommand="scan"):
 def _read_scan_document(raw_path, limit, loader, error_code):
     if raw_path is None:
         return None
-    from app.headless_scan import (
+    from app.headless_files import (
         HeadlessScanError, _absolute_path, _directory_identity, _is_package_runtime, _open_directory, _open_member,
     )
 
@@ -701,6 +701,27 @@ def _run_headless_scan(args, raw_scan_args):
     except Exception:
         # Do not copy filesystem or parser exception messages to stderr.
         code = "headless_scan_failed"
+    print("ERROR: " + code, file=sys.stderr)
+    return 2
+
+
+def _run_verification(args):
+    _install_headless_scan_guard()
+    try:
+        use_package_backend()
+        from app.cli import verify_bundle_command
+        from app.headless_files import HeadlessScanError
+    except (ImportError, OSError, RuntimeError):
+        print("ERROR: verifier_unavailable", file=sys.stderr)
+        return 2
+    try:
+        return verify_bundle_command(args, read_document=_read_scan_document, write_output=_scan_output, stdout=sys.stdout)
+    except HeadlessScanError:
+        code = "invalid_bundle_input"
+    except FileExistsError:
+        code = "scan_output_exists"
+    except (OSError, ValueError):
+        code = "scan_output_path_rejected"
     print("ERROR: " + code, file=sys.stderr)
     return 2
 
@@ -974,7 +995,7 @@ def _run_headless_portfolio(args, raw_args):
 
 def main(argv=None):
     arguments = list(sys.argv[1:] if argv is None else argv)
-    parser_class = _ScanArgumentParser if arguments[:1] in (['scan'], ['bundle'], ['portfolio']) else argparse.ArgumentParser
+    parser_class = _ScanArgumentParser if arguments[:1] in (['scan'], ['bundle'], ['portfolio'], ['verify-bundle']) else argparse.ArgumentParser
     parser = parser_class(description='OpenGuard包内独立TEST_ONLY部署，不接入旧业务数据。')
     sub=parser.add_subparsers(dest='command',required=True)
     setup_parser=sub.add_parser('setup',help='创建包内私有venv并安装固定依赖')
@@ -1001,6 +1022,11 @@ def main(argv=None):
     scan.add_argument('--target-license', default=None)
     scan.add_argument('--policy', metavar='JSON', help='本地组织策略文件')
     scan.add_argument('--waivers', metavar='JSON', help='工作台导出的本地豁免清单')
+    verify = sub.add_parser('verify-bundle', help='离线检查九份分发材料与就绪结论')
+    verify.add_argument('bundle', metavar='ZIP')
+    verify.add_argument('--format', choices=('text', 'json'), default='text')
+    verify.add_argument('--strict', action='store_true', help='阻断风险或缺少上游全文时返回 1')
+    verify.add_argument('--output', metavar='FILE', help='独占新建校验结果文件')
     bundle = sub.add_parser('bundle', help='离线生成确定性合规分发归档包 ZIP')
     bundle.add_argument('target')
     bundle.add_argument('--output', required=True, metavar='ZIP', help='输出合规分发归档包 ZIP 路径')
@@ -1027,6 +1053,8 @@ def main(argv=None):
     args=parser.parse_args(arguments)
     if args.command == 'scan':
         return _run_headless_scan(args, arguments[1:])
+    if args.command == 'verify-bundle':
+        return _run_verification(args)
     if args.command == 'bundle':
         return _run_headless_bundle(args, arguments[1:])
     if args.command == 'portfolio':
