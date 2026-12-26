@@ -4,9 +4,9 @@ import { ContainerComplianceWorkbench } from "../components/ContainerComplianceW
 import { ScanModeBadge } from "../components/ScanModeNotice";
 import { ResourceFormatBadges } from "../components/ResourceFormatBadges";
 import { useDebouncedText } from "../hooks/useDebouncedText";
-import { inventoryWindow, readResourcePage, recordedResourceFormats, ResourcePaginationUnavailable,
+import { filterEcosystems, inventoryWindow, readResourcePage, recordedResourceFormats, ResourcePaginationUnavailable,
   resourcesFromPage, snapshotResourceFilters, type ResourceQuery } from "../services/resourceQuery";
-import { constraintScopeNote, type SourceFormat } from "../services/sourceFormats";
+import { constraintScopeNote, familyLabel, isSourceFormat, packageFamily, sourceFormatLabels, type SourceFormat } from "../services/sourceFormats";
 import { ResourceInventoryDownload } from "../components/ResourceInventoryDownload";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Resource, Scan } from "../types/domain";
@@ -32,6 +32,10 @@ import { AIResourceCard } from "../components/AIResourceCard";
 import { factVerificationLabels } from "../types/domain";
 import { isMonorepoLimit, presentDiagnostic } from "../services/assessmentPresentation";
 import "./Resources.css";
+function licenseText(value?: string | null) {
+  return !value || ["NOASSERTION", "NONE", "UNKNOWN"].includes(value) ? "许可待确认" : value;
+}
+
 export function Resources({
   scan,
   query,
@@ -61,7 +65,7 @@ export function Resources({
     filter("resource_view", "all");
     changeFilter("root", path);
   }
-  const inventoryLink = ["q", "type", "risk", "unknown", "resource_id", "group", "root", "ecosystem", "detected_by", "resource_limit", "resource_offset"].some(key => !!query.get(key));
+  const inventoryLink = ["q", "type", "risk", "unknown", "resource_id", "group", "root", "ecosystem", "source_format", "detected_by", "resource_limit", "resource_offset"].some(key => !!query.get(key));
   const aiView = canReadDependencies && view === "ai-compliance";
   const sourceHeadersView = canReadDependencies && view === "source-headers";
   const containerView = canReadDependencies && view === "container-compliance";
@@ -73,11 +77,13 @@ export function Resources({
   const fromRoute = Number(query.get("resource_offset") ?? 0);
   const wantedOffset = Number.isSafeInteger(fromRoute) && fromRoute >= 0 && fromRoute <= 100000 ? fromRoute : 0;
   const wantedEco = query.get("ecosystem");
-  const ecosystem = (["npm", "pypi", "golang", "cargo", "maven"] as const).find(value => value === wantedEco);
+  const ecosystem = filterEcosystems.find(value => value === wantedEco);
+  const rawFormat = query.get("source_format");
+  const sourceFormat = isSourceFormat(rawFormat) ? rawFormat : undefined;
   const wantedType = query.get("type");
   const hasLocalFilters = Boolean(query.get("risk") || query.get("unknown") === "1" ||
     query.get("detected_by") || selectedRoot === unmappedRoot || (wantedType && wantedType !== "Package") ||
-    (wantedEco && !ecosystem));
+    (wantedEco && !ecosystem) || (rawFormat && !sourceFormat));
 
   const [attempt, setAttempt] = useState(0);
   const [localOverride, setLocalOverride] = useState(false);
@@ -85,8 +91,8 @@ export function Resources({
   const useServer = canReadDependencies && !specializedView && !dependencyView && !hasLocalFilters && !localOverride;
   const kind = wantedType === "Package" ? "component" : undefined;
   const options = useMemo<ResourceQuery>(() => ({
-    limit: pageSize, offset: wantedOffset, rootPath: selectedRoot || undefined, kind, ecosystem, q: keyword,
-  }), [pageSize, wantedOffset, selectedRoot, kind, ecosystem, keyword]);
+    limit: pageSize, offset: wantedOffset, rootPath: selectedRoot || undefined, kind, ecosystem, sourceFormat, q: keyword,
+  }), [pageSize, wantedOffset, selectedRoot, kind, ecosystem, sourceFormat, keyword]);
   const requestKey = JSON.stringify([scan.id, scan.finishedAt, options, attempt]);
   useEffect(() => {
     if (!useServer || inputQ !== keyword) return;
@@ -123,7 +129,9 @@ export function Resources({
     filter("resource_offset", next === 0 ? "" : String(next));
   }
   const grouped = canReadDependencies && query.get("group") === "roots";
-  const ecosystems = [...new Set(scan.resources.map(item => item.ecosystem || "unknown"))].sort();
+  const ecosystems = [...new Set(scan.resources.filter(item => item.type === "Package").map(packageFamily))].sort();
+  const observedFormats = [...new Set(scan.resources.flatMap(formats))].sort();
+  if (sourceFormat && !observedFormats.includes(sourceFormat)) observedFormats.push(sourceFormat);
   const sources = [...new Set(scan.resources.flatMap(item => item.detectedBy ?? []))].sort();
   const limits = scan.diagnostics?.filter(item => isMonorepoLimit(item.code)) ?? [];
   const aiRows = rows.filter(item => item.type === "Model" || item.type === "Dataset");
@@ -139,7 +147,7 @@ export function Resources({
       <Header
         title="第三方资源清单"
         eyebrow={"INVENTORY / " + scan.id}
-        description={dependencyView ? "查看本次扫描记录的依赖、证据来源与版本冲突。" : "模型、数据集与其他第三方资源均只展示扫描事实；未知保持未知，Finding 只是待核查线索。"}
+        description={dependencyView ? "按来源核对声明版本、锁定记录和冲突证据。" : "按项目根、包生态和来源文件筛选，选择资源查看许可与证据。"}
         action={
           scan.mode === "api" ? (scan.reportFormats?.includes("resource_inventory") ? <ResourceInventoryDownload key={scan.id} scanId={scan.id} /> : <span>资源清单尚未发布</span>) : <DownloadControl
             onDownload={() =>
@@ -233,7 +241,11 @@ export function Resources({
         </Checkbox>
         <label className="og-field">包生态<select value={query.get("ecosystem") ?? ""} onChange={event => changeFilter("ecosystem", event.target.value)}>
           <option value="">全部生态</option>
-          {ecosystems.map(item => <option key={item} value={item}>{item === "unknown" ? "生态未记录" : item}</option>)}
+          {ecosystems.map(item => <option key={item} value={item}>{familyLabel(item, observedFormats)}</option>)}
+        </select></label>
+        <label className="og-field">来源格式<select value={sourceFormat ?? ""} onChange={event => changeFilter("source_format", event.target.value)}>
+          <option value="">全部格式</option>
+          {observedFormats.filter(isSourceFormat).map(key => <option key={key} value={key}>{sourceFormatLabels[key]}</option>)}
         </select></label>
         <label className="og-field">证据发现方式<select value={query.get("detected_by") ?? ""} onChange={event => changeFilter("detected_by", event.target.value)}>
           <option value="">全部发现方式</option>
@@ -290,7 +302,7 @@ export function Resources({
         )}
       </Panel>
       {resource && !busy && !(current?.error && !local) && (
-        <aside className="og-v3-inspector" aria-label="资源证据速览"><header><h2>{resource.name} @ {resource.version??'版本未获取'} 证据速览</h2><button type="button" onClick={()=>void copyText(resource.id,notify)}>复制 资源 ID</button></header><div className="og-v3-inspector-body"><div className="og-v3-kv-grid"><div><small>Package URL</small><strong>{'未提供独立 PURL'}</strong></div><div><small>精确定位位置</small><strong>{(()=>{const e=scan.evidence.find(e=>resource.evidenceIds.includes(e.id));return e?`${e.path??e.label}${e.startLine?': L'+e.startLine:''}`:'未提供';})()}</strong></div><div><small>扫描观测许可</small><strong>{resource.license??'未知'} · {factVerificationLabels[resource.licenseVerification??'unknown']}</strong></div><div><small>关联原始线索</small><strong>{resource.evidenceIds.length} 条引用</strong></div></div>
+        <aside className="og-v3-inspector" aria-label="资源证据速览"><header><h2>{resource.name} @ {resource.version??'版本未获取'} 证据速览</h2><button type="button" onClick={()=>void copyText(resource.id,notify)}>复制 资源 ID</button></header><div className="og-v3-inspector-body"><div className="og-v3-kv-grid"><div><small>Package URL</small><strong>{resource.origin?.startsWith("pkg:") ? resource.origin : "未提供独立 PURL"}</strong></div><div><small>精确定位位置</small><strong>{(()=>{const e=scan.evidence.find(e=>resource.evidenceIds.includes(e.id));return e?`${e.path??e.label}${e.startLine?': L'+e.startLine:''}`:'未提供';})()}</strong></div><div><small>扫描观测许可</small><strong>{licenseText(resource.license)} · {factVerificationLabels[resource.licenseVerification??'unknown']}</strong></div><div><small>关联原始线索</small><strong>{resource.evidenceIds.length} 条引用</strong></div></div>
           {offPageResource && <p className="og-v33-client-label">已打开指定资源证据。此资源不在当前列表页。</p>}
           <ResourceFormatBadges formats={formats(resource)} verified={resource.sourceFormats !== undefined} />
           {formats(resource).includes("constraints-txt") && <p className="og-v32-note">{constraintScopeNote}</p>}
@@ -302,9 +314,9 @@ export function Resources({
             <dd className="og-wrap-id">{resource.id}</dd>
             <dt>类型</dt>
             <dd>{resource.type === "Model" ? "模型" : resource.type === "Dataset" ? "数据集" : resource.type}</dd>
-            {resource.ecosystem && resource.ecosystem !== "unknown" && <>
+            {packageFamily(resource) !== "unknown" && <>
               <dt>生态</dt>
-              <dd>{resource.ecosystem}</dd>
+              <dd>{familyLabel(packageFamily(resource), formats(resource))}</dd>
             </>}
             <dt>权威根目录</dt>
             <dd><code>{resourceRoot(scan.resourceRootMap, resource.id) ?? unknownRootLabel}</code></dd>
@@ -359,12 +371,17 @@ function ResourceSection({ label, rows, scan, formats, select, selected }: {
       {rows.map(resource => <button key={resource.id} type="button"
         className={"og-resource-row" + (selected === resource.id ? " is-selected" : "")}
         aria-pressed={selected === resource.id} data-resource-id={resource.id} onClick={() => select(resource.id)}>
-        <span><strong>{resource.name}</strong><small>{resource.version ?? "版本未获取"}</small></span>
-        <span>{resource.license ?? "许可未获取"}<small>{factVerificationLabels[resource.licenseVerification ?? "unknown"]}</small></span>
-        <span title={resource.origin ?? ""}>{resource.origin ?? "来源未获取"}
+        <span><strong>{resource.name}</strong><small>{resource.version ?? "版本未获取"}</small>
+          {resource.type === "Package" && packageFamily(resource) !== "unknown" &&
+            <span className="og-package-family" data-package-family={packageFamily(resource)}>
+              {familyLabel(packageFamily(resource), formats(resource))}
+            </span>}
+        </span>
+        <span>{licenseText(resource.license)}<small>{factVerificationLabels[resource.licenseVerification ?? "unknown"]}</small></span>
+        <span title={resource.origin ?? ""}><span className="og-resource-coordinate">{resource.origin ?? "来源未获取"}</span>
           <ResourceFormatBadges formats={formats(resource)} verified={resource.sourceFormats !== undefined} />
         </span>
-        <span>{scan.risks.filter(risk => risk.resourceId === resource.id).length} →</span>
+        <span>{scan.risks.filter(risk => risk.resourceId === resource.id).length} 条线索 →</span>
       </button>)}
     </>}
   </section>;

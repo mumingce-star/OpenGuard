@@ -79,6 +79,10 @@ export function DevOpsGuide() {
     <h2>现代锁文件与扫描范围</h2>
     <p>工作台可按 pnpm-lock.yaml v6/v9、Yarn Classic/Berry 的 yarn.lock、requirements.lock、constraints.txt 和 build.gradle(.kts) 定位已记录证据。锁文件和约束声明仍需结合原文核验适用性。</p>
     <p>默认发现多根。只检查输入顶层时，在新建扫描中选「仅顶层单根」，或在 CLI 的 scan 命令附加 <code>--single-root</code>。仅有嵌套清单的仓库应选择多根。</p>
+    <h3>从锁文件定位变更</h3>
+    <p>将 pyproject.toml 与 uv.lock 或 poetry.lock 放在同一目录，Pipenv 使用 Pipfile.lock。Composer 读取 composer.json 与 composer.lock，多个许可选项按 SPDX 的 OR 关系核验。</p>
+    <p>NuGet 从 packages.lock.json 按包名和解析版本归并跨框架证据。vcpkg.json 的版本下限和基线保留为线索，固定版本取自 overrides。</p>
+    <p>在「资源清单」按来源格式筛选，核对冲突两侧后，使用下方增量命令生成 PR 摘要。需要审阅完整坐标时，可下载 CycloneDX 或 SPDX。</p>
     <h2>AI 资产用途与导出</h2>
     <p>在 CLI 的 <code>scan</code> 命令中用 <code>--usage training,redistributed_assets</code> 记录训练和再分发用途。用 <code>--fail-on conflict</code> 在自动化流程中检查不可豁免的许可冲突。</p>
     <p>从扫描概览下载 AI-BOM。CycloneDX 1.5 用 <code>machine-learning-model</code> 和 <code>data</code> 记录模型及数据集。SPDX 2.3 用 <code>OTHER</code> 和 <code>openguard:ai:*</code> 注释保留 AI 资产线索。请结合任务的证据与覆盖缺口复核导出。</p>

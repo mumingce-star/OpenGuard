@@ -483,7 +483,7 @@ export function PortfolioWorkbench({
       <Header
         eyebrow="组合治理"
         title="项目组合"
-        description="查看各项目的发布风险、扫描变化和待处理事项。"
+        description="比较各项目的发布风险、扫描变化和待办。Python、Composer、NuGet 与 vcpkg 的依赖也计入项目趋势。"
         action={tab !== "overview" ? (
           <button type="button" onClick={() => setRevision(v => v + 1)}>刷新数据</button>
         ) : (

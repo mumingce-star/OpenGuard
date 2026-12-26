@@ -1,5 +1,6 @@
 import type { Scan } from '../types/domain';
 import { scanApiUrl } from './scans';
+import { packageFamily } from './sourceFormats';
 
 export const sbomFormats = ['cyclonedx', 'spdx'] as const;
 export type SbomFormat = typeof sbomFormats[number];
@@ -21,6 +22,12 @@ const uuid = /^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 const spdxId = /^SPDXRef-[A-Za-z0-9.-]+$/;
 const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 const packageUrl = /^pkg:(?:npm|pypi|golang|cargo|maven)\/[^?#\s]+@[^@/?#\s]+$/;
+function packageIdentity(name: string, version: unknown, purl: unknown) {
+  if (!text(purl) || (version !== undefined && !text(version))) return false;
+  if (packageUrl.test(purl)) return text(version);
+  return packageFamily({ ecosystem: "unknown", name, version, origin: purl }) !== "unknown";
+}
+
 const cdxSchema = 'http://cyclonedx.org/schema/bom-1.5.schema.json';
 const documentId = 'SPDXRef-DOCUMENT';
 
@@ -64,7 +71,7 @@ function cdxPart(value: unknown): value is Obj & { 'bom-ref': string } {
       || !text(prop('openguard:container:base_family')) || !text(prop('openguard:container:evidence'))) return false;
   }
   if (Object.hasOwn(value, 'version') && !text(value.version) || Object.hasOwn(value, 'group') && !text(value.group)) return false;
-  if (Object.hasOwn(value, 'purl') && (!text(value.version) || !text(value.purl) || !packageUrl.test(value.purl))) return false;
+  if (Object.hasOwn(value, 'purl') && !packageIdentity(value.name, value.version, value.purl)) return false;
   if (!Object.hasOwn(value, 'licenses')) return true;
   if (!Array.isArray(value.licenses) || value.licenses.length !== 1) return false;
   const [declared] = value.licenses;
@@ -125,11 +132,11 @@ function spdxPart(value: unknown): value is Obj & { SPDXID: string } {
     return false;
   }
   if (!Object.hasOwn(value, 'externalRefs')) return true;
-  if (!text(value.versionInfo) || !Array.isArray(value.externalRefs) || value.externalRefs.length !== 1) return false;
+  if (!Array.isArray(value.externalRefs) || value.externalRefs.length !== 1) return false;
   const [ref] = value.externalRefs;
   return record(ref) && exact(ref, ['referenceCategory', 'referenceType', 'referenceLocator'])
     && ref.referenceCategory === 'PACKAGE-MANAGER' && ref.referenceType === 'purl'
-    && text(ref.referenceLocator) && packageUrl.test(ref.referenceLocator);
+    && packageIdentity(value.name, value.versionInfo, ref.referenceLocator);
 }
 
 function spdx(value: Obj): boolean {

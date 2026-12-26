@@ -3,13 +3,14 @@ import { relativePath } from "./dependencyEvidence";
 import { filterResources } from "./model";
 import { decodeProjectCoverage, resourceRoot, unmappedRoot } from "./projectCoverage";
 import { request } from "./scans";
-import { isSourceFormatList, sourceFormatFromPath, type SourceFormat } from "./sourceFormats";
+import { familyFromFormats, isSourceFormat, isSourceFormatList, packageFamily, sourceFormatFromPath, type SourceFormat } from "./sourceFormats";
 import { foldedWorkbenchText, workbenchQuery } from "./workbenchQuery";
 import { isCount, isRecord, isText, isTextList } from "./workbenchWire";
 
 const ecosystems = ["npm", "pypi", "golang", "cargo", "maven", "unknown"] as const;
 const verificationStatuses = ["verified", "pending", "rejected", "not_applicable"] as const;
-type Ecosystem = typeof ecosystems[number];
+export const filterEcosystems = [...ecosystems, "composer", "nuget", "generic"] as const;
+type Ecosystem = typeof filterEcosystems[number];
 type ResourceKind = "component" | "ai_asset";
 type VerificationStatus = typeof verificationStatuses[number];
 
@@ -20,6 +21,7 @@ export type ResourceQuery = {
   offset?: number;
   kind?: ResourceKind;
   ecosystem?: Ecosystem;
+  sourceFormat?: SourceFormat;
   provider?: string;
   verificationStatus?: VerificationStatus;
 };
@@ -64,7 +66,8 @@ function normalize(options: ResourceQuery) {
   if (!isCount(limit) || limit < 1 || limit > 100 || !isCount(offset) || offset > 100000 ||
     !(rootPath === null || rootPath === "." || relativePath(rootPath)) ||
     !(kind === null || kind === "component" || kind === "ai_asset") ||
-    (ecosystem !== null && !ecosystems.includes(ecosystem)) ||
+    (ecosystem !== null && !filterEcosystems.includes(ecosystem)) ||
+    (options.sourceFormat !== undefined && !isSourceFormat(options.sourceFormat)) ||
     (provider !== null && (!isText(provider) || Array.from(provider).length > 200)) ||
     (verificationStatus !== null && !verificationStatuses.includes(verificationStatus))) {
     throw new Error("资源分页或筛选参数无效。");
@@ -104,6 +107,13 @@ export function validateResourcePage(raw: unknown, options: ResourceQuery = {}):
       || !ecosystems.some(value => value === resource.ecosystem))) return invalid();
     if (item.kind === "ai_asset" && (!isText(resource.asset_type) || !nullableString(resource.provider)
       || !verificationStatuses.some(value => value === resource.authorization_status))) return invalid();
+    if (options.sourceFormat && !item.source_formats.includes(options.sourceFormat)) return invalid();
+    if (expected.filters.kind && item.kind !== expected.filters.kind) return invalid();
+    const family = packageFamily({ name: item.resource.name, ecosystem: resource.ecosystem as string,
+      origin: resource.purl as string | null, version: resource.version as string | null });
+    if (expected.filters.ecosystem && (item.kind !== "component" || family !== expected.filters.ecosystem)) return invalid();
+    const sourceFamily = familyFromFormats(item.source_formats);
+    if (sourceFamily && (item.kind !== "component" || family !== sourceFamily)) return invalid();
     const order = item.kind + "/" + item.resource.id;
     if (order <= previous || ids.has(item.resource.id)) return invalid();
     previous = order;
@@ -120,6 +130,7 @@ export async function readResourcePage(scanId: string, options: ResourceQuery, s
   const normalized = normalize(options);
   const query = new URLSearchParams({ limit: String(normalized.limit), offset: String(normalized.offset) });
   if (normalized.rootPath !== null) query.set("root_path", normalized.rootPath);
+  if (options.sourceFormat) query.set("source_format", options.sourceFormat);
   if (normalized.search.text !== null) query.set("q", normalized.search.text);
   for (const [key, value] of Object.entries(normalized.filters)) if (value !== null) query.set(key, value);
   const raw = await request("/scans/" + encodeURIComponent(scanId) + "/resources?" + query,
@@ -135,7 +146,8 @@ export function resourcesFromPage(scan: Pick<Scan, "resources">, page: ResourceP
   const known = new Map(scan.resources.map(resource => [resource.id, resource]));
   return page.items.map(item => {
     const resource = known.get(item.resource.id);
-    if (!resource || resource.name !== item.resource.name || resource.version !== item.resource.version) {
+    if (!resource || resource.name !== item.resource.name || resource.version !== item.resource.version ||
+      (familyFromFormats(item.source_formats) && resource.origin !== item.resource.purl)) {
       throw new Error("资源分页与已加载的扫描快照不一致，请重新打开此扫描。");
     }
     return { ...resource, sourceFormats: item.source_formats };
@@ -144,14 +156,20 @@ export function resourcesFromPage(scan: Pick<Scan, "resources">, page: ResourceP
 
 export function snapshotResourceFilters(scan: Scan, query: URLSearchParams, selectedRoot: string): Resource[] {
   const params = new URLSearchParams(query);
+  const family = params.get("ecosystem");
+  const selectedFormat = params.get("source_format");
+  params.delete("ecosystem");
   params.delete("q");
   const keyword = workbenchQuery(query.get("q")).canonical;
-  const evidence = new Map(scan.evidence.map(item => [item.id, item]));
+  const evidence = new Map(scan.evidence.map(item => [item.id, item.path]));
   return filterResources(scan, params).filter(resource => {
+    if (family && packageFamily(resource) !== family) return false;
+    if (selectedFormat && (!isSourceFormat(selectedFormat) ||
+        !recordedResourceFormats(resource, evidence).includes(selectedFormat))) return false;
     if (selectedRoot && (resourceRoot(scan.resourceRootMap, resource.id) ?? unmappedRoot) !== selectedRoot) return false;
     if (!keyword) return true;
     return [resource.name, resource.version, resource.origin, resource.name + "@" + (resource.version ?? ""),
-      ...resource.evidenceIds.map(eid => evidence.get(eid)?.path)]
+      ...resource.evidenceIds.map(eid => evidence.get(eid))]
       .some(value => value && foldedWorkbenchText(value).includes(keyword));
   });
 }

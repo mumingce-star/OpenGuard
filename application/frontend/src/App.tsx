@@ -11,7 +11,8 @@ import { useRoute, readRoute, historyPath, portfolioPath, scanPath, currentResul
 import { useScan } from "./hooks/useScan";
 import { createDemo } from "./services/scans";
 import { isFixedSourceScan } from "./services/fixedSourceNotice";
-import { presentDiagnostic } from "./services/assessmentPresentation";
+import { presentDiagnostic, type ScanDiagnostic } from "./services/assessmentPresentation";
+import { sourceGapLabels } from "./services/sourceFormats";
 import {
   NoticeContext,
   Empty,
@@ -97,6 +98,27 @@ function Icon({ page }: { page: Page }) {
     </svg>
   );
 }
+function coverageRows(diagnostics: ScanDiagnostic[]) {
+  const grouped = new Map<string, { title: string; detail: string; count: number }>();
+  for (const item of diagnostics) {
+    let shown = presentDiagnostic(item);
+    if (item.code === "lock_version_conflict") {
+      shown = { title: "版本冲突", detail: "打开依赖证据，对照同一项目根的声明与锁定版本。" };
+    }
+    if (item.code === "multi_ecosystem_scan_partial") {
+      const code = item.message.match(/^Offline dependency observation is incomplete: ([a-z_]+)\.$/)?.[1];
+      if (code && Object.hasOwn(sourceGapLabels, code)) {
+        shown = { title: "依赖待核验", detail: sourceGapLabels[code] };
+      }
+    }
+    const key = JSON.stringify([shown.title, shown.detail]);
+    const row = grouped.get(key);
+    if (row) row.count += 1;
+    else grouped.set(key, { ...shown, count: 1 });
+  }
+  return [...grouped.values()];
+}
+
 export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAccountLogout?:()=>Promise<void>}={}) {
   const { route, go, filter } = useRoute(),
     { scan, error, loading, reload } = useScan(route.scanId, route.mode);
@@ -482,11 +504,10 @@ export function App({accountUser,onAccountLogout}:{accountUser?:AccountUser;onAc
 
                       {route.page !== "assessment" && (
                       <ul className="og-scan-diagnostic-list">
-                        {scan.diagnostics.map((diagnostic, index) => {
-                          const shown = presentDiagnostic(diagnostic);
+                        {coverageRows(scan.diagnostics).map((shown, index) => {
                           return (
-                            <li key={`${diagnostic.code}-${index}`}>
-                              <strong>{shown.title}</strong>
+                            <li key={index}>
+                              <strong>{shown.title}{shown.count > 1 && " × " + shown.count}</strong>
                               <span>{shown.detail}</span>
                             </li>
                           );

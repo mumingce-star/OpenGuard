@@ -162,7 +162,12 @@ test('wire omits blank search, binds legal options, and validates Unicode casefo
 
 test('full format roster and conservative gap notes reflect the scanner', () => {
   const svc = load('sourceFormats');
-  assert.equal(Object.keys(svc.sourceFormatLabels).length, 23);
+  const historic = ['pnpm', 'yarn', 'requirements-lock', 'constraints-txt', 'gradle-build', 'gradle-lock',
+    'requirements-txt', 'package-json', 'npm-lock', 'pyproject', 'uv', 'poetry', 'pdm', 'pipfile', 'go-mod',
+    'go-sum', 'cargo-toml', 'cargo-lock', 'maven-pom', 'cyclonedx-json', 'cyclonedx-xml', 'spdx-json', 'spdx-tag-value'];
+  assert.equal(historic.filter(key => Object.hasOwn(svc.sourceFormatLabels, key)).length, 23);
+  assert.deepEqual(Object.keys(svc.sourceFormatLabels).sort(),
+    [...historic, 'composer-json', 'composer-lock', 'nuget-lock', 'vcpkg'].sort());
   for (const [path, type] of [['src/build.gradle.kts#L2-L4', 'gradle-build'], ['deps/requirements-prod.lock', 'requirements-lock'],
     ['x/constraints-ci.txt#L2', 'constraints-txt'], ['ui/pnpm-lock.yaml:/packages/0', 'pnpm'], ['yarn.lock', 'yarn']]) {
     assert.equal(svc.sourceFormatFromPath(path), type);
