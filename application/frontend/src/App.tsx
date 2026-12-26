@@ -1,5 +1,6 @@
 import "./styles/workbench-v33.css";
 import "./styles/workbench-v36.css";
+import "./styles/workbench-v37.css";
 import { RulesWorkbench } from "./pages/RulesWorkbench";
 import { BenchmarksWorkbench } from "./pages/BenchmarksWorkbench";
 import { PortfolioWorkbench } from "./pages/PortfolioWorkbench";

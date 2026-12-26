@@ -1,8 +1,10 @@
+import { ChangeGateCommands } from "../components/ChangeGateCommands";
 import { copyText, useNotice } from "../components/ui";
 
 export const cliSarif = "python3.12 -B openguard.py scan ./my-project --format sarif --output findings.sarif";
 
-export const prGateWorkflow = `# Copy this example into the downstream repository after the v3.0.0 tag is published.
+export const prGateWorkflow = `# Default: offline comparison of the two checked-out PR commits.
+# Set the repository variable OPENGUARD_MODE to full for the original v3.0.0 scan.
 name: OpenGuard PR gate
 on:
   pull_request:
@@ -11,6 +13,7 @@ permissions:
   # If enabling upload-sarif for a trusted job, grant security-events: write.
 jobs:
   openguard:
+    if: vars.OPENGUARD_MODE == 'full'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -39,6 +42,32 @@ jobs:
             \${{ steps.openguard.outputs.sarif-file }}
             \${{ steps.openguard.outputs.cyclonedx-file }}
             \${{ steps.openguard.outputs.spdx-file }}
+
+  changed-scope:
+    if: vars.OPENGUARD_MODE != 'full'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: mumingce-star/OpenGuard@feat/v3.7-verify-trends-diffgate
+        id: changes
+        with:
+          mode: diff-gate
+          diff-base: \${{ github.event.pull_request.base.sha }}
+          diff-head: \${{ github.event.pull_request.head.sha }}
+          usage: distributed
+          fail-on: blocked,conflict,incompatible,policy
+          pr-comment-path: \${{ runner.temp }}/openguard-pr-comment.md
+      - uses: actions/upload-artifact@v4
+        if: \${{ always() && steps.changes.outputs.pr-comment-path != '' }}
+        with:
+          name: openguard-changes
+          path: |
+            \${{ steps.changes.outputs.report-file }}
+            \${{ steps.changes.outputs.pr-comment-path }}
+            \${{ steps.changes.outputs.sarif-file }}
 `;
 
 export function DevOpsGuide() {
@@ -59,8 +88,9 @@ export function DevOpsGuide() {
     <pre><code>{cliSarif}</code></pre>
     <p>退出码 0 为未命中所选门禁，1 为命中门禁，2 为参数、输入或运行环境错误。未知及待核验项仍需复核。</p>
     <p>基线比较使用 <code>--baseline</code> 指向先前生成的 <code>openguard-cli-scan/3</code> JSON。需要拒绝上下文不一致时，同时加上 <code>--strict-baseline-context</code>。仅扫描输入根清单可用 <code>--single-root</code>。</p>
+    <ChangeGateCommands />
     <h3>在 GitHub Pull Request 中生成产物</h3>
-    <p>将示例复制到下游仓库的工作流目录。示例默认保存 SARIF 和 SBOM 等产物。确需上传到 GitHub Code Scanning 时，在可信作业授予 <code>security-events: write</code>，再启用 <code>upload-sarif</code>。</p>
+    <p>将示例复制到下游仓库的工作流目录。默认使用 <code>mode: diff-gate</code> 比较两个提交，保存离线 PR 摘要、JSON 和 SARIF。设置仓库变量 <code>OPENGUARD_MODE=full</code> 可使用全量扫描。确需上传到 GitHub Code Scanning 时，在可信作业授予 <code>security-events: write</code>，再启用 <code>upload-sarif</code>。</p>
     <div className="og-actions"><button type="button" onClick={() => void copyText(prGateWorkflow, notify)}>复制 PR 工作流</button></div>
     <pre><code>{prGateWorkflow}</code></pre>
   </details>;

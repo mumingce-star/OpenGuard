@@ -48,6 +48,7 @@ export const domainLabels: Record<string, string> = {
   source_headers: "源码文件头",
   containers: "容器清单",
   governance: "发布治理",
+  waivers: "豁免管理",
 };
 
 export const reasonLabels: Record<string, string> = {
@@ -768,9 +769,315 @@ export function bundlePortfolioError(error: unknown): string {
     if (error.status === 404) return "未找到对应扫描记录，请返回扫描历史确认。";
     if (error.status === 409) return "扫描尚未完成或状态不支持导出，请稍后重试。";
     if (error.status === 413) return "扫描规模超出无损 SBOM 归档导出上限。";
-    if (error.status === 400) return "请求参数无效，请检查筛选条件后重试。";
+    if (error.status === 400 || error.status === 422) return "请求参数无效，请检查筛选条件后重试。";
     if (error.status === 429) return "请求过于频繁，请稍候一分钟后再试。";
     if (error.status >= 500) return "合规服务或底层证据存储暂不可用，请稍后重试。";
   }
   return error instanceof Error ? error.message : "无法读取合规分发归档或项目组合数据，请重试。";
+}
+
+
+export const changeLabels = {
+  improved: "改善",
+  regressed: "退化",
+  unchanged: "持平",
+  single_scan: "首次扫描",
+} as const;
+export const expiryLabels = {
+  EXPIRED: "已过期",
+  EXPIRING_SOON: "即将到期",
+  ACTIVE_SAFE: "有效期内",
+} as const;
+export const taskPriorityLabels = {
+  P0_BLOCKED: "P0 阻断",
+  P1_EXPIRING_WAIVER: "P1 豁免",
+  P2_REVIEW_REQUIRED: "P2 复核",
+} as const;
+export type TrendChange = keyof typeof changeLabels;
+export type WaiverState = keyof typeof expiryLabels;
+export type TaskPriority = keyof typeof taskPriorityLabels;
+export const taskDomains = [...portfolioDomains, "waivers"] as const;
+export type TaskDomain = typeof taskDomains[number];
+export type TaskFormat = "json" | "markdown" | "csv";
+export type TaskQuery = {
+  within_days?: number;
+  severity?: "all" | "blocked" | "review";
+  priority?: TaskPriority;
+  domain?: TaskDomain;
+  include_expiring_waivers?: boolean;
+};
+
+const pointCounts = [
+  "dependency_count", "conflict_count", "incompatible_count", "ai_review_count",
+  "source_header_issue_count", "container_issue_count", "blocker_count",
+] as const;
+export type TrendPoint = Record<typeof pointCounts[number], number> & {
+  scan_id: string;
+  created_at: string;
+  readiness_status: ReleaseReadiness;
+  policy_decision: PolicyDecision;
+  delta: null | { new_blockers: number; resolved_blockers: number; dependency_delta: number };
+};
+export type TrendProject = {
+  project_key: string;
+  project_name: string;
+  total_points: number;
+  change: TrendChange;
+  points: TrendPoint[];
+};
+export type PortfolioTrends = {
+  schema: "openguard-portfolio-trends/1";
+  summary: Record<TrendChange, number>;
+  projects: TrendProject[];
+  limit_points: number;
+  scans_limit_reached: boolean;
+};
+export type ExpiringWaiver = {
+  waiver_id: string;
+  status: WaiverState;
+  expires_at: string;
+  days_remaining: number;
+  component: { ecosystem: string; name: string; version: string; declared_license: string };
+  rule_id: string;
+  projects: Array<{ project_key: string; project_name: string; scan_id: string }>;
+};
+export type WaiverRadar = {
+  schema: "openguard-waivers-expiring/1";
+  as_of: string;
+  within_days: number;
+  scans_limit_reached: boolean;
+  summary: { expired_count: number; expiring_soon_count: number; active_count: number };
+  items: ExpiringWaiver[];
+};
+export type RemediationTask = {
+  task_id: string;
+  priority: TaskPriority;
+  project_name: string;
+  scan_id: string | null;
+  domain: TaskDomain;
+  target: string;
+  issue_code: string;
+  summary: string;
+  recommended_action: string;
+  evidence_ref: string;
+};
+export type RemediationTasks = {
+  schema: "openguard-remediation-tasks/1";
+  summary: Record<TaskPriority, number>;
+  total: number;
+  scans_limit_reached: boolean;
+  items: RemediationTask[];
+};
+
+function knownKey<T extends object>(labels: T, key: unknown): key is keyof T {
+  return typeof key === "string" && Object.hasOwn(labels, key);
+}
+
+function checkedCounts(raw: unknown, expected: Record<string, number>) {
+  const labels = Object.keys(expected);
+  keys(raw, labels);
+  ensure(labels.every(key => isCount(raw[key]) && raw[key] === expected[key]));
+}
+
+function positiveLimit(value: unknown, max: number): value is number {
+  return isCount(value) && value > 0 && value <= max;
+}
+
+function scanId(value: unknown): value is string {
+  return typeof value === "string" && scanIdPattern.test(value);
+}
+
+function pointTime(value: string): string {
+  const [seconds, fraction = ""] = value.slice(0, -1).split(".");
+  return seconds + "." + fraction.padEnd(6, "0");
+}
+
+export function decodeTrends(raw: unknown): PortfolioTrends {
+  keys(raw, ["schema", "summary", "projects", "limit_points", "scans_limit_reached"]);
+  ensure(raw.schema === "openguard-portfolio-trends/1" && positiveLimit(raw.limit_points, 500)
+    && typeof raw.scans_limit_reached === "boolean" && Array.isArray(raw.projects) && raw.projects.length <= 500);
+  const counts = { improved: 0, regressed: 0, unchanged: 0, single_scan: 0 };
+  const projectKeys = new Set<string>();
+  const ids = new Set<string>();
+  for (const project of raw.projects) {
+    keys(project, ["project_key", "project_name", "change", "total_points", "points"]);
+    ensure(isText(project.project_key) && !projectKeys.has(project.project_key) && isText(project.project_name)
+      && knownKey(changeLabels, project.change) && positiveLimit(project.total_points, 500)
+      && (project.total_points === 1) === (project.change === "single_scan")
+      && Array.isArray(project.points) && project.points.length === Math.min(raw.limit_points, project.total_points));
+    projectKeys.add(project.project_key);
+    counts[project.change]++;
+    let prior: TrendPoint | undefined;
+    for (const point of project.points) {
+      keys(point, ["scan_id", "created_at", "readiness_status", "policy_decision", "delta", ...pointCounts]);
+      ensure(scanId(point.scan_id) && !ids.has(point.scan_id) && isUtc(point.created_at)
+        && one(point.readiness_status, releaseReadinessValues) && one(point.policy_decision, policyDecisions)
+        && pointCounts.every(name => isCount(point[name])));
+      ids.add(point.scan_id);
+      if (point.delta !== null) {
+        keys(point.delta, ["new_blockers", "resolved_blockers", "dependency_delta"]);
+        ensure(isCount(point.delta.new_blockers) && isCount(point.delta.resolved_blockers)
+          && typeof point.delta.dependency_delta === "number" && Number.isSafeInteger(point.delta.dependency_delta));
+      }
+      const current = point as TrendPoint;
+      if (prior) {
+        const a = pointTime(prior.created_at);
+        const b = pointTime(current.created_at);
+        ensure((a < b || (a === b && prior.scan_id < current.scan_id)) && current.delta !== null
+          && current.dependency_count - prior.dependency_count === current.delta.dependency_delta
+          && current.blocker_count - prior.blocker_count === current.delta.new_blockers - current.delta.resolved_blockers);
+      } else {
+        ensure((current.delta === null) === (project.total_points === project.points.length));
+      }
+      prior = current;
+    }
+  }
+  checkedCounts(raw.summary, counts);
+  return raw as PortfolioTrends;
+}
+
+export function decodeWaiverRadar(raw: unknown): WaiverRadar {
+  keys(raw, ["schema", "as_of", "within_days", "summary", "items", "scans_limit_reached"]);
+  ensure(raw.schema === "openguard-waivers-expiring/1" && positiveLimit(raw.within_days, 365)
+    && isUtc(raw.as_of) && Array.isArray(raw.items) && typeof raw.scans_limit_reached === "boolean");
+  const counts = { EXPIRED: 0, EXPIRING_SOON: 0, ACTIVE_SAFE: 0 };
+  const ids = new Set<string>();
+  for (const item of raw.items) {
+    keys(item, ["waiver_id", "status", "expires_at", "days_remaining", "component", "rule_id", "projects"]);
+    ensure(isText(item.waiver_id) && /^wav_[0-9a-f-]{36}$/.test(item.waiver_id) && !ids.has(item.waiver_id)
+      && knownKey(expiryLabels, item.status) && isUtc(item.expires_at) && isText(item.rule_id)
+      && typeof item.days_remaining === "number" && Number.isSafeInteger(item.days_remaining)
+      && Array.isArray(item.projects));
+    const expired = pointTime(item.expires_at) <= pointTime(raw.as_of);
+    ensure((item.status === "EXPIRED") === expired);
+    ensure(expired ? item.days_remaining <= 0 : item.days_remaining >= 0
+      && (item.status === "EXPIRING_SOON") === (item.days_remaining <= raw.within_days));
+    ids.add(item.waiver_id);
+    counts[item.status]++;
+    keys(item.component, ["ecosystem", "name", "version", "declared_license"]);
+    ensure(Object.values(item.component).every(isText));
+    for (const project of item.projects) {
+      keys(project, ["project_key", "project_name", "scan_id"]);
+      ensure(isText(project.project_key) && isText(project.project_name) && scanId(project.scan_id));
+    }
+  }
+  checkedCounts(raw.summary, {
+    expired_count: counts.EXPIRED, expiring_soon_count: counts.EXPIRING_SOON, active_count: counts.ACTIVE_SAFE,
+  });
+  return raw as WaiverRadar;
+}
+
+export function decodeRemediationTasks(raw: unknown, query: TaskQuery = {}): RemediationTasks {
+  keys(raw, ["schema", "summary", "total", "items", "scans_limit_reached"]);
+  ensure(raw.schema === "openguard-remediation-tasks/1" && typeof raw.scans_limit_reached === "boolean"
+    && isCount(raw.total) && Array.isArray(raw.items) && raw.total === raw.items.length);
+  const counts = { P0_BLOCKED: 0, P1_EXPIRING_WAIVER: 0, P2_REVIEW_REQUIRED: 0 };
+  const ids = new Set<string>();
+  const fields = ["task_id", "project_name", "target", "issue_code", "summary", "recommended_action", "evidence_ref"];
+  for (const item of raw.items) {
+    keys(item, ["priority", "scan_id", "domain", ...fields]);
+    ensure(fields.every(key => isText(item[key])) && isText(item.task_id) && !ids.has(item.task_id)
+      && /^task_[0-9a-f]{24}$/.test(item.task_id) && knownKey(taskPriorityLabels, item.priority)
+      && one(item.domain, taskDomains) && isNullableScanId(item.scan_id));
+    ensure((!query.domain || item.domain === query.domain) && (!query.priority || item.priority === query.priority)
+      && (query.include_expiring_waivers !== false || item.domain !== "waivers")
+      && (query.severity !== "blocked" || item.priority === "P0_BLOCKED")
+      && (query.severity !== "review" || item.priority !== "P0_BLOCKED"));
+    ids.add(item.task_id);
+    counts[item.priority]++;
+  }
+  checkedCounts(raw.summary, counts);
+  return raw as RemediationTasks;
+}
+
+async function verifiedPortfolioBlob(path: string, type: string, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const response = await fetch(apiBase + "/portfolio/" + path, accountRequestOptions({ method: "GET", cache: "no-store", signal }));
+  handleAccountResponse(response.status);
+  if (response.status !== 200) {
+    const payload = await response.json().catch(() => null);
+    throw new ApiError(response.status, "项目组合资料读取失败，请重新加载。", payload?.error?.code);
+  }
+  if (response.headers.get("content-type")?.split(";")[0].trim() !== type) {
+    throw new Error("响应格式与请求不一致，请重新读取。");
+  }
+  const digest = response.headers.get("content-digest");
+  if (!digest) throw new Error("缺少 Content-Digest，已停止读取。");
+  const bytes = await response.arrayBuffer();
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  if (digest !== "sha-256=:" + btoa(String.fromCharCode(...hash)) + ":") {
+    throw new Error("文件 SHA-256 校验失败，请重新读取。");
+  }
+  signal?.throwIfAborted();
+  return new Blob([bytes], { type });
+}
+
+export async function readPortfolioTrends(options: { project?: string; limit_points?: number } = {}, signal?: AbortSignal) {
+  const params = new URLSearchParams();
+  if (options.limit_points !== undefined) {
+    ensure(positiveLimit(options.limit_points, 500));
+    params.set("limit_points", String(options.limit_points));
+  }
+  if (options.project !== undefined) {
+    ensure(isText(options.project));
+    params.set("project", options.project);
+  }
+  const blob = await verifiedPortfolioBlob("trends" + (params.size ? "?" + params : ""), "application/json", signal);
+  const data = decodeTrends(JSON.parse(await blob.text()));
+  ensure((options.project === undefined || data.projects.every(row => row.project_key === options.project))
+    && data.limit_points === (options.limit_points ?? 50));
+  signal?.throwIfAborted();
+  return data;
+}
+
+export async function readExpiringWaivers(days = 30, signal?: AbortSignal) {
+  ensure(positiveLimit(days, 365));
+  const blob = await verifiedPortfolioBlob("waivers-expiring?within_days=" + days, "application/json", signal);
+  const data = decodeWaiverRadar(JSON.parse(await blob.text()));
+  ensure(data.within_days === days);
+  signal?.throwIfAborted();
+  return data;
+}
+
+function taskRequest(query: TaskQuery, format: TaskFormat, download: boolean) {
+  const days = query.within_days ?? 30;
+  ensure(positiveLimit(days, 365) && one(format, ["json", "csv", "markdown"]));
+  const params = new URLSearchParams({ format, within_days: String(days) });
+  if (query.priority !== undefined) {
+    ensure(knownKey(taskPriorityLabels, query.priority));
+    params.set("priority", query.priority);
+  }
+  if (query.domain !== undefined) {
+    ensure(one(query.domain, taskDomains));
+    params.set("domain", query.domain);
+  }
+  if (query.severity !== undefined) {
+    ensure(one(query.severity, ["all", "blocked", "review"]));
+    params.set("severity", query.severity);
+  }
+  if (query.include_expiring_waivers !== undefined) {
+    ensure(typeof query.include_expiring_waivers === "boolean");
+    params.set("include_expiring_waivers", String(query.include_expiring_waivers));
+  }
+  if (download) params.set("download", "true");
+  return "remediation-tasks?" + params;
+}
+
+export async function readRemediationTasks(query: TaskQuery = {}, signal?: AbortSignal) {
+  const body = await verifiedPortfolioBlob(taskRequest(query, "json", false), "application/json", signal);
+  const result = decodeRemediationTasks(JSON.parse(await body.text()), query);
+  signal?.throwIfAborted();
+  return result;
+}
+
+export async function downloadRemediationTasks(format: TaskFormat, query: TaskQuery = {}, signal?: AbortSignal) {
+  const path = taskRequest(query, format, true);
+  const media = { csv: "text/csv", markdown: "text/markdown", json: "application/json" };
+  const blob = await verifiedPortfolioBlob(path, media[format], signal);
+  const text = await blob.text();
+  if (format === "json") decodeRemediationTasks(JSON.parse(text), query);
+  if (format === "csv") ensure(text.startsWith("task_id,priority,project_name,scan_id,domain,"));
+  if (format === "markdown") ensure(text.startsWith("# 整改清单"));
+  signal?.throwIfAborted();
+  return { blob, filename: "openguard-remediation-tasks." + (format === "markdown" ? "md" : format) };
 }
