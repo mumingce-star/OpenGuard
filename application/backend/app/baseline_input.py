@@ -16,6 +16,8 @@ from app.licenses.compatibility_models import CompatibilityUsageSummary, License
 from app.p1.models import Hash, P1Model
 from app.policy.models import PolicyLiveEvaluationSummary
 from app.scan_report_safety import contains_credentials
+from app.scanners.modern_dependency_sources import modern_format
+from app.scanners.ecosystem_coordinates import extension_identity
 
 MAX_BASELINE_FILE_BYTES = 16 * 1024 * 1024
 _MAX_DEPTH = 32
@@ -62,6 +64,7 @@ class _Coordinate(P1Model):
     version: str | None
     ecosystem: Ecosystem
     purl: str | None
+    package_type: Literal["composer", "nuget", "generic"] | None = None
     declared_license: str | None
     root_dir: str | None = None
     manifest_path: str | None = None
@@ -115,6 +118,7 @@ class _Diagnostic(P1Model):
     stage: str = Field(min_length=1)
     message: str
     evidence_ids: list[str]
+    evidence: list[_Evidence] = Field(default_factory=list)
 
 
 class _Compatibility(LicenseCompatibilityResponse):
@@ -237,10 +241,22 @@ def load_baseline_report(raw: bytes) -> dict:
         parsed = _Baseline.model_validate(data, strict=True)
     except ValidationError:
         raise ValueError("invalid_baseline_schema") from None
+    for coordinate in (*parsed.root_packages, *parsed.components):
+        if coordinate.package_type is not None and (
+                coordinate.ecosystem != "unknown" or
+                extension_identity(coordinate.purl, coordinate.name, coordinate.version) != coordinate.package_type):
+            raise ValueError("invalid_baseline_coordinate")
     components = {row.id for row in parsed.components}
     if (len(components) != len(parsed.components) or any(root.id not in components for root in parsed.root_packages)
             or parsed.scan.component_count != len(components) or parsed.scan.root_package_count != len(parsed.root_packages)):
         raise ValueError("invalid_baseline_components")
+    for diagnostic in parsed.diagnostics:
+        allowed = set(diagnostic.evidence_ids)
+        for ref in diagnostic.evidence:
+            if (ref.evidence_id not in allowed or not ref.file_path or not ref.locator
+                    or ref.source_sha256 is None or not modern_format(ref.file_path.rpartition("/")[2])):
+                raise ValueError("invalid_diagnostic_reference")
+            allowed.remove(ref.evidence_id)
     roots = {row.id for row in parsed.root_packages}
     if any(row.root_package_id is not None and row.root_package_id not in roots for row in parsed.root_license_checks):
         raise ValueError("invalid_baseline_root_reference")

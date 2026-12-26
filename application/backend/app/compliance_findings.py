@@ -107,6 +107,7 @@ def _domain_findings(doc):
 
 
 def _software_findings(doc):
+    from app.scanners.ecosystem_coordinates import report_family
     policy = doc.get("policy_evaluation") or {}
     compat = doc.get("license_compatibility") or {}
     components = {c["id"]: c for c in doc.get("components", ())}
@@ -114,7 +115,8 @@ def _software_findings(doc):
     for row in compat.get("target_assessments", ()):
         decision = decisions.get(row["resource_id"], {})
         paths = evidence_paths(components.get(row["resource_id"], {}))
-        target = f"{row['ecosystem']}:{coordinate(row)}"
+        family = report_family(components.get(row["resource_id"], row))
+        target = f"{family}:{coordinate(row)}"
         if row["status"] == "INCOMPATIBLE":
             flags = ("blocked", "incompatible")
             if decision.get("decision") == "BLOCKED":
@@ -140,7 +142,9 @@ def _software_findings(doc):
     for row in doc.get("conflicts", ()):
         paths = tuple(sorted({path for k in ("declaration", "lock") for path in evidence_paths(row.get(k) or {})}))
         flags = ("blocked", "conflict") if row["status"] == "confirmed" else ()
-        yield Finding(SOFTWARE, "DEPENDENCY_VERSION_CONFLICT", f"{row['ecosystem']}:{row['name']}", paths,
+        selected = row.get("declaration") or row.get("lock") or {}
+        family = report_family(components.get(selected.get("resource_id"), row))
+        yield Finding(SOFTWARE, "DEPENDENCY_VERSION_CONFLICT", f"{family}:{row['name']}", paths,
                       "清单与锁文件版本需要核对。", "对齐声明版本和解析版本，重新生成锁文件。", flags)
     for row in doc.get("copyleft_findings", ()):
         comp = components.get(row.get("resource_id"))

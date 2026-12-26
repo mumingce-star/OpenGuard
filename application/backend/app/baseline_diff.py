@@ -6,6 +6,7 @@ from collections import defaultdict, deque
 import re
 
 from app.scanners.monorepo_discovery import MANIFEST_NAMES
+from app.scanners.ecosystem_coordinates import report_family
 
 USAGE_FIELDS = ("commercial", "distributed", "modified", "network_service")
 _COMPONENT_FILES = {
@@ -13,6 +14,8 @@ _COMPONENT_FILES = {
     "pypi": {"requirements.txt", "Pipfile", "Pipfile.lock", "uv.lock", "poetry.lock", "pdm.lock"},
     "golang": {"go.mod", "go.sum"},
     "cargo": {"Cargo.lock"},
+    "composer": {"composer.lock"},
+    "nuget": {"packages.lock.json"},
     "maven": {"gradle.lockfile"},
 }
 _COMPATIBILITY = {"REVIEW_REQUIRED": 1, "INCOMPATIBLE": 2}
@@ -28,7 +31,7 @@ def _parent(path):
 def _name(ecosystem, name):
     if ecosystem == "pypi":
         return re.sub(r"[-_.]+", "-", name.lower())
-    return name.lower() if ecosystem == "npm" else name
+    return name.lower() if ecosystem in {"npm", "nuget"} else name
 
 
 def _positions(report):
@@ -37,7 +40,7 @@ def _positions(report):
         root = roots.get(row["id"], {})
         explicit_manifest = row.get("manifest_path") or root.get("manifest_path")
         explicit_dir = row.get("root_dir") or root.get("root_dir") or _parent(explicit_manifest)
-        ecosystem = row["ecosystem"]
+        ecosystem = report_family(row)
         manifests = MANIFEST_NAMES.get(ecosystem, frozenset()) | _COMPONENT_FILES.get(ecosystem, set())
         sources = sorted({item["file_path"] for item in row.get("evidence", ()) if item.get("file_path")})
         observed = [path for path in sources
@@ -48,7 +51,7 @@ def _positions(report):
         dirs = sorted({_parent(path) for path in observed})
         if not dirs:
             known = {value["root_dir"] for value in roots.values()
-                     if value.get("root_dir") and value["ecosystem"] == ecosystem}
+                     if value.get("root_dir") and report_family(value) == ecosystem}
             dirs = sorted({max(matches, key=len) for path in sources
                            if (matches := [directory for directory in known if path.startswith(directory + "/")])})
         scope = (explicit_dir,) if explicit_dir else tuple(dirs) or ("",)
@@ -60,7 +63,7 @@ def _positions(report):
         )
         identity = scope, row["component_type"], ecosystem, _name(ecosystem, row["name"])
         yield identity, {
-            "resource_id": row["id"], "component_type": row["component_type"], "ecosystem": ecosystem,
+            "resource_id": row["id"], "component_type": row["component_type"], "ecosystem": row["ecosystem"],
             "name": row["name"], "version": row.get("version"), "declared_license": row.get("declared_license"),
             "root_dir": directory or None, "manifest_path": manifest if directory else None,
             "evidence_ids": sorted({entry["evidence_id"] for entry in row.get("evidence", ())}),

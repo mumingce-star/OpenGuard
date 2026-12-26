@@ -91,9 +91,12 @@ class ResourceView(P0Model):
         return value
 
 
+ResourceEcosystem = Ecosystem | Literal["composer", "nuget", "generic"]
+
+
 class ResourceFilters(P0Model):
     kind: Literal["component", "ai_asset"] | None = None
-    ecosystem: Ecosystem | None = None
+    ecosystem: ResourceEcosystem | None = None
     provider: str | None = Field(default=None, min_length=1, max_length=200)
     verification_status: VerificationStatus | None = None
 

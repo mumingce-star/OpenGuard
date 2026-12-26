@@ -20,6 +20,7 @@ from app.source_header_compliance import (
     has_source_header_facts,
 )
 from app.domain.usage import UsageDeclaration
+from app.scanners.ecosystem_coordinates import EXTENDED_TYPES, component_family
 from app.domain.models import (
     ComponentType, EvidenceKind, ScanRun, ScanStatus, _contains_absolute_path_fragment,
 )
@@ -183,6 +184,8 @@ def build_report(
             "purl": _safe_text(component.purl),
             "declared_license": _declaration(license_),
         }
+        if (family := component_family(component)) in EXTENDED_TYPES and row["purl"]:
+            row["package_type"] = family
         if component.component_type is ComponentType.APPLICATION:
             roots.append(component)
             root_path = (manifest_paths or {}).get(component.id)
@@ -234,7 +237,7 @@ def build_report(
         for eid in row["evidence_ids"]:
             entry = by_evidence[eid]
             position = modern_line_location(entry.locator)
-            path = position[0] if position else entry.locator
+            path = position[0] if position else entry.locator.partition(":")[0]
             if modern_format(path.rpartition("/")[2]) and entry.content_hash and entry.content_hash.algorithm == "sha256":
                 location = _evidence(eid, path, entry.locator, entry.content_hash.value)
                 if location["file_path"]:
@@ -423,7 +426,7 @@ def _sections(document: dict) -> list[tuple[str, tuple[str, ...], list[tuple]]]:
         ]),
         ("Root packages", ("Name", "Version", "Ecosystem", "SPDX"), [
             (f'{row["name"]} ({row["manifest_path"]})' if "manifest_path" in row else row["name"],
-             row["version"], row["ecosystem"], row["declared_license"])
+             row["version"], row.get("package_type", row["ecosystem"]), row["declared_license"])
             for row in document["root_packages"]
         ]),
         ("Root license evidence", ("File", "SHA-256", "Text profile", "Declared SPDX", "Conflict", "Support"), [

@@ -35,7 +35,7 @@ from app.api.models import (
     ErrorBody,
     ErrorEnvelope,
     GitScanCreateRequest,
-    ResourceFilters,
+    ResourceFilters, ResourceEcosystem,
     ResourcePage,
     ResourcesResponse,
     RiskFilters,
@@ -48,7 +48,7 @@ from app.api.service import APPLICATION_VERSION, ApiError, DependencyEvidencePag
 from app.licenses.compatibility_models import LicenseCompatibilityResponse
 from app.api.git_scan import GitScanRuntime
 from app.api.zip_scan import MULTIPART_REQUEST_MAX_BYTES, RequestBodyTooLarge, ZipScanRuntime
-from app.domain.models import Ecosystem, Evidence, FindingOutcome, ReportFormat, ReportLink, Severity, VerificationStatus
+from app.domain.models import Evidence, FindingOutcome, ReportFormat, ReportLink, Severity, VerificationStatus
 from app.local_accounts import ACCOUNT_ID, AI_LICENSE_RESOLVE_PATH, EXPRESSION_EVALUATION_PATH, is_policy_write_path
 from app.persistence import SQLiteScanRunRegistry, ZipDispatchStore
 from app.pipeline.zip_dispatcher import ZipDispatcher
@@ -344,7 +344,8 @@ def _router() -> APIRouter:
         request: Request,
         service: Annotated[ScanApiService, Depends(_service)],
         kind: Annotated[Literal["component", "ai_asset"] | None, Query()] = None,
-        ecosystem: Annotated[Ecosystem | None, Query()] = None,
+        ecosystem: Annotated[ResourceEcosystem | None, Query()] = None,
+        source_format: Annotated[str | None, Query()] = None,
         provider: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
         verification_status: Annotated[VerificationStatus | None, Query()] = None,
         root_path: Annotated[str | None, Query(min_length=1, max_length=1024)] = None,
@@ -353,7 +354,7 @@ def _router() -> APIRouter:
         offset: Annotated[int | None, Query(ge=0, le=100_000)] = None,
     ) -> ResourcePage | ResourcesResponse:
         query = request.query_params
-        if set(query) - {"kind", "ecosystem", "provider", "verification_status", "root_path", "q", "limit", "offset"} or len(query.multi_items()) != len(query):
+        if set(query) - {"kind", "ecosystem", "provider", "verification_status", "root_path", "q", "limit", "offset", "source_format"} or len(query.multi_items()) != len(query):
             raise ApiError(status_code=400, code="invalid_argument", message="Invalid resource query parameters.", reason="query_invalid")
         return service.resources(
             scan_id,
@@ -363,7 +364,7 @@ def _router() -> APIRouter:
                 provider=provider,
                 verification_status=verification_status,
             ),
-            root_path=root_path, q=q, limit=limit, offset=offset,
+            root_path=root_path, q=q, limit=limit, offset=offset, source_format=source_format,
         )
 
     @router.get(

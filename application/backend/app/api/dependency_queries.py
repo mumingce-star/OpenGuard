@@ -3,7 +3,7 @@
 from app.p1.dependency_evidence import DependencyEvidenceItem, DependencyEvidenceRef, saved_dependency_path
 from app.scan_report_safety import public_workbench_text
 from app.scanners.dependency_observations import relative_path
-from app.scanners.modern_dependency_sources import modern_format
+from app.scanners.modern_dependency_sources import MODERN_FILES, modern_format
 
 _EXACT_FORMATS = {
     "package.json": "package-json",
@@ -27,7 +27,7 @@ _SUFFIX_FORMATS = {
     ".cdx.json": "cyclonedx-json", ".cdx.xml": "cyclonedx-xml",
     ".spdx.json": "spdx-json", ".spdx": "spdx-tag-value",
 }
-SOURCE_FORMATS = frozenset(_EXACT_FORMATS.values()) | frozenset(_SUFFIX_FORMATS.values()) | {
+SOURCE_FORMATS = frozenset(MODERN_FILES.values()) | frozenset(_EXACT_FORMATS.values()) | frozenset(_SUFFIX_FORMATS.values()) | {
     "pnpm", "yarn", "requirements-lock", "constraints-txt", "requirements-txt", "gradle-build",
 }
 
@@ -59,8 +59,16 @@ def validate_root_path(path: str | None):
 
 
 def dependency_paths(run):
-    return {entry.id: path for entry in run.evidence
-            if (path := saved_dependency_path(entry)) and public_workbench_text(path) is not None}
+    from app.scanners.monorepo_discovery import application_manifest_paths
+
+    result = {entry.id: path for entry in run.evidence
+              if (path := saved_dependency_path(entry)) and public_workbench_text(path) is not None}
+    roots = application_manifest_paths(run)
+    for component in run.components:
+        if (path := roots.get(component.id)) and public_workbench_text(path) is not None:
+            for eid in component.evidence_ids:
+                result[eid] = path
+    return result
 
 
 def formats_for(resource, paths) -> list[str]:
