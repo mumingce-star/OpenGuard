@@ -22,6 +22,22 @@ class NormalizedArchivePath:
     is_directory: bool
 
 
+def record_parents(path: NormalizedArchivePath, raw_name: str, seen: dict[str, str]) -> bool:
+    """Require one spelling per parent, including implicit archive directories.
+
+    Distinct leaves under A/ and a/ otherwise coalesce only on some hosts.
+    Keep the first raw spelling so decomposed Unicode aliases cannot merge
+    separate project roots when normalized before extraction either.
+    """
+    raw = raw_name.rstrip("/").split("/")
+    for depth in range(1, len(path.parts) + int(path.is_directory)):
+        key = "/".join(path.parts[:depth]).casefold()
+        original = "/".join(raw[:depth])
+        if seen.setdefault(key, original) != original:
+            return False
+    return True
+
+
 def _reject(reason: str) -> None:
     raise IngestionSecurityError("invalid_archive", reason)
 

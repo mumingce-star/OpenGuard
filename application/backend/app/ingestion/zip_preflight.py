@@ -7,7 +7,7 @@ import struct
 import zipfile
 from dataclasses import dataclass
 
-from app.security.archive_path import NormalizedArchivePath, normalize_member_path
+from app.security.archive_path import NormalizedArchivePath, normalize_member_path, record_parents
 from app.security.errors import IngestionSecurityError
 from app.security.limits import ZipSafetyLimits
 
@@ -217,6 +217,7 @@ def preflight_zip(archive: zipfile.ZipFile, limits: ZipSafetyLimits) -> tuple[Ve
 
     seen_original_names: set[str] = set()
     seen_collision_keys: set[str] = set()
+    parent_names: dict[str, str] = {}
     kinds_by_collision_key: dict[str, bool] = {}
     verified: list[VerifiedZipMember] = []
     declared_total = 0
@@ -228,7 +229,7 @@ def preflight_zip(archive: zipfile.ZipFile, limits: ZipSafetyLimits) -> tuple[Ve
 
         is_directory = info.is_dir() or info.filename.endswith("/")
         path = normalize_member_path(info.filename, is_directory=is_directory, limits=limits)
-        if path.collision_key in seen_collision_keys:
+        if path.collision_key in seen_collision_keys or not record_parents(path, info.filename, parent_names):
             _reject("archive_duplicate_path")
         seen_collision_keys.add(path.collision_key)
         if _is_known_special_member(info, is_directory):

@@ -590,3 +590,26 @@ def test_poetry_alternate_groups_and_unresolved_sources(tmp_path):
     assert report["conflicts"][0]["status"] == "confirmed"
     assert any(c["version"] is None and c["name"] == "formatter" for c in report["components"])
 
+
+@pytest.mark.parametrize("first,second", [("A", "a"), ("Caf\u00e9", "Cafe\u0301")])
+def test_implicit_directory_alias_cannot_join_different_roots(tmp_path, first, second):
+    from app.ingestion.git_materializer import _parse_tree
+    from app.ingestion.zip_preflight import preflight_zip
+    from app.security.errors import IngestionSecurityError
+    from app.security.limits import GitSafetyLimits, ZipSafetyLimits
+
+    source = mixed_files()
+    files = {f"apps/{first}/composer.json": source["store/composer.json"],
+             f"apps/{second}/composer.lock": source["store/composer.lock"]}
+    for i, items in enumerate((files, dict(reversed(files.items())))):
+        archive = tmp_path / f"confusable-{i}.zip"
+        archive.write_bytes(packed(items))
+        with ZipFile(archive) as z, pytest.raises(IngestionSecurityError) as err:
+            preflight_zip(z, ZipSafetyLimits())
+        assert err.value.reason == "archive_duplicate_path"
+        assert not cli("scan", archive, "--format", "json", code=2)
+        listing = b"".join(b"100644 blob " + b"a" * 40 + b" 25\t" + p.encode() + b"\x00" for p in items)
+        with pytest.raises(IngestionSecurityError) as err:
+            _parse_tree(listing, GitSafetyLimits())
+        assert err.value.reason == "git_entry_unsafe"
+
